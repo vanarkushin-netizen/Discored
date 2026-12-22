@@ -338,7 +338,7 @@ const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null;
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
-let authMode = "login", currentDm = null, messagesSeen = new Set();
+let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
 let collapsedCategories=new Set();
@@ -462,6 +462,12 @@ async function loadServers(){
  $("serverIcons").querySelectorAll("[data-server]").forEach(button=>{
   const server=servers.find(item=>item.id===Number(button.dataset.server));if(server)setServerIcon(button,server);
   button.onclick=()=>openServer(Number(button.dataset.server));
+  button.oncontextmenu=event=>showContextMenu(event,[
+   {id:"open",label:"Открыть сервер",icon:svgIcon("chat",15),action:()=>openServer(server.id)},
+   {id:"settings",label:"Настройки сервера",icon:svgIcon("settings",15),action:()=>openServer(server.id).then(()=>openServerSettings("overview"))},
+   {separator:true},
+   ...(server.role==="owner"?[{id:"danger",label:"Удалить сервер",icon:svgIcon("shield",15),danger:true,action:()=>openServer(server.id).then(()=>openServerSettings("danger"))}]:[{id:"leave",label:"Покинуть сервер",danger:true,action:()=>openServer(server.id).then(leaveCurrentServer)}])
+  ]);
  });
 }
 function renderServerChannels(){
@@ -476,9 +482,15 @@ function renderServerChannels(){
  const loose=channels.filter(channel=>!channel.category_id);
  if(loose.length||!categories.length)output.push('<section class="channel-group"><button class="channel-group-head"><span>⌄</span><span class="group-title">КАНАЛЫ</span><span class="group-add" id="addLooseChannel" title="Создать канал">＋</span></button><div class="channel-group-list">'+loose.map(renderChannel).join("")+'</div></section>');
  $("sideList").innerHTML=output.join("");
- $("sideList").querySelectorAll("[data-channel]").forEach(button=>button.onclick=event=>{
-  if(event.target.closest("[data-channel-menu]"))return;
-  const channel=currentServer.channels.find(item=>item.id===Number(button.dataset.channel));if(channel)openChannel(channel);
+ $("sideList").querySelectorAll("[data-channel]").forEach(button=>{
+  const channel=currentServer.channels.find(item=>item.id===Number(button.dataset.channel));
+  button.onclick=event=>{if(event.target.closest("[data-channel-menu]"))return;if(channel)openChannel(channel);};
+  button.oncontextmenu=event=>{if(!channel)return;showContextMenu(event,[
+   {id:"open",label:"Открыть канал",icon:svgIcon(channel.type==="voice"?"voice":"hash",15),action:()=>openChannel(channel)},
+   {id:"settings",label:"Настроить канал",icon:svgIcon("settings",15),action:()=>openChannelSettings(channel.id)},
+   {separator:true},
+   {id:"delete",label:"Удалить канал",danger:true,action:()=>deleteChannelWithDialog(channel.id)}
+  ]);};
  });
  $("sideList").querySelectorAll("[data-toggle-category]").forEach(button=>button.onclick=event=>{
   if(event.target.closest("[data-add-category-channel]"))return;
@@ -910,7 +922,41 @@ function closeSettingsScreen(){
  $("settingsScreen").classList.add("hidden");
  document.body.classList.remove("settings-open");
 }
-function closeModal(){$("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide");}
+function closeModal(){
+ if(confirmResolver){const resolve=confirmResolver;confirmResolver=null;resolve(false);}
+ $("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide");
+}
+function confirmAction(title,description,confirmLabel="Продолжить",requiredText=""){
+ return new Promise(resolve=>{
+  confirmResolver=resolve;
+  const phraseField=requiredText?'<div class="settings-field"><label>Введи точно: <b>'+esc(requiredText)+'</b></label><input id="confirmActionPhrase" class="confirm-action-input" autocomplete="off"></div>':"";
+  showModal(title,'<div class="confirm-warning">'+svgIcon("shield",18)+' <span>'+esc(description)+'</span></div><form id="confirmActionForm">'+phraseField+'<div class="form-error" id="confirmActionError"></div><div class="settings-save-row"><button type="button" class="secondary" id="confirmActionCancel">Отмена</button><button type="submit" class="danger-solid" id="confirmActionSubmit" '+(requiredText?'disabled':"")+'>'+esc(confirmLabel)+'</button></div></form>');
+  if(requiredText){
+   $("confirmActionPhrase").oninput=()=>{$("confirmActionSubmit").disabled=$("confirmActionPhrase").value!==requiredText;};
+  }
+  $("confirmActionCancel").onclick=closeModal;
+  $("confirmActionForm").onsubmit=event=>{
+   event.preventDefault();
+   if(requiredText&&$("confirmActionPhrase").value!==requiredText){$("confirmActionError").textContent="Название не совпадает.";return;}
+   const done=confirmResolver;confirmResolver=null;closeModal();if(done)done(true);
+  };
+ });
+}
+function showContextMenu(event,items){
+ event.preventDefault();
+ const menu=$("contextMenu");if(!menu)return;
+ menu.innerHTML=items.map(item=>item.separator?'<div class="context-divider"></div>':'<button type="button" role="menuitem" class="'+(item.danger?"danger":"")+'" data-context-item="'+esc(item.id)+'">'+(item.icon||"")+'<span>'+esc(item.label)+'</span></button>').join("");
+ const width=220,height=Math.min(items.length*36+14,window.innerHeight-20);
+ menu.style.left=Math.max(8,Math.min(event.clientX,window.innerWidth-width-8))+"px";
+ menu.style.top=Math.max(8,Math.min(event.clientY,window.innerHeight-height-8))+"px";
+ menu.classList.remove("hidden");
+ menu.querySelectorAll("[data-context-item]").forEach(button=>button.onclick=()=>{
+  const item=items.find(entry=>entry.id===button.dataset.contextItem);
+  menu.classList.add("hidden");item?.action?.();
+ });
+}
+document.addEventListener("pointerdown",event=>{if(!event.target.closest("#contextMenu"))$("contextMenu")?.classList.add("hidden");});
+document.addEventListener("scroll",()=>$("contextMenu")?.classList.add("hidden"),true);
 $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("modalBg"))closeModal();};
 
 function showServerMenu(){
