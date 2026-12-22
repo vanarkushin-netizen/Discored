@@ -159,6 +159,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .member-tools-inline{display:flex;gap:4px;margin-left:auto}.member-tools-inline button{border:0;background:transparent;color:#949ba4;border-radius:5px;padding:4px}.member-tools-inline button:hover{background:#404249;color:#fff}
 .channel-topic-line{color:#949ba4;font-size:11px;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
 .typing-indicator{height:18px;padding:0 20px;color:#b5bac1;font-size:11px;font-style:italic}.typing-indicator:empty{height:0;padding:0}
+.unread-dot{width:7px;height:7px;border-radius:50%;background:#f2f3f5;flex:0 0 auto;margin-left:auto}.toolbar-count{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;background:#f23f43;color:#fff;border:2px solid #313338;border-radius:10px;font-size:9px;font-weight:800;line-height:1}
 </style>
 </head>
 <body>
@@ -364,7 +365,7 @@ function renderServerChannels(){
  if(!currentServer)return;
  const categories=currentServer.categories||[],channels=currentServer.channels||[];
  const output=[];
- const renderChannel=channel=>'<div class="channel-row" data-channel="'+channel.id+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span><button class="channel-menu" data-channel-menu="'+channel.id+'" title="Настройки канала">'+svgIcon("more",15)+'</button></div>';
+ const renderChannel=channel=>'<div class="channel-row" data-channel="'+channel.id+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span><span class="unread-dot hidden" data-unread-channel="'+channel.id+'"></span><button class="channel-menu" data-channel-menu="'+channel.id+'" title="Настройки канала">'+svgIcon("more",15)+'</button></div>';
  for(const category of categories){
   const items=channels.filter(channel=>channel.category_id===category.id);
   output.push('<section class="channel-group"><button class="channel-group-head" data-toggle-category="'+category.id+'"><span>⌄</span><span class="group-title">'+esc(category.name)+'</span><span class="group-add" data-add-category-channel="'+category.id+'" title="Создать канал">＋</span></button><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
@@ -387,7 +388,7 @@ function renderServerChannels(){
 }
 function showWelcome(){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;
- $("homeButton").classList.add("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
+ $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
  $("sideTitleButton").onclick=findUsers;
  $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
@@ -402,12 +403,12 @@ async function openServer(id){
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
   currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
-  $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");
+  $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
   $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
   $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
-  $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();
+  $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();refreshUnreadBadges();
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
   $("inviteButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role)&&currentServer.server.allow_member_invites===false);$("membersButton").classList.remove("hidden");
   $("settingsButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role));
@@ -458,7 +459,7 @@ async function openChannel(ch){
  $("channelSettingsButton").classList.toggle("hidden",ch.type!=="text"||!["owner","admin"].includes(currentServer?.server?.role));
  $("channelTopic").textContent="";
  api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
- api("/api/channels/"+ch.id+"/read",{method:"POST"}).catch(()=>{});
+ api("/api/channels/"+ch.id+"/read",{method:"POST"}).then(refreshUnreadBadges).catch(()=>{});
  if(ch.type==="voice"){
   $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">◖</div><h1>Голосовой канал</h1><p>Канал уже создан. Голосовые звонки и WebRTC подключим отдельным этапом.</p></div></div>';
   return;
@@ -1084,6 +1085,24 @@ async function showUserProfile(userId){
  }catch(e){toast(e.message,true);}
 }
 let friendsData={friends:[],incoming:[],outgoing:[]},onlineFriends=[],friendsTab="online",friendsSearch="";
+async function refreshUnreadBadges(){
+ try{
+  const unread=await api("/api/me/unread"),ids=new Set(unread.map(item=>Number(item.channel_id)));
+  document.querySelectorAll("[data-unread-channel]").forEach(dot=>dot.classList.toggle("hidden",!ids.has(Number(dot.dataset.unreadChannel))));
+ }catch{}
+}
+async function refreshNotificationBadge(){
+ try{
+  const items=await api("/api/notifications"),count=items.filter(item=>!item.is_read).length,button=$("notificationsButton");
+  if(!button)return;
+  button.style.position="relative";
+  let badge=button.querySelector(".toolbar-count");
+  if(count){
+   if(!badge){badge=document.createElement("span");badge.className="toolbar-count";button.append(badge);}
+   badge.textContent=count>99?"99+":String(count);
+  }else if(badge)badge.remove();
+ }catch{}
+}
 async function sendPresenceHeartbeat(){
  try{await api("/api/presence/heartbeat");}catch{}
 }
@@ -1103,13 +1122,14 @@ async function refreshOnlineFriends(){
 function startPresence(){
  if(window.presenceTimer)clearInterval(window.presenceTimer);
  sendPresenceHeartbeat();
- window.presenceTimer=setInterval(async()=>{await sendPresenceHeartbeat();await refreshOnlineFriends();},25000);
+ refreshNotificationBadge();
+ window.presenceTimer=setInterval(async()=>{await sendPresenceHeartbeat();await refreshOnlineFriends();await refreshNotificationBadge();},25000);
 }
 async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
  currentServer=null;currentChannel=null;currentDm=null;friendsTab=tab;
  $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
- $("homeButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
+ $("homeButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
  $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
  $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
  $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent="Друзья";
@@ -1179,7 +1199,7 @@ async function openDM(id){
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
-  currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
+  currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
