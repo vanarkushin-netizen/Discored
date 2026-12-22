@@ -735,6 +735,23 @@ async def upload_my_avatar(file: UploadFile = File(...), db: Session = Depends(g
     return user_payload(user)
 
 
+@app.delete("/api/me/avatar")
+def delete_my_avatar(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    old_url = user.avatar_url or ""
+    user.avatar_url = None
+    if old_url.startswith("/api/attachments/"):
+        try:
+            old_id = int(old_url.rsplit("/", 1)[-1])
+            old_item = db.get(Attachment, old_id)
+            if old_item and old_item.owner_id == user.id and old_item.purpose == "profile_avatar":
+                db.delete(old_item)
+        except ValueError:
+            pass
+    db.commit()
+    db.refresh(user)
+    return user_payload(user)
+
+
 @app.post("/api/me/banner")
 async def upload_my_banner(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
     data, content_type = await read_verified_upload(file, image_only=True)
@@ -752,6 +769,19 @@ async def upload_my_banner(file: UploadFile = File(...), db: Session = Depends(g
             db.delete(old_item)
     db.commit()
     return {"url": f"/api/attachments/{item.id}"}
+
+
+@app.delete("/api/me/banner")
+def delete_my_banner(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    media = db.get(ProfileMedia, user.id)
+    if media and media.banner_attachment_id:
+        old_item = db.get(Attachment, media.banner_attachment_id)
+        media.banner_attachment_id = None
+        db.flush()
+        if old_item and old_item.owner_id == user.id and old_item.purpose == "profile_banner":
+            db.delete(old_item)
+        db.commit()
+    return {"ok": True, "url": None}
 
 
 @app.put("/api/me/password")
@@ -909,6 +939,7 @@ def delete_server(community_id: int, db: Session = Depends(get_db), user: User =
         db.query(ScheduledEvent).filter(ScheduledEvent.id.in_(event_ids)).delete(synchronize_session=False)
     db.query(ServerModerationAction).filter(ServerModerationAction.community_id == community_id).delete(synchronize_session=False)
     db.query(ServerBan).filter(ServerBan.community_id == community_id).delete(synchronize_session=False)
+    db.query(ServerNickname).filter(ServerNickname.community_id == community_id).delete(synchronize_session=False)
     db.query(Membership).filter(Membership.community_id == community_id).delete(synchronize_session=False)
     server_settings = db.get(CommunitySettings, community_id)
     if server_settings:
@@ -1141,6 +1172,34 @@ async def upload_server_image(community_id: int, file: UploadFile, purpose: str,
             db.delete(old_item)
     db.commit()
     return {"url": f"/api/attachments/{item.id}"}
+
+
+def delete_server_image(community_id: int, purpose: str, db: Session, user: User):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Менять оформление сервера могут владелец и администраторы")
+    settings = db.get(CommunitySettings, community_id)
+    if not settings:
+        return {"ok": True}
+    attr = "icon_attachment_id" if purpose == "server_icon" else "banner_attachment_id"
+    attachment_id = getattr(settings, attr)
+    setattr(settings, attr, None)
+    if attachment_id:
+        item = db.get(Attachment, attachment_id)
+        if item and item.purpose == purpose:
+            db.delete(item)
+    db.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/servers/{community_id}/icon")
+def delete_server_icon(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return delete_server_image(community_id, "server_icon", db, user)
+
+
+@app.delete("/api/servers/{community_id}/banner")
+def delete_server_banner(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return delete_server_image(community_id, "server_banner", db, user)
 
 
 @app.post("/api/servers/{community_id}/icon")
