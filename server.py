@@ -642,6 +642,17 @@ def join_server(invite_code: str, db: Session = Depends(get_db), user: User = De
         Membership.community_id == community.id, Membership.user_id == user.id
     ))
     if not existing:
+        settings = db.get(CommunitySettings, community.id)
+        level = settings.verification_level if settings else "none"
+        minimum_age = {"none": 0, "low": 600, "medium": 3600, "high": 86400}.get(level, 0)
+        created_at = user.created_at or datetime.now(timezone.utc)
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        account_age = (datetime.now(timezone.utc) - created_at).total_seconds()
+        if account_age < minimum_age:
+            raise HTTPException(status_code=403, detail="Для вступления на этот сервер аккаунт должен быть старше " + {
+                "low": "10 минут", "medium": "1 часа", "high": "24 часов"
+            }.get(level, "указанного срока"))
         db.add(Membership(community_id=community.id, user_id=user.id, role="member"))
         db.commit()
     return {"ok": True, "server_id": community.id}
