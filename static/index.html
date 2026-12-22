@@ -423,13 +423,19 @@ function renderMembers(members){
  const renderMember=row=>{
   const label=row.role==="owner"?"ВЛАДЕЛЕЦ":row.role==="admin"?"АДМИН":row.role==="moderator"?"МОД":"";
   const canKick=actor!=="member"&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
+  const canModerate=actor!=="member"&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
   const roleControl=actor==="owner"&&row.role!=="owner"?'<select data-member-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':"";
   const kickControl=canKick?'<button data-kick-member="'+row.user.id+'">Исключить</button>':"";
-  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(row.user.display_name))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(row.user.display_name)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+'</small></div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+  const modControl=canModerate?'<button data-moderate-user="'+row.user.id+'" data-moderate-name="'+esc(row.nickname||row.user.display_name)+'" title="Модерация">⋯</button>':"";
+  const nicknameControl=row.user.id===me.id?'<button data-edit-server-nickname title="Изменить серверное имя">✎</button>':"";
+  const displayName=row.nickname||row.user.display_name;
+  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
  };
  $("memberList").innerHTML='<h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
  members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
  bindProfileLinks($("memberList"));
+ $("memberList").querySelectorAll("[data-edit-server-nickname]").forEach(button=>button.onclick=editOwnServerNickname);
+ $("memberList").querySelectorAll("[data-moderate-user]").forEach(button=>button.onclick=()=>openMemberModeration(Number(button.dataset.moderateUser),button.dataset.moderateName));
  $("memberList").querySelectorAll("[data-member-role]").forEach(control=>control.onchange=async()=>{
   const targetId=control.dataset.memberRole,role=control.value;
   try{await api("/api/servers/"+currentServer.server.id+"/members/"+targetId+"?role="+encodeURIComponent(role),{method:"PATCH"});const row=currentServer.members.find(x=>x.user.id===Number(targetId));if(row)row.role=role;renderMembers(currentServer.members);toast("Роль обновлена");}
