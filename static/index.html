@@ -522,15 +522,118 @@ function addMessage(item){
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">Ветка</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
   box.appendChild(el);
   bindProfileLinks(el);
   renderMessageAttachments(item,el.querySelector(".msg-body"));
   el.querySelector('[data-react]').onclick=()=>reactToMessage(item.id);
   el.querySelector('[data-edit]')?.addEventListener('click',()=>editMessage(item));
   el.querySelector('[data-delete]').onclick=()=>deleteMessage(item.id);
+  el.querySelector('[data-pin]').onclick=()=>pinMessage(item.id);
+  el.querySelector('[data-save]').onclick=()=>saveMessage(item.id);
+  el.querySelector('[data-thread]').onclick=()=>openMessageThread(item.id);
   loadMessageReactions(item.id);
+  if(String(item.content||"").startsWith("📊 ОПРОС:"))loadPollForMessage(item.id,el.querySelector(".msg-body"));
   if(atBottom)scrollMessages();
+}
+async function pinMessage(messageId){
+ try{await api("/api/messages/"+messageId+"/pin",{method:"POST"});toast("Сообщение закреплено");}
+ catch(e){toast(e.message,true);}
+}
+async function saveMessage(messageId){
+ try{await api("/api/messages/"+messageId+"/save",{method:"POST"});toast("Сообщение сохранено");}
+ catch(e){toast(e.message,true);}
+}
+async function openPinnedMessages(){
+ if(!currentChannel)return;
+ try{
+  const items=await api("/api/channels/"+currentChannel.id+"/pins");
+  showModal("Закреплённые сообщения",items.length?items.map(item=>'<div class="saved-message-row"><div class="saved-message-meta"><b>'+esc(item.message.author.display_name)+'</b><span>'+formatTime(item.message.created_at)+'</span></div><div class="saved-message-content">'+esc(item.message.content)+'</div><div class="saved-message-actions"><button data-jump-pin="'+item.message.id+'">Перейти к сообщению</button><button data-unpin="'+item.message.id+'">Открепить</button></div></div>').join(""):'<div class="friends-empty">В этом канале пока нет закреплённых сообщений.</div>',true);
+  $("modalBody").querySelectorAll("[data-jump-pin]").forEach(b=>b.onclick=()=>{const el=document.querySelector('[data-message="'+b.dataset.jumpPin+'"]');closeModal();el?.scrollIntoView({block:"center",behavior:"smooth"});});
+  $("modalBody").querySelectorAll("[data-unpin]").forEach(b=>b.onclick=async()=>{try{await api("/api/messages/"+b.dataset.unpin+"/pin",{method:"DELETE"});await openPinnedMessages();}catch(e){toast(e.message,true);}});
+ }catch(e){toast(e.message,true);}
+}
+async function openSavedMessages(){
+ closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
+ currentServer=null;currentChannel=null;currentDm=null;
+ $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("dmHome").classList.remove("active");$("savedMessagesButton").classList.add("active");
+ $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
+ $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
+ $("membersPanel").classList.add("hidden");$("membersPanel").classList.remove("friends-active-panel");
+ $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";$("sideTitleButton").onclick=findUsers;renderDMList();
+ $("headIcon").innerHTML=svgIcon("bookmark",19);$("headTitle").textContent="Сохранённое";$("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");
+ $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">Сохранённые сообщения</div></div><div id="savedMessagesList"><p class="muted">Загружаем…</p></div></div>';
+ try{
+  const items=await api("/api/me/saved-messages"),root=$("savedMessagesList");
+  root.innerHTML=items.map(item=>'<div class="saved-message-row"><div class="saved-message-meta"><b>'+esc(item.message.author.display_name)+'</b><span>'+esc(item.server_name)+' / #'+esc(item.channel_name)+'</span><time>'+formatTime(item.message.created_at)+'</time></div><div class="saved-message-content">'+esc(item.message.content)+'</div><div class="saved-message-actions"><button data-open-saved-server="'+item.server_id+'" data-open-saved-channel="'+item.channel_id+'">Открыть канал</button><button data-remove-saved="'+item.message.id+'">Убрать из сохранённого</button></div></div>').join("")||'<div class="friends-empty"><strong>Пока ничего не сохранено</strong>Сохраняй важные сообщения кнопкой «В закладки».</div>';
+  root.querySelectorAll("[data-open-saved-server]").forEach(b=>b.onclick=async()=>{const sid=Number(b.dataset.openSavedServer),cid=Number(b.dataset.openSavedChannel);await openServer(sid);const channel=currentServer?.channels.find(x=>x.id===cid);if(channel)await openChannel(channel);});
+  root.querySelectorAll("[data-remove-saved]").forEach(b=>b.onclick=async()=>{try{await api("/api/messages/"+b.dataset.removeSaved+"/save",{method:"DELETE"});await openSavedMessages();}catch(e){toast(e.message,true);}});
+ }catch(e){$("savedMessagesList").textContent=e.message;toast(e.message,true);}
+}
+async function openNotifications(){
+ try{
+  const items=await api("/api/notifications");
+  showModal("Уведомления",'<div class="settings-save-row"><button class="secondary" id="markAllNotifications">Отметить всё прочитанным</button></div><div id="notificationList">'+(items.map(item=>'<div class="notification-row '+(item.is_read?"":"unread")+'" data-notification="'+item.id+'"><div class="grow"><b>'+esc(item.title)+'</b><p>'+esc(item.body||"")+'</p><time>'+formatTime(item.created_at)+'</time></div>'+(item.is_read?"":'<button class="secondary" data-read-notification="'+item.id+'">Прочитано</button>')+'</div>').join("")||'<div class="friends-empty">Новых уведомлений пока нет.</div>')+'</div>',true);
+  $("markAllNotifications").onclick=async()=>{try{await api("/api/notifications/read-all",{method:"POST"});openNotifications();}catch(e){toast(e.message,true);}};
+  $("modalBody").querySelectorAll("[data-read-notification]").forEach(b=>b.onclick=async()=>{try{await api("/api/notifications/"+b.dataset.readNotification+"/read",{method:"POST"});openNotifications();}catch(e){toast(e.message,true);}});
+ }catch(e){toast(e.message,true);}
+}
+async function openCreatePoll(){
+ if(!currentChannel||currentChannel.type!=="text")return;
+ showModal("Создать опрос",'<form id="pollCreateForm"><div class="settings-field"><label>Вопрос</label><input id="pollQuestion" maxlength="240" required placeholder="О чём спросить участников?"></div><div class="settings-field"><label>Варианты ответа — каждый с новой строки</label><textarea id="pollOptions" rows="5" placeholder="Первый вариант&#10;Второй вариант" required></textarea></div><div class="settings-field"><label>Срок опроса</label><select id="pollDuration"><option value="1">1 час</option><option value="24" selected>24 часа</option><option value="72">3 дня</option><option value="168">7 дней</option><option value="720">30 дней</option></select></div><label class="settings-inline"><input type="checkbox" id="pollMultiple"> Разрешить несколько ответов</label><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary" id="pollCreateSubmit">Опубликовать опрос</button></div></form>');
+ $("pollCreateForm").onsubmit=async event=>{
+  event.preventDefault();const options=$("pollOptions").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  if(options.length<2||options.length>8){toast("Нужно от 2 до 8 вариантов",true);return;}
+  const button=$("pollCreateSubmit");button.disabled=true;
+  try{
+   const result=await api("/api/channels/"+currentChannel.id+"/polls",{method:"POST",body:JSON.stringify({question:$("pollQuestion").value.trim(),options,multiple_choice:$("pollMultiple").checked,duration_hours:Number($("pollDuration").value)})});
+   closeModal();addMessage(result.message);scrollMessages();toast("Опрос опубликован");
+  }catch(e){toast(e.message,true);button.disabled=false;}
+ };
+}
+async function loadPollForMessage(messageId,container){
+ try{const poll=await api("/api/messages/"+messageId+"/poll");renderPollCard(poll,container);}
+ catch{}
+}
+function renderPollCard(poll,container){
+ if(!container||container.querySelector('[data-poll-card="'+poll.id+'"]'))return;
+ const card=document.createElement("section");card.className="poll-card";card.dataset.pollCard=poll.id;
+ const selected=new Set(poll.my_votes||[]);
+ const render=()=>{
+  const total=poll.total_votes||0;
+  card.innerHTML='<div class="poll-question">'+esc(poll.question)+'</div><div class="muted" style="font-size:10px">'+(poll.multiple_choice?"Можно выбрать несколько вариантов":"Выбери один вариант")+'</div>'+
+   poll.options.map(option=>{
+    const percent=total?Math.round(option.votes/total*100):0;
+    return '<button class="poll-option '+(selected.has(option.id)?"selected":"")+'" data-poll-option="'+option.id+'" '+(poll.ended?"disabled":"")+'><span style="flex:1">'+esc(option.text)+'<span class="poll-option-bar" style="display:block;width:'+percent+'%"></span></span><b>'+option.votes+'</b><small>'+percent+'%</small></button>';
+   }).join("")+
+   '<div class="poll-actions"><span class="poll-meta">'+total+' голосов · '+(poll.ended?"Завершён":"До "+formatTime(poll.expires_at))+'</span><button type="button" data-poll-vote '+(selected.size&&!poll.ended?"":"disabled")+'>'+(poll.ended?"Опрос завершён":"Проголосовать")+'</button></div>';
+  card.querySelectorAll("[data-poll-option]").forEach(button=>button.onclick=()=>{
+   const id=Number(button.dataset.pollOption);
+   if(poll.multiple_choice){selected.has(id)?selected.delete(id):selected.add(id);}
+   else{selected.clear();selected.add(id);}
+   render();
+  });
+  card.querySelector("[data-poll-vote]")?.addEventListener("click",async()=>{
+   if(!selected.size)return;
+   try{const updated=await api("/api/polls/"+poll.id+"/vote",{method:"POST",body:JSON.stringify({option_ids:[...selected]})});selected.clear();poll.options=updated.options;poll.total_votes=updated.total_votes;poll.my_votes=updated.my_votes;poll.ended=updated.ended;render();}
+   catch(e){toast(e.message,true);}
+  });
+ };
+ render();container.append(card);
+}
+async function openMessageThread(messageId){
+ try{
+  const created=await api("/api/messages/"+messageId+"/thread",{method:"POST",body:JSON.stringify({title:"Обсуждение"})});
+  const data=await api("/api/threads/"+created.id);
+  const renderReplies=()=>data.replies.map(reply=>'<div class="thread-reply"><b>'+esc(reply.author.display_name)+'</b><time>'+formatTime(reply.created_at)+'</time><p>'+esc(reply.content)+'</p></div>').join("")||'<div class="friends-empty">Пока нет ответов. Начни обсуждение.</div>';
+  showModal(data.title,'<div class="settings-card"><div class="muted">Исходное сообщение</div><p>'+esc(data.parent?.content||"")+'</p></div><div id="threadReplies">'+renderReplies()+'</div><form id="threadReplyForm" class="composer" style="margin-top:12px"><textarea id="threadReplyText" rows="2" maxlength="2000" placeholder="Ответить в ветке..." '+(data.archived?"disabled":"")+'></textarea><button type="submit" class="send-btn" '+(data.archived?"disabled":"")+'>'+svgIcon("chat",16)+'</button></form><div class="settings-save-row"><button class="secondary" id="threadArchive">'+(data.archived?"Открыть ветку":"Закрыть ветку")+'</button></div>',true);
+  $("threadReplyForm").onsubmit=async event=>{
+   event.preventDefault();const content=$("threadReplyText").value.trim();if(!content)return;
+   try{const reply=await api("/api/threads/"+created.id+"/messages",{method:"POST",body:JSON.stringify({content})});data.replies.push(reply);$("threadReplies").innerHTML=renderReplies();$("threadReplyText").value="";}
+   catch(e){toast(e.message,true);}
+  };
+  $("threadArchive").onclick=async()=>{try{await api("/api/threads/"+created.id+"?archived="+(!data.archived),{method:"PATCH"});data.archived=!data.archived;openMessageThread(messageId);}catch(e){toast(e.message,true);}};
+ }catch(e){toast(e.message,true);}
 }
 async function loadMessageReactions(id){
  try{const items=await api("/api/messages/"+id+"/reactions");const row=document.querySelector('[data-reactions="'+id+'"]');if(!row)return;
