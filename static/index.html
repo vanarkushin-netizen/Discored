@@ -150,6 +150,14 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .search-hit{outline:2px solid #5865f2;background:#383a40!important;border-radius:8px;box-shadow:0 0 0 5px #5865f222}.top-search kbd{font-size:10px;font-family:inherit}
 .emoji-picker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.emoji-choice{border:0;border-radius:7px;background:#ffffff08;color:#fff;font-size:23px;padding:8px 4px}.emoji-choice:hover{background:#5865f2}.composer .file-btn{flex:0 0 30px}.composer .send-btn{flex:0 0 30px}
 @media(max-width:620px){.emoji-picker-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.msg-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;opacity:.72}.msg:hover .msg-tools{opacity:1}.msg-tools button{border:0;background:#383a40;color:#b5bac1;border-radius:4px;padding:4px 7px;font-size:10px}.msg-tools button:hover{background:#4b4d55;color:#fff}.msg-tools button.active{color:#b4c0ff;background:#454b75}
+.poll-card{background:#2b2d31;border:1px solid #3f4147;border-radius:8px;padding:13px;margin:10px 0;max-width:560px}.poll-question{font-weight:750;margin-bottom:8px}.poll-option{display:flex;align-items:center;gap:9px;width:100%;background:#383a40;color:#dbdee1;border:1px solid transparent;border-radius:6px;padding:9px;margin:6px 0;text-align:left}.poll-option:hover{border-color:#5865f2}.poll-option.selected{border-color:#5865f2;background:#3c4164}.poll-option-bar{height:4px;border-radius:4px;background:#5865f2;margin-top:4px}.poll-meta{font-size:10px;color:#949ba4;margin-top:9px}.poll-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}.poll-actions button{background:#5865f2;color:#fff;border:0;border-radius:5px;padding:7px 12px}.poll-actions button:disabled{opacity:.45}
+.saved-message-row{padding:10px 12px;border:1px solid #3f4147;border-radius:8px;background:#2b2d31;margin:8px 0}.saved-message-meta{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-size:11px;color:#949ba4}.saved-message-content{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;color:#dbdee1}.saved-message-actions{display:flex;gap:7px;flex-wrap:wrap}.saved-message-actions button{border:0;background:#383a40;color:#dbdee1;border-radius:5px;padding:6px 9px}
+.thread-reply{padding:9px 10px;border-bottom:1px solid #ffffff0d}.thread-reply b{font-size:12px}.thread-reply time{font-size:10px;color:#949ba4;margin-left:8px}.thread-reply p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.notification-row{padding:12px;border-bottom:1px solid #ffffff10;display:flex;gap:10px;align-items:flex-start}.notification-row.unread{background:#5865f20e}.notification-row .grow{min-width:0;flex:1}.notification-row p{margin:4px 0 0;color:#b5bac1;font-size:11px}.notification-row time{font-size:10px;color:#949ba4}
+.event-card{background:#2b2d31;border:1px solid #3f4147;border-radius:8px;padding:14px;margin:9px 0}.event-card h3{margin:0 0 5px;font-size:15px}.event-card p{color:#b5bac1;font-size:12px;margin:6px 0}.event-card .muted{font-size:10px}
+.member-tools-inline{display:flex;gap:4px;margin-left:auto}.member-tools-inline button{border:0;background:transparent;color:#949ba4;border-radius:5px;padding:4px}.member-tools-inline button:hover{background:#404249;color:#fff}
+.channel-topic-line{color:#949ba4;font-size:11px;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
 </style>
 </head>
 <body>
@@ -183,6 +191,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
+    <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
   </div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
@@ -198,8 +207,13 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong>
    <div class="head-spacer"></div>
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
+   <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
    <button class="head-btn" id="inboxButton" title="Входящие заявки"></button>
    <button class="head-btn" id="helpButton" title="Помощь"></button>
+   <button class="head-btn hidden" id="eventsButton" title="События сервера"></button>
+   <button class="head-btn hidden" id="pinnedMessagesButton" title="Закреплённые сообщения"></button>
+   <button class="head-btn hidden" id="createPollButton" title="Создать опрос"></button>
+   <button class="head-btn hidden" id="channelSettingsButton" title="Настройки канала"></button>
    <button class="head-btn hidden" id="inviteButton" title="Пригласить людей">♧</button>
    <button class="head-btn hidden" id="membersButton" title="Участники">♙</button>
    <button class="head-btn hidden" id="settingsButton" title="Настройки сервера">⚙</button>
@@ -241,6 +255,12 @@ function svgIcon(name,size=18){
   invite:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  pin:'<path d="m16 3 5 5-4 1-4 4 1 4-2 2-3-5-5-5 2-2 4 1 4-4zM3 21l6-6"/>',
+  poll:'<path d="M4 19V5M4 19h17"/><path d="M8 16v-5M13 16V7M18 16v-8"/>',
+  shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
   compass:'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1Z"/>',
   inbox:'<path d="M4 4h16v13h-5l-3 3-3-3H4z"/><path d="M4 12h4l2 3h4l2-3h4"/>',
   help:'<circle cx="12" cy="12" r="10"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.3-2.3 1.4-2.3 3"/><path d="M12 17h.01"/>',
@@ -1032,6 +1052,12 @@ async function editProfile(){
 }
 function initializeIcons(){
  $("dmHome").querySelector("span").innerHTML=svgIcon("chat",17);
+ $("savedMessagesButton").querySelector("span").innerHTML=svgIcon("bookmark",17);
+ $("notificationsButton").innerHTML=svgIcon("bell",18);
+ $("eventsButton").innerHTML=svgIcon("calendar",18);
+ $("pinnedMessagesButton").innerHTML=svgIcon("pin",18);
+ $("createPollButton").innerHTML=svgIcon("poll",18);
+ $("channelSettingsButton").innerHTML=svgIcon("settings",18);
  $("friendsButton").querySelector("span").innerHTML=svgIcon("users",17);
  $("discoverUsers").querySelector("span").innerHTML=svgIcon("search",17);
  $("createServerIcon").innerHTML=svgIcon("plus",23);
@@ -1050,6 +1076,12 @@ initializeIcons();
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
 $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
+$("savedMessagesButton").onclick=openSavedMessages;
+$("notificationsButton").onclick=openNotifications;
+$("eventsButton").onclick=openServerEvents;
+$("pinnedMessagesButton").onclick=openPinnedMessages;
+$("createPollButton").onclick=openCreatePoll;
+$("channelSettingsButton").onclick=()=>currentChannel&&openChannelSettings(currentChannel.id);
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
