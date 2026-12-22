@@ -147,6 +147,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 @media(max-width:620px){#app{grid-template-columns:58px minmax(0,1fr)}.sidebar{display:none}.sidebar.mobile-open{display:flex;left:58px;width:250px}.members{display:none}.main-head{padding:0 10px}.top-search{width:min(190px,42vw);min-width:90px}.top-search kbd{display:none}.friends-page{padding:0 12px 18px}.composer-wrap{padding:0 10px 14px}}
 
 .global-search-result{display:block;width:100%;text-align:left;background:#2b2d31;border:1px solid #3f4147;border-radius:7px;padding:12px 14px;color:#dbdee1;margin:7px 0}.global-search-result:hover{background:#383a40;border-color:#5865f2}.global-result-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px}.global-result-meta span,.global-result-meta time{color:#949ba4}.global-result-meta time{margin-left:auto;font-size:10px}.global-result-text{margin-top:6px;line-height:1.45;overflow-wrap:anywhere}.help-content .settings-card{margin:10px 0}.help-shortcut{display:flex;align-items:center;gap:8px;margin-top:8px;color:#b5bac1;font-size:12px}.help-shortcut span{margin-left:5px}.help-shortcut kbd{font-family:inherit;border:1px solid #4f5158;border-bottom-width:2px;border-radius:4px;padding:2px 6px;background:#1e1f22;color:#dbdee1}.dm-count{font-size:10px;color:#777e87}.dm-row{height:42px}.dm-avatar{width:32px!important;height:32px!important;font-size:11px!important}.dm-presence{width:7px;height:7px;border-radius:50%;background:#23a559;opacity:.65}.member-presence .avatar{width:32px;height:32px}
+.search-hit{outline:2px solid #5865f2;background:#383a40!important;border-radius:8px;box-shadow:0 0 0 5px #5865f222}.top-search kbd{font-size:10px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -242,7 +243,7 @@ function svgIcon(name,size=18){
   help:'<circle cx="12" cy="12" r="10"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.3-2.3 1.4-2.3 3"/><path d="M12 17h.01"/>',
   bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
   close:'<path d="m18 6-12 12M6 6l12 12"/>',
-  c:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',
+  mic:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-.8.2l-.2.1-2.9-1.7.1-.2A1.7 1.7 0 0 0 7 15.4v-.2l-1.7-2.9.2-.1a1.7 1.7 0 0 0 .9-1.5 1.7 1.7 0 0 0-.2-.8l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 .8-.2l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3.4Z"/>'
  };
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.chat)+'</svg>';
@@ -799,12 +800,23 @@ async function runGlobalSearch(){
   const results=await api("/api/search/messages?"+params.toString());
   const root=$("globalSearchResults");if(!root)return;
   if(!results.length){root.innerHTML='<div class="friends-empty"><strong>Ничего не найдено</strong>Попробуй изменить запрос или поискать в другом сервере.</div>';return;}
-  root.innerHTML=results.map(item=>'<button class="global-search-result" data-result-server="'+item.server_id+'" data-result-channel="'+item.channel_id+'"><div class="global-result-meta"><b>'+esc(item.author.display_name)+'</b><span>'+esc(item.server_name)+' / #'+esc(item.channel_name)+'</span><time>'+formatTime(item.created_at)+'</time></div><div class="global-result-text">'+esc(item.content)+'</div></button>').join("");
+  root.innerHTML=results.map(item=>'<button class="global-search-result" data-result-server="'+item.server_id+'" data-result-channel="'+item.channel_id+'" data-result-message="'+item.id+'"><div class="global-result-meta"><b>'+esc(item.author.display_name)+'</b><span>'+esc(item.server_name)+' / #'+esc(item.channel_name)+'</span><time>'+formatTime(item.created_at)+'</time></div><div class="global-result-text">'+esc(item.content)+'</div></button>').join("");
   root.querySelectorAll("[data-result-server]").forEach(button=>button.onclick=async()=>{
-   const serverId=Number(button.dataset.resultServer),channelId=Number(button.dataset.resultChannel);
+   const serverId=Number(button.dataset.resultServer),channelId=Number(button.dataset.resultChannel),messageId=Number(button.dataset.resultMessage);
    closeModal();await openServer(serverId);
    const channel=currentServer?.channels.find(item=>item.id===channelId);
-   if(channel)await openChannel(channel);
+   if(channel){
+    await openChannel(channel);
+    try{
+     const history=await api("/api/channels/"+channelId+"/messages?before="+(messageId+1)+"&limit=100");
+     const box=$("messages");
+     if(box&&history.some(item=>item.id===messageId)){
+      messagesSeen=new Set();box.innerHTML="";history.forEach(addMessage);
+      const target=box.querySelector('[data-message="'+messageId+'"]');
+      if(target){target.classList.add("search-hit");target.scrollIntoView({block:"center",behavior:"smooth"});}
+     }else toast("Открыл канал. Найденное сообщение старше загруженной истории.",true);
+    }catch(error){toast(error.message,true);}
+   }
   });
  }catch(e){const root=$("globalSearchResults");if(root)root.innerHTML='<div class="friends-empty">'+esc(e.message)+'</div>';toast(e.message,true);}
 }
@@ -852,6 +864,9 @@ async function refreshOnlineFriends(){
    const focusedId=document.activeElement?.id||"";
    if(focusedId!=="friendsFilter"&&focusedId!=="friendAddSearch")renderFriendsPage();
    renderActiveFriends();
+  }
+  if(currentServer?.server?.id){
+   try{currentServer=await api("/api/servers/"+currentServer.server.id);renderMembers(currentServer.members);}catch{}
   }
  }catch{}
 }
