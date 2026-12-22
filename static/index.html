@@ -424,13 +424,28 @@ function createServerPrompt(){
   const button=$("serverCreateSubmit"),name=$("newServerName").value.trim();
   if(name.length<2){$("serverCreateError").textContent="Название должно содержать хотя бы 2 символа.";return;}
   button.disabled=true;$("serverCreateError").textContent="";
+  let created=null;
   try{
-   const created=await api("/api/servers",{method:"POST",body:JSON.stringify({name,description:$("newServerDescription").value.trim(),template})});
+   created=await api("/api/servers",{method:"POST",body:JSON.stringify({name,description:$("newServerDescription").value.trim(),template})});
    const iconFile=$("newServerIcon").files[0];
-   if(iconFile)await uploadImage("/api/servers/"+created.id+"/icon",iconFile);
+   if(iconFile){
+    try{await uploadImage("/api/servers/"+created.id+"/icon",iconFile);}
+    catch(uploadError){
+     await loadServers();closeModal();await openServer(created.id);
+     toast("Сервер создан, но иконку загрузить не удалось: "+uploadError.message,true);
+     return;
+    }
+   }
    await loadServers();closeModal();await openServer(created.id);
    toast(template==="community"?"Сообщество создано":"Сервер создан");
-  }catch(e){$("serverCreateError").textContent=e.message;button.disabled=false;}
+  }catch(e){
+   if(created){
+    await loadServers();closeModal();await openServer(created.id);
+    toast("Сервер создан, но не удалось завершить оформление: "+e.message,true);
+   }else{
+    $("serverCreateError").textContent=e.message;button.disabled=false;
+   }
+  }
  };
 }
 function createChannelPrompt(categoryId=null){
@@ -494,12 +509,12 @@ $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("mod
 function showServerMenu(){
  if(!currentServer)return;
  const owner=["owner","admin"].includes(currentServer.server.role),canInvite=owner||currentServer.server.allow_member_invites!==false;
- showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button></div>');
+ showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+(canInvite?'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button>':'')+'</div>');
  $("serverMenuInvite")?.addEventListener("click",()=>inviteCurrentServer());
  $("serverMenuSettings")?.addEventListener("click",()=>openServerSettings("overview"));
  $("serverMenuChannel")?.addEventListener("click",()=>createChannelPrompt());
  $("serverMenuCategory")?.addEventListener("click",()=>createCategoryPrompt());
- $("serverMenuCopy").onclick=()=>inviteCurrentServer();
+ $("serverMenuCopy")?.addEventListener("click",()=>inviteCurrentServer());
 }
 async function loadProtectedImage(url,element){
  if(!url||!element)return;
