@@ -464,7 +464,7 @@ async function loadServers(){
   button.onclick=()=>openServer(Number(button.dataset.server));
   button.oncontextmenu=event=>showContextMenu(event,[
    {id:"open",label:"Открыть сервер",icon:svgIcon("chat",15),action:()=>openServer(server.id)},
-   {id:"settings",label:"Настройки сервера",icon:svgIcon("settings",15),action:()=>openServer(server.id).then(()=>openServerSettings("overview"))},
+   ...(["owner","admin"].includes(server.role)?[{id:"settings",label:"Настройки сервера",icon:svgIcon("settings",15),action:()=>openServer(server.id).then(()=>openServerSettings("overview"))}]:[]),
    {separator:true},
    ...(server.role==="owner"?[{id:"danger",label:"Удалить сервер",icon:svgIcon("shield",15),danger:true,action:()=>openServer(server.id).then(()=>openServerSettings("danger"))}]:[{id:"leave",label:"Покинуть сервер",danger:true,action:()=>openServer(server.id).then(leaveCurrentServer)}])
   ]);
@@ -485,11 +485,9 @@ function renderServerChannels(){
  $("sideList").querySelectorAll("[data-channel]").forEach(button=>{
   const channel=currentServer.channels.find(item=>item.id===Number(button.dataset.channel));
   button.onclick=event=>{if(event.target.closest("[data-channel-menu]"))return;if(channel)openChannel(channel);};
-  button.oncontextmenu=event=>{if(!channel)return;showContextMenu(event,[
+  button.oncontextmenu=event=>{if(!channel)return;const canManage=["owner","admin"].includes(currentServer?.server?.role);showContextMenu(event,[
    {id:"open",label:"Открыть канал",icon:svgIcon(channel.type==="voice"?"voice":"hash",15),action:()=>openChannel(channel)},
-   {id:"settings",label:"Настроить канал",icon:svgIcon("settings",15),action:()=>openChannelSettings(channel.id)},
-   {separator:true},
-   {id:"delete",label:"Удалить канал",danger:true,action:()=>deleteChannelWithDialog(channel.id)}
+   ...(canManage?[{id:"settings",label:"Настроить канал",icon:svgIcon("settings",15),action:()=>openChannelSettings(channel.id)},{separator:true},{id:"delete",label:"Удалить канал",danger:true,action:()=>deleteChannelWithDialog(channel.id)}]:[])
   ]);};
  });
  $("sideList").querySelectorAll("[data-toggle-category]").forEach(button=>button.onclick=event=>{
@@ -559,7 +557,7 @@ function renderMembers(members){
   catch(e){toast(e.message,true);renderMembers(currentServer.members);}
  });
  $("memberList").querySelectorAll("[data-kick-member]").forEach(button=>button.onclick=async()=>{
-  const targetId=Number(button.dataset.kickMember);if(!confirm("Исключить участника с сервера?"))return;
+  const targetId=Number(button.dataset.kickMember);if(!await confirmAction("Исключить участника?","Участник потеряет доступ к этому серверу. Его можно будет пригласить снова.","Исключить"))return;
   try{await api("/api/servers/"+currentServer.server.id+"/members/"+targetId,{method:"DELETE"});await openServer(currentServer.server.id);toast("Участник исключён");}
   catch(e){toast(e.message,true);}
  });
@@ -1076,7 +1074,7 @@ function renderServerSettingsTab(tab){
    $("renameCategoryForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/servers/"+data.id+"/categories/"+categoryId,{method:"PATCH",body:JSON.stringify({name:$("renameCategoryInput").value.trim()})});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}};
   });
   $("settingsContent").querySelectorAll("[data-delete-category]").forEach(button=>button.onclick=async()=>{
-   if(!confirm("Удалить категорию? Каналы останутся на сервере."))return;
+   if(!await confirmAction("Удалить категорию?","Каналы останутся на сервере, но будут перемещены без категории.","Удалить категорию"))return;
    try{await api("/api/servers/"+data.id+"/categories/"+button.dataset.deleteCategory,{method:"DELETE"});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}
   });
   $("settingsContent").querySelectorAll("[data-edit-channel]").forEach(button=>button.onclick=()=>{const id=Number(button.dataset.editChannel);closeModal();openChannelSettings(id);});
@@ -1086,14 +1084,14 @@ function renderServerSettingsTab(tab){
    catch(e){toast(e.message,true);await openServerSettings("members");}
   });
   $("settingsContent").querySelectorAll("[data-settings-kick]").forEach(button=>button.onclick=async()=>{
-   if(!confirm("Исключить участника с сервера?"))return;
+   if(!await confirmAction("Исключить участника?","Участник потеряет доступ к этому серверу. Его можно будет пригласить снова.","Исключить"))return;
    try{await api("/api/servers/"+data.id+"/members/"+button.dataset.settingsKick,{method:"DELETE"});await openServer(data.id);await openServerSettings("members");}
    catch(e){toast(e.message,true);}
   });
  }else if(tab==="invites"){
   $("copyServerInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("serverInviteLink").value);toast("Ссылка скопирована");}catch{toast("Не удалось скопировать ссылку",true);}};
   $("rotateServerInvite").onclick=async()=>{
-   if(!confirm("Старая ссылка перестанет работать. Создать новую?"))return;
+   if(!await confirmAction("Создать новую ссылку?","Старая пригласительная ссылка перестанет работать.","Создать ссылку"))return;
    try{await api("/api/servers/"+data.id+"/invite/rotate",{method:"POST"});await openServerSettings("invites");toast("Создана новая ссылка");}catch(e){toast(e.message,true);}
   };
  }else if(tab==="danger"){
@@ -1233,7 +1231,7 @@ async function openModerationLog(){
   const banRows=bans.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.user.display_name)+'</b><small>'+esc(item.reason||"Причина не указана")+'</small><small>'+(item.expires_at?"До "+formatTime(item.expires_at):"Без срока")+'</small></div><button class="danger" data-unban-user="'+item.user.id+'">Разбанить</button></div>').join("");
   showModal("Журнал модерации",'<h3>Последние действия</h3>'+(actionRows||'<div class="friends-empty">Действий модерации пока нет.</div>')+(bans.length?'<div class="settings-divider"></div><h3>Заблокированные участники</h3>'+banRows:'') ,true);
   $("modalBody").querySelectorAll("[data-unban-user]").forEach(button=>button.onclick=async()=>{
-   if(!confirm("Снять бан с пользователя?"))return;
+   if(!await confirmAction("Снять блокировку?","Пользователь снова сможет присоединиться к серверу.","Разблокировать"))return;
    try{await api("/api/servers/"+currentServer.server.id+"/members/"+button.dataset.unbanUser+"/moderation",{method:"POST",body:JSON.stringify({action:"unban",reason:"Бан снят администратором"})});openModerationLog();toast("Бан снят");}
    catch(e){toast(e.message,true);}
   });
@@ -1292,7 +1290,7 @@ async function showUserProfile(userId){
    fetchAttachmentBlob({url:profile.banner_url}).then(blob=>{const url=URL.createObjectURL(blob);const img=document.createElement("img");img.className="profile-preview";img.alt="Баннер профиля";img.src=url;$("viewProfileBanner")?.replaceChildren(img);}).catch(()=>{});
   }
   $("profileAddFriend").onclick=async()=>{try{await api("/api/friends/"+userId+"/request",{method:"POST"});toast("Заявка отправлена");}catch(e){toast(e.message,true);}};
-  $("profileBlockUser").onclick=async()=>{if(!confirm("Заблокировать пользователя? Он не сможет писать тебе в личные сообщения."))return;try{await api("/api/users/"+userId+"/block",{method:"POST"});closeModal();toast("Пользователь заблокирован");}catch(e){toast(e.message,true);}};
+  $("profileBlockUser").onclick=async()=>{if(!await confirmAction("Заблокировать пользователя?","Он не сможет писать тебе в личные сообщения. Заявка в друзья также будет удалена.","Заблокировать"))return;try{await api("/api/users/"+userId+"/block",{method:"POST"});closeModal();toast("Пользователь заблокирован");}catch(e){toast(e.message,true);}};
   $("profileSendMessage").onclick=()=>{addDMContact(profile);closeModal();openDM(userId);};
  }catch(e){toast(e.message,true);}
 }
@@ -1389,7 +1387,7 @@ function renderFriendsPage(){
  filtered.forEach(person=>{const el=root.querySelector('[data-user-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  bindProfileLinks(root);
  root.querySelectorAll("[data-friend-chat]").forEach(b=>b.onclick=()=>{const friend=friendsData.friends.find(x=>x.id===Number(b.dataset.friendChat));if(friend){addDMContact(friend);openDM(friend.id);}});
- root.querySelectorAll("[data-friend-more]").forEach(b=>b.onclick=async()=>{const friend=friendsData.friends.find(x=>x.id===Number(b.dataset.friendMore));if(friend&&confirm("Убрать "+friend.display_name+" из друзей?")){try{await api("/api/friends/"+friend.id,{method:"DELETE"});await openFriends(friendsTab);}catch(e){toast(e.message,true);}}});
+ root.querySelectorAll("[data-friend-more]").forEach(b=>b.onclick=async()=>{const friend=friendsData.friends.find(x=>x.id===Number(b.dataset.friendMore));if(friend&&await confirmAction("Удалить из друзей?",friend.display_name+" исчезнет из списка друзей. Личный чат не удалится.","Удалить из друзей")){try{await api("/api/friends/"+friend.id,{method:"DELETE"});await openFriends(friendsTab);}catch(e){toast(e.message,true);}}});
 }
 async function runFriendsSearch(){
  const input=$("friendAddSearch"),results=$("friendAddResults"),query=input.value.trim();
