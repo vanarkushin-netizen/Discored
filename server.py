@@ -932,6 +932,17 @@ def join_server(invite_code: str, db: Session = Depends(get_db), user: User = De
     community = db.scalar(select(Community).where(Community.invite_code == invite_code))
     if not community:
         raise HTTPException(status_code=404, detail="Приглашение не найдено или устарело")
+    ban = db.scalar(select(ServerBan).where(ServerBan.community_id == community.id, ServerBan.user_id == user.id))
+    if ban:
+        if ban.expires_at:
+            expiry = ban.expires_at if ban.expires_at.tzinfo else ban.expires_at.replace(tzinfo=timezone.utc)
+            if expiry <= datetime.now(timezone.utc):
+                db.delete(ban)
+                db.commit()
+            else:
+                raise HTTPException(status_code=403, detail="Ты временно заблокирован на этом сервере")
+        else:
+            raise HTTPException(status_code=403, detail="Ты заблокирован на этом сервере")
     existing = db.scalar(select(Membership).where(
         Membership.community_id == community.id, Membership.user_id == user.id
     ))
@@ -989,6 +1000,9 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
         } for ch in channels],
         "members": [{
             "user": user_payload(member), "role": role,
+            "nickname": (db.scalar(select(ServerNickname.nickname).where(
+                ServerNickname.community_id == community_id, ServerNickname.user_id == member.id
+            )) or member.display_name),
             "online": presence_by_user.get(member.id, 0) >= presence_cutoff,
         } for member, role in member_rows],
     }
@@ -1319,6 +1333,18 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
     membership_for(db, channel.community_id, user.id)
+    if is_user_timed_out(db, channel.community_id, user.id):
+        raise HTTPException(status_code=403, detail="Тебе временно запрещено отправлять сообщения")
+    settings = db.get(ChannelSettings, channel_id)
+    if settings and settings.slowmode_seconds:
+        last_message = db.scalar(select(Message).where(
+            Message.channel_id == channel_id, Message.author_id == user.id
+        ).order_by(desc(Message.created_at)).limit(1))
+        if last_message:
+            sent_at = last_message.created_at if last_message.created_at.tzinfo else last_message.created_at.replace(tzinfo=timezone.utc)
+            wait = settings.slowmode_seconds - (datetime.now(timezone.utc) - sent_at).total_seconds()
+            if wait > 0:
+                raise HTTPException(status_code=429, detail=f"Подожди ещё {int(wait) + 1} сек. перед следующим сообщением")
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
@@ -1342,6 +1368,17 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
         attachment.message_id = message.id
     db.commit()
     db.refresh(message)
+    mentioned_names = set(re.findall(r"@([a-zA-Z0-9_]{3,24})", content))
+    if mentioned_names:
+        mentioned_users = db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
+            Membership.community_id == channel.community_id,
+            User.username.in_(mentioned_names),
+            User.id != user.id,
+        )).all()
+        for mentioned in mentioned_users:
+            notify_user(db, mentioned.id, "mention", "Тебя упомянули", content[:180], f"/?server={channel.community_id}&channel={channel_id}&message={message.id}")
+        if mentioned_users:
+            db.commit()
     payload = message_payload(message, user, db)
     for client in list(channel_sockets.get(channel_id, set())):
         try:
@@ -1373,6 +1410,8 @@ def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depen
     other = db.get(User, other_user_id)
     if not other:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if blocked_either_way(db, user.id, other_user_id):
+        raise HTTPException(status_code=403, detail="Личные сообщения недоступны из-за блокировки")
     rows = db.execute(
         select(DirectMessage, User).join(User, User.id == DirectMessage.sender_id).where(or_(
             (DirectMessage.sender_id == user.id) & (DirectMessage.recipient_id == other_user_id),
@@ -1388,6 +1427,8 @@ def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depen
 def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id or not db.get(User, other_user_id):
         raise HTTPException(status_code=404, detail="Получатель не найден")
+    if blocked_either_way(db, user.id, other_user_id):
+        raise HTTPException(status_code=403, detail="Нельзя отправить сообщение: один из пользователей заблокировал другого")
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
@@ -1419,6 +1460,8 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
         db.delete(pending)
     db.commit()
     db.refresh(message)
+    notify_user(db, other_user_id, "message", "Новое личное сообщение", content[:180], f"/?dm={user.id}")
+    db.commit()
     return dm_payload(message, user, db)
 
 
@@ -1803,25 +1846,26 @@ def moderate_server_member(community_id: int, target_user_id: int, body: Moderat
         return {"ok": True, "action": action}
     if action == "ban":
         actor, target = require_moderator(db, community_id, user.id, target_user_id)
-        expires = None
+        expires = datetime.now(timezone.utc) + timedelta(hours=body.duration_hours) if body.duration_hours else None
         ban = db.scalar(select(ServerBan).where(
             ServerBan.community_id == community_id, ServerBan.user_id == target_user_id
         ))
         if ban is None:
-            ban = ServerBan(community_id=community_id, user_id=target_user_id, reason=body.reason.strip())
+            ban = ServerBan(community_id=community_id, user_id=target_user_id, reason=body.reason.strip(), expires_at=expires)
             db.add(ban)
         else:
             ban.reason = body.reason.strip()
-            ban.expires_at = None
+            ban.expires_at = expires
         db.query(Membership).filter(
             Membership.community_id == community_id, Membership.user_id == target_user_id
         ).delete()
         db.add(ServerModerationAction(
             community_id=community_id, actor_id=user.id, target_user_id=target_user_id,
-            action="ban", reason=body.reason.strip(),
+            action="ban", reason=body.reason.strip(), expires_at=expires,
         ))
+        notify_user(db, target_user_id, "moderation", "Блокировка на сервере", body.reason.strip() or "Тебя заблокировали на сервере", "")
         db.commit()
-        return {"ok": True, "action": action}
+        return {"ok": True, "action": action, "expires_at": expires.isoformat() if expires else None}
     actor, target = require_moderator(db, community_id, user.id, target_user_id)
     if action == "kick":
         db.delete(target)
@@ -2108,6 +2152,7 @@ def send_friend_request(target_user_id: int, db: Session = Depends(get_db), user
             return {"ok": True, "status": "accepted"}
         raise HTTPException(status_code=409, detail="Заявка уже отправлена")
     db.add(FriendRequest(sender_id=user.id, recipient_id=target_user_id))
+    notify_user(db, target_user_id, "friend_request", "Новая заявка в друзья", f"@{user.username} хочет добавить тебя в друзья", "")
     db.commit()
     return {"ok": True, "status": "pending"}
 
