@@ -268,7 +268,7 @@ class ReactionBody(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "Discored API", "version": "0.1.0"}
+    return {"ok": True, "service": "Discored API", "version": "0.2.0"}
 
 
 @app.post("/api/auth/register")
@@ -618,7 +618,7 @@ def toggle_message_reaction(message_id: int, body: ReactionBody, db: Session = D
 
 
 @app.patch("/api/messages/{message_id}")
-def edit_channel_message(message_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+async def edit_channel_message(message_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     message = db.get(Message, message_id)
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
@@ -631,7 +631,13 @@ def edit_channel_message(message_id: int, body: MessageBody, db: Session = Depen
         raise HTTPException(status_code=400, detail="Сообщение не может быть пустым")
     db.commit()
     db.refresh(message)
-    return message_payload(message, db.get(User, message.author_id))
+    payload = message_payload(message, db.get(User, message.author_id))
+    for client in list(channel_sockets.get(channel.id, set())):
+        try:
+            await client.send_json({"type": "message_edited", "message": payload})
+        except Exception:
+            channel_sockets.get(channel.id, set()).discard(client)
+    return payload
 
 
 @app.delete("/api/messages/{message_id}")
