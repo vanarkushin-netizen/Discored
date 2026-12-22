@@ -7,18 +7,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
 from jose import jwt, JWTError
 from pydantic import BaseModel, Field
 from sqlalchemy import (
-    create_engine, String, Integer, DateTime, Boolean, Text, ForeignKey,
+    create_engine, String, Integer, DateTime, Boolean, Text, ForeignKey, LargeBinary,
     UniqueConstraint, select, or_, desc
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("DATA_DIR", str(ROOT / "data")))
@@ -128,6 +129,26 @@ class MessageReaction(Base):
     emoji: Mapped[str] = mapped_column(String(16))
 
 
+class Attachment(Base):
+    __tablename__ = "discored_attachments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    channel_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), nullable=True, index=True)
+    message_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), nullable=True, index=True)
+    purpose: Mapped[str] = mapped_column(String(24), default="channel")
+    filename: Mapped[str] = mapped_column(String(160))
+    content_type: Mapped[str] = mapped_column(String(80))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ProfileMedia(Base):
+    __tablename__ = "discored_profile_media"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    banner_attachment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_attachments.id", ondelete="SET NULL"), nullable=True)
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -149,6 +170,44 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def safe_filename(value: Optional[str]) -> str:
+    name = (value or "file").replace("\\", "/").split("/")[-1].strip()
+    name = re.sub(r"[^a-zA-Z0-9а-яА-ЯёЁ._ ()-]+", "_", name)
+    return (name[:160] or "file")
+
+
+async def read_verified_upload(file: UploadFile, image_only: bool = False) -> tuple[bytes, str]:
+    filename = safe_filename(file.filename)
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    if not data:
+        raise HTTPException(status_code=400, detail="Файл пустой")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Максимальный размер файла — 5 МБ")
+    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        content_type = "image/png"
+    elif data.startswith(b"\\xff\\xd8\\xff"):
+        content_type = "image/jpeg"
+    elif data.startswith((b"GIF87a", b"GIF89a")):
+        content_type = "image/gif"
+    elif len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        content_type = "image/webp"
+    elif data.startswith(b"%PDF-") and not image_only:
+        content_type = "application/pdf"
+    elif not image_only and b"\\x00" not in data:
+        try:
+            data.decode("utf-8")
+            content_type = "text/plain"
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=415, detail="Поддерживаются PNG, JPG, GIF, WEBP, PDF и текстовые файлы")
+    else:
+        raise HTTPException(status_code=415, detail="Поддерживаются PNG, JPG, GIF и WEBP" if image_only else "Неподдерживаемый тип файла")
+    return data, content_type
 
 
 def hash_password(password: str) -> str:
@@ -196,10 +255,22 @@ def user_payload(user: User) -> dict:
     }
 
 
-def message_payload(message: Message, user: User) -> dict:
+def attachment_payload(item: Attachment) -> dict:
+    return {
+        "id": item.id, "filename": item.filename, "content_type": item.content_type,
+        "size": item.size, "url": f"/api/attachments/{item.id}",
+    }
+
+
+def message_payload(message: Message, user: User, db: Optional[Session] = None) -> dict:
+    attachments = []
+    if db is not None:
+        rows = db.scalars(select(Attachment).where(Attachment.message_id == message.id).order_by(Attachment.id)).all()
+        attachments = [attachment_payload(item) for item in rows]
     return {
         "id": message.id, "channel_id": message.channel_id, "content": message.content,
         "created_at": message.created_at.isoformat(), "author": user_payload(user),
+        "attachments": attachments,
     }
 
 
@@ -253,6 +324,7 @@ class ChannelBody(BaseModel):
 
 class MessageBody(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
+    attachment_ids: list[int] = Field(default_factory=list, max_length=5)
 
 
 class ProfileBody(BaseModel):
@@ -299,6 +371,54 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
     return user_payload(user)
+
+
+@app.get("/api/me/banner")
+def get_my_banner(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    media = db.get(ProfileMedia, user.id)
+    if not media or not media.banner_attachment_id:
+        return {"url": None}
+    return {"url": f"/api/attachments/{media.banner_attachment_id}"}
+
+
+@app.post("/api/me/avatar")
+async def upload_my_avatar(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    data, content_type = await read_verified_upload(file, image_only=True)
+    old_url = user.avatar_url or ""
+    item = Attachment(owner_id=user.id, purpose="profile_avatar", filename=safe_filename(file.filename), content_type=content_type, size=len(data), data=data)
+    db.add(item)
+    db.flush()
+    user.avatar_url = f"/api/attachments/{item.id}"
+    if old_url.startswith("/api/attachments/"):
+        try:
+            old_id = int(old_url.rsplit("/", 1)[-1])
+            old_item = db.get(Attachment, old_id)
+            if old_item and old_item.owner_id == user.id and old_item.purpose == "profile_avatar":
+                db.delete(old_item)
+        except ValueError:
+            pass
+    db.commit()
+    db.refresh(user)
+    return user_payload(user)
+
+
+@app.post("/api/me/banner")
+async def upload_my_banner(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    data, content_type = await read_verified_upload(file, image_only=True)
+    item = Attachment(owner_id=user.id, purpose="profile_banner", filename=safe_filename(file.filename), content_type=content_type, size=len(data), data=data)
+    db.add(item)
+    db.flush()
+    media = db.get(ProfileMedia, user.id)
+    if media is None:
+        media = ProfileMedia(user_id=user.id, banner_attachment_id=item.id)
+        db.add(media)
+    else:
+        old_item = db.get(Attachment, media.banner_attachment_id) if media.banner_attachment_id else None
+        media.banner_attachment_id = item.id
+        if old_item and old_item.owner_id == user.id and old_item.purpose == "profile_banner":
+            db.delete(old_item)
+    db.commit()
+    return {"url": f"/api/attachments/{item.id}"}
 
 
 @app.put("/api/me")
@@ -416,6 +536,8 @@ def change_member_role(community_id: int, target_user_id: int, role: str = Query
     actor = membership_for(db, community_id, user.id)
     if actor.role != "owner":
         raise HTTPException(status_code=403, detail="Роли может менять только владелец сервера")
+    if target_user_id == user.id:
+        raise HTTPException(status_code=400, detail="Нельзя изменить собственную роль владельца")
     if role not in ("admin", "moderator", "member"):
         raise HTTPException(status_code=400, detail="Недопустимая роль")
     target = db.scalar(select(Membership).where(
@@ -423,9 +545,29 @@ def change_member_role(community_id: int, target_user_id: int, role: str = Query
     ))
     if not target:
         raise HTTPException(status_code=404, detail="Участник не найден")
+    if target.role == "owner":
+        raise HTTPException(status_code=400, detail="Нельзя изменить роль владельца")
     target.role = role
     db.commit()
     return {"ok": True, "role": role}
+
+
+@app.delete("/api/servers/{community_id}/members/{target_user_id}")
+def kick_server_member(community_id: int, target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    actor = membership_for(db, community_id, user.id)
+    target = db.scalar(select(Membership).where(
+        Membership.community_id == community_id, Membership.user_id == target_user_id
+    ))
+    if not target:
+        raise HTTPException(status_code=404, detail="Участник не найден")
+    power = {"member": 1, "moderator": 2, "admin": 3, "owner": 4}
+    if actor.role not in ("owner", "admin", "moderator"):
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    if target.role == "owner" or target_user_id == user.id or power.get(actor.role, 0) <= power.get(target.role, 0):
+        raise HTTPException(status_code=403, detail="Нельзя исключить этого участника")
+    db.delete(target)
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/api/channels/{channel_id}/messages")
@@ -440,7 +582,51 @@ def channel_messages(channel_id: int, before: Optional[int] = None, limit: int =
     if before:
         statement = statement.where(Message.id < before)
     rows = db.execute(statement.order_by(desc(Message.id)).limit(limit)).all()
-    return [message_payload(message, author) for message, author in reversed(rows)]
+    return [message_payload(message, author, db) for message, author in reversed(rows)]
+
+
+@app.post("/api/channels/{channel_id}/uploads")
+async def upload_channel_attachment(channel_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    data, content_type = await read_verified_upload(file, image_only=False)
+    item = Attachment(
+        owner_id=user.id, channel_id=channel_id, purpose="channel",
+        filename=safe_filename(file.filename), content_type=content_type,
+        size=len(data), data=data,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return attachment_payload(item)
+
+
+@app.get("/api/attachments/{attachment_id}")
+def get_attachment(attachment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    item = db.get(Attachment, attachment_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Файл не найден")
+    if item.purpose == "channel":
+        if item.channel_id is None:
+            raise HTTPException(status_code=404, detail="Файл не найден")
+        channel = db.get(Channel, item.channel_id)
+        if channel is None:
+            raise HTTPException(status_code=404, detail="Файл не найден")
+        membership_for(db, channel.community_id, user.id)
+        if item.message_id is None and item.owner_id != user.id:
+            raise HTTPException(status_code=403, detail="Файл ещё не прикреплён к сообщению")
+    elif item.owner_id != user.id and item.purpose not in ("profile_avatar", "profile_banner"):
+        raise HTTPException(status_code=403, detail="Нет доступа к файлу")
+    return Response(
+        content=item.data, media_type=item.content_type,
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(item.filename)}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 @app.post("/api/channels/{channel_id}/messages")
@@ -452,11 +638,27 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
+    if len(set(body.attachment_ids)) != len(body.attachment_ids):
+        raise HTTPException(status_code=400, detail="Повторяющиеся вложения")
+    attachments = []
+    if body.attachment_ids:
+        attachments = db.scalars(select(Attachment).where(
+            Attachment.id.in_(body.attachment_ids),
+            Attachment.owner_id == user.id,
+            Attachment.channel_id == channel_id,
+            Attachment.purpose == "channel",
+            Attachment.message_id.is_(None),
+        )).all()
+        if len(attachments) != len(body.attachment_ids):
+            raise HTTPException(status_code=400, detail="Одно из вложений недоступно")
     message = Message(channel_id=channel_id, author_id=user.id, content=content)
     db.add(message)
+    db.flush()
+    for attachment in attachments:
+        attachment.message_id = message.id
     db.commit()
     db.refresh(message)
-    payload = message_payload(message, user)
+    payload = message_payload(message, user, db)
     for client in list(channel_sockets.get(channel_id, set())):
         try:
             await client.send_json({"type": "message", "message": payload})
@@ -631,7 +833,7 @@ async def edit_channel_message(message_id: int, body: MessageBody, db: Session =
         raise HTTPException(status_code=400, detail="Сообщение не может быть пустым")
     db.commit()
     db.refresh(message)
-    payload = message_payload(message, db.get(User, message.author_id))
+    payload = message_payload(message, db.get(User, message.author_id), db)
     for client in list(channel_sockets.get(channel.id, set())):
         try:
             await client.send_json({"type": "message_edited", "message": payload})
