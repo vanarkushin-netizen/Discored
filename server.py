@@ -129,6 +129,14 @@ class MessageReaction(Base):
     emoji: Mapped[str] = mapped_column(String(16))
 
 
+class UserPresence(Base):
+    __tablename__ = "discored_user_presence"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    last_seen: Mapped[int] = mapped_column(Integer, index=True, default=0)
+
+
+
+
 class Attachment(Base):
     __tablename__ = "discored_attachments"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -776,6 +784,43 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     db.commit()
     db.refresh(message)
     return dm_payload(message, user, db)
+
+
+@app.post("/api/presence/heartbeat")
+def presence_heartbeat(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    now = int(datetime.now(timezone.utc).timestamp())
+    presence = db.get(UserPresence, user.id)
+    if presence is None:
+        db.add(UserPresence(user_id=user.id, last_seen=now))
+    else:
+        presence.last_seen = now
+    db.commit()
+    return {"ok": True, "last_seen": now}
+
+
+@app.get("/api/presence/friends")
+def online_friends(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    outgoing = db.scalars(select(FriendRequest.recipient_id).where(
+        FriendRequest.sender_id == user.id, FriendRequest.status == "accepted"
+    )).all()
+    incoming = db.scalars(select(FriendRequest.sender_id).where(
+        FriendRequest.recipient_id == user.id, FriendRequest.status == "accepted"
+    )).all()
+    friend_ids = list(set(outgoing + incoming))
+    if not friend_ids:
+        return []
+    cutoff = int(datetime.now(timezone.utc).timestamp()) - 90
+    rows = db.execute(
+        select(User, UserPresence)
+        .join(UserPresence, UserPresence.user_id == User.id)
+        .where(User.id.in_(friend_ids), UserPresence.last_seen >= cutoff)
+        .order_by(desc(UserPresence.last_seen))
+    ).all()
+    return [{
+        "user": user_payload(person),
+        "last_seen": presence.last_seen,
+        "activity": person.status or "В сети",
+    } for person, presence in rows]
 
 
 @app.get("/api/friends")
