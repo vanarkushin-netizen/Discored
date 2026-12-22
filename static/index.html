@@ -723,19 +723,29 @@ function createCategoryPrompt(){
   catch(e){toast(e.message,true);}
  };
 }
-function openChannelSettings(channelId){
+async function openChannelSettings(channelId){
  const channel=currentServer?.channels.find(item=>item.id===channelId);if(!channel)return;
- const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
- showModal("Настройки канала",'<form id="channelSettingsForm"><div class="settings-field"><label>Название</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form><div class="settings-divider"></div><button class="secondary" id="deleteChannelButton">Удалить канал</button>');
- $("channelSettingsForm").onsubmit=async event=>{
-  event.preventDefault();try{await api("/api/channels/"+channelId,{method:"PATCH",body:JSON.stringify({name:$("channelEditName").value.trim(),category_id:$("channelEditCategory").value?Number($("channelEditCategory").value):null})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал обновлён");}
-  catch(e){toast(e.message,true);}
- };
- $("deleteChannelButton").onclick=async()=>{
-  if(!confirm("Удалить канал вместе с его сообщениями?"))return;
-  try{await api("/api/channels/"+channelId,{method:"DELETE"});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал удалён");}
-  catch(e){toast(e.message,true);}
- };
+ try{
+  const settings=await api("/api/channels/"+channelId+"/settings");
+  const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
+  showModal("Настройки канала",'<form id="channelSettingsForm"><div class="settings-field"><label>Название</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Тема канала</label><textarea id="channelEditTopic" maxlength="300" placeholder="Кратко опиши, о чём этот канал">'+esc(settings.topic||"")+'</textarea></div><div class="settings-grid"><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select></div><div class="settings-field"><label>Медленный режим</label><select id="channelSlowmode"><option value="0">Выключен</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="21600">6 часов</option></select></div></div><label class="settings-inline"><input id="channelAnnouncement" type="checkbox" '+(settings.announcement?"checked":"")+'> Канал объявлений</label><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary" id="saveChannelSettings">Сохранить</button></div></form><div class="settings-divider"></div><button class="secondary" id="deleteChannelButton">Удалить канал</button>',true);
+  $("channelSlowmode").value=String(settings.slowmode_seconds||0);
+  $("channelSettingsForm").onsubmit=async event=>{
+   event.preventDefault();const button=$("saveChannelSettings");button.disabled=true;
+   try{
+    await api("/api/channels/"+channelId,{method:"PATCH",body:JSON.stringify({name:$("channelEditName").value.trim(),category_id:$("channelEditCategory").value?Number($("channelEditCategory").value):null})});
+    await api("/api/channels/"+channelId+"/settings",{method:"PATCH",body:JSON.stringify({topic:$("channelEditTopic").value.trim(),slowmode_seconds:Number($("channelSlowmode").value),announcement:$("channelAnnouncement").checked})});
+    const id=currentServer.server.id;closeModal();await openServer(id);
+    const updated=currentServer?.channels.find(item=>item.id===channelId);if(updated)await openChannel(updated);
+    toast("Настройки канала сохранены");
+   }catch(e){toast(e.message,true);button.disabled=false;}
+  };
+  $("deleteChannelButton").onclick=async()=>{
+   if(!confirm("Удалить канал вместе с его сообщениями?"))return;
+   try{await api("/api/channels/"+channelId,{method:"DELETE"});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал удалён");}
+   catch(e){toast(e.message,true);}
+  };
+ }catch(e){toast(e.message,true);}
 }
 function joinServerPrompt(){
  showModal("Вступить на сервер",'<form id="joinServerForm"><p class="muted">Вставь пригласительную ссылку или код, который тебе отправили.</p><div class="settings-field"><label>Ссылка или код приглашения</label><input id="inviteInput" placeholder="https://.../?invite= или код" required></div><div class="form-error" id="joinServerError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Присоединиться</button></div></form>');
@@ -949,6 +959,56 @@ async function runGlobalSearch(){
 }
 function openHelp(){
  showModal("Помощь по Discored",'<div class="help-content"><div class="settings-card"><b>Навигация</b><p class="muted">Слева находятся серверы. Рядом — каналы или список личных чатов. Справа в сервере показываются его участники.</p></div><div class="settings-card"><b>Поиск</b><p class="muted">Поле сверху ищет сообщения только в тех серверах, где ты состоишь. На странице сервера поиск ограничивается этим сервером.</p></div><div class="settings-card"><b>Полезные клавиши</b><div class="help-shortcut"><kbd>Enter</kbd><span>Отправить сообщение или выполнить поиск</span></div><div class="help-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd><span>Новая строка в сообщении</span></div><div class="help-shortcut"><kbd>Esc</kbd><span>Закрыть окно</span></div></div><p class="muted">Голосовые и видеозвонки пока находятся в разработке.</p></div>');
+}
+async function openServerEvents(){
+ if(!currentServer)return;
+ try{
+  const events=await api("/api/servers/"+currentServer.server.id+"/events");
+  const canCreate=["owner","admin","moderator"].includes(currentServer.server.role);
+  const eventRows=events.map(item=>'<article class="event-card"><h3>'+esc(item.title)+'</h3><p>'+esc(item.description||"Без описания")+'</p><p>'+new Date(item.starts_at).toLocaleString("ru-RU")+(item.location?" · "+esc(item.location):"")+'</p><p class="muted">Участвуют: '+item.going+' · Интересуются: '+item.interested+'</p><div class="settings-card-actions"><button class="secondary" data-event-rsvp="'+item.id+'" data-event-status="going">Пойду</button><button class="secondary" data-event-rsvp="'+item.id+'" data-event-status="interested">Интересно</button><button class="secondary" data-event-rsvp="'+item.id+'" data-event-status="not_interested">Не пойду</button><span class="muted">'+(item.my_status?"Твой ответ: "+(item.my_status==="going"?"Пойду":"Интересно"):"")+'</span></div></article>').join("");
+  showModal("События сервера",'<p class="muted">Запланированные встречи и мероприятия сообщества.</p>'+(canCreate?'<div class="settings-save-row"><button class="primary" id="createServerEvent">＋ Создать событие</button></div>':'')+'<div id="serverEventList">'+(eventRows||'<div class="friends-empty">Пока нет запланированных событий.</div>')+'</div>',true);
+  $("modalBody").querySelectorAll("[data-event-rsvp]").forEach(button=>button.onclick=async()=>{
+   try{await api("/api/events/"+button.dataset.eventRsvp+"/rsvp",{method:"POST",body:JSON.stringify({status:button.dataset.eventStatus})});openServerEvents();}
+   catch(e){toast(e.message,true);}
+  });
+  $("createServerEvent")?.addEventListener("click",()=>{
+   showModal("Новое событие",'<form id="eventCreateForm"><div class="settings-field"><label>Название</label><input id="eventTitle" maxlength="100" required placeholder="Например, вечер игр"></div><div class="settings-field"><label>Описание</label><textarea id="eventDescription" maxlength="500"></textarea></div><div class="settings-field"><label>Дата и время</label><input id="eventStartsAt" type="datetime-local" required></div><div class="settings-field"><label>Место или ссылка на комнату</label><input id="eventLocation" maxlength="160" placeholder="Необязательно"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Создать</button></div></form>',true);
+   $("eventStartsAt").min=new Date(Date.now()+60000).toISOString().slice(0,16);
+   $("eventCreateForm").onsubmit=async event=>{
+    event.preventDefault();try{
+     await api("/api/servers/"+currentServer.server.id+"/events",{method:"POST",body:JSON.stringify({title:$("eventTitle").value.trim(),description:$("eventDescription").value.trim(),starts_at:new Date($("eventStartsAt").value).toISOString(),location:$("eventLocation").value.trim()})});
+     openServerEvents();toast("Событие создано");
+    }catch(e){toast(e.message,true);}
+   };
+  });
+ }catch(e){toast(e.message,true);}
+}
+async function openModerationLog(){
+ if(!currentServer)return;
+ try{
+  const items=await api("/api/servers/"+currentServer.server.id+"/moderation");
+  showModal("Журнал модерации",items.length?items.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.action.toUpperCase())+' · '+esc(item.target.display_name)+'</b><small>'+esc(item.reason||"Причина не указана")+'</small><small>'+formatTime(item.created_at)+' · '+esc(item.actor?.display_name||"Система")+(item.expires_at?" · до "+formatTime(item.expires_at):"")+'</small></div></div>').join(""):'<div class="friends-empty">Действий модерации пока нет.</div>',true);
+ }catch(e){toast(e.message,true);}
+}
+function openMemberModeration(targetId,targetName){
+ showModal("Модерация: "+targetName,'<form id="memberModerationForm"><div class="settings-field"><label>Действие</label><select id="moderationAction"><option value="warn">Предупреждение</option><option value="timeout">Тайм-аут</option><option value="kick">Исключить</option><option value="ban">Бан</option></select></div><div class="settings-field" id="moderationDurationWrap"><label>Длительность</label><select id="moderationDuration"><option value="1">1 час</option><option value="6">6 часов</option><option value="24" selected>24 часа</option><option value="72">3 дня</option><option value="168">7 дней</option><option value="720">30 дней</option></select></div><div class="settings-field"><label>Причина</label><textarea id="moderationReason" maxlength="300" placeholder="Необязательно"></textarea></div><div class="form-error" id="moderationError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Применить</button></div></form>');
+ $("moderationAction").onchange=()=>{$("moderationDurationWrap").classList.toggle("hidden",!["timeout","ban"].includes($("moderationAction").value));};
+ $("memberModerationForm").onsubmit=async event=>{
+  event.preventDefault();const action=$("moderationAction").value;
+  try{
+   await api("/api/servers/"+currentServer.server.id+"/members/"+targetId+"/moderation",{method:"POST",body:JSON.stringify({action,reason:$("moderationReason").value.trim(),duration_hours:Number($("moderationDuration").value)})});
+   closeModal();await openServer(currentServer.server.id);toast("Действие модерации выполнено");
+  }catch(e){$("moderationError").textContent=e.message;}
+ };
+}
+function editOwnServerNickname(){
+ if(!currentServer)return;
+ const row=currentServer.members.find(item=>item.user.id===me.id);
+ showModal("Твоё имя на сервере",'<form id="nicknameForm"><p class="muted">Это имя будет отображаться только на этом сервере.</p><div class="settings-field"><label>Серверное имя</label><input id="nicknameValue" maxlength="40" value="'+esc(row?.nickname||me.display_name)+'"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Сохранить</button></div></form>');
+ $("nicknameForm").onsubmit=async event=>{
+  event.preventDefault();try{await api("/api/servers/"+currentServer.server.id+"/members/"+me.id+"/nickname",{method:"PATCH",body:JSON.stringify({nickname:$("nicknameValue").value.trim()})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Серверное имя сохранено");}
+  catch(e){toast(e.message,true);}
+ };
 }
 async function findUsers(){
  showModal("Найти пользователя",'<p class="muted">Ищи по имени пользователя или отображаемому имени.</p><div class="field"><input id="userSearch" placeholder="Например, alex"></div><button class="primary" id="userSearchBtn">Найти</button><div class="search-results" id="userResults"></div>');
