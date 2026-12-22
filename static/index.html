@@ -663,6 +663,14 @@ function addMessage(item){
  const own=item.author?.id===me?.id;
   el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">Ветка</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
   box.appendChild(el);
+  el.oncontextmenu=event=>showContextMenu(event,[
+   {id:"react",label:"Добавить реакцию",icon:svgIcon("smile",15),action:()=>reactToMessage(item.id)},
+   {id:"thread",label:"Открыть ветку",icon:svgIcon("chat",15),action:()=>openMessageThread(item.id)},
+   {id:"save",label:"Сохранить сообщение",icon:svgIcon("bookmark",15),action:()=>saveMessage(item.id)},
+   {id:"pin",label:"Закрепить сообщение",icon:svgIcon("pin",15),action:()=>pinMessage(item.id)},
+   ...(own?[{separator:true},{id:"edit",label:"Изменить сообщение",action:()=>editMessage(item)}]:[]),
+   {id:"delete",label:"Удалить сообщение",danger:true,action:()=>deleteMessage(item.id)}
+  ]);
   bindProfileLinks(el);
   renderMessageAttachments(item,el.querySelector(".msg-body"));
   el.querySelector('[data-react]').onclick=()=>reactToMessage(item.id);
@@ -783,13 +791,21 @@ async function loadMessageReactions(id){
 async function toggleReaction(id,emoji){try{await api("/api/messages/"+id+"/reactions",{method:"POST",body:JSON.stringify({emoji})});await loadMessageReactions(id);}catch(e){toast(e.message,true);}}
 async function reactToMessage(id){const emoji=prompt("Введи эмодзи для реакции:","👍");if(emoji?.trim())await toggleReaction(id,emoji.trim());}
 async function editMessage(item){
- const content=prompt("Измени сообщение:",item.content);if(content===null||!content.trim())return;
- try{const updated=await api("/api/messages/"+item.id,{method:"PATCH",body:JSON.stringify({content:content.trim()})});const el=document.querySelector('[data-message="'+item.id+'"] .msg-text');if(el)el.textContent=updated.content;item.content=updated.content;toast("Сообщение изменено");}
- catch(e){toast(e.message,true);}
+ showModal("Изменить сообщение",'<form id="editMessageForm"><div class="settings-field"><label>Текст сообщения</label><textarea id="editMessageText" maxlength="2000" rows="5" required>'+esc(item.content)+'</textarea></div><div class="settings-save-row"><button type="button" class="secondary" id="cancelEditMessage">Отмена</button><button type="submit" class="primary" id="saveEditedMessage">Сохранить</button></div></form>');
+ $("cancelEditMessage").onclick=closeModal;
+ $("editMessageForm").onsubmit=async event=>{
+  event.preventDefault();const content=$("editMessageText").value.trim();if(!content)return;
+  try{
+   const updated=await api("/api/messages/"+item.id,{method:"PATCH",body:JSON.stringify({content})});
+   const el=document.querySelector('[data-message="'+item.id+'"] .msg-text');if(el)el.textContent=updated.content;
+   item.content=updated.content;closeModal();toast("Сообщение изменено");
+  }catch(e){toast(e.message,true);}
+ };
 }
 async function deleteMessage(id){
- if(!confirm("Удалить это сообщение?"))return;
- try{await api("/api/messages/"+id,{method:"DELETE"});document.querySelector('[data-message="'+id+'"]')?.remove();messagesSeen.delete(id);}
+ const ok=await confirmAction("Удалить сообщение?","Это сообщение исчезнет у всех участников канала. Отменить удаление нельзя.","Удалить");
+ if(!ok)return;
+ try{await api("/api/messages/"+id,{method:"DELETE"});document.querySelector('[data-message="'+id+'"]')?.remove();messagesSeen.delete(id);toast("Сообщение удалено");}
  catch(e){toast(e.message,true);}
 }
 function scrollMessages(){const box=$("messages");if(box)box.scrollTop=box.scrollHeight;}
@@ -879,11 +895,7 @@ async function openChannelSettings(channelId){
     toast("Настройки канала сохранены");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
-  $("deleteChannelButton").onclick=async()=>{
-   if(!confirm("Удалить канал вместе с его сообщениями?"))return;
-   try{await api("/api/channels/"+channelId,{method:"DELETE"});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал удалён");}
-   catch(e){toast(e.message,true);}
-  };
+  $("deleteChannelButton").onclick=()=>deleteChannelWithDialog(channelId);
  }catch(e){toast(e.message,true);}
 }
 function joinServerPrompt(){
@@ -962,7 +974,7 @@ $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("mod
 function showServerMenu(){
  if(!currentServer)return;
  const owner=["owner","admin"].includes(currentServer.server.role),canInvite=owner||currentServer.server.allow_member_invites!==false,canModerate=["owner","admin","moderator"].includes(currentServer.server.role);
- showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+'<button class="secondary" id="serverMenuEvents">'+svgIcon("calendar",17)+' События сервера</button>'+(canModerate?'<button class="secondary" id="serverMenuModLog">'+svgIcon("shield",17)+' Журнал модерации</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+(canInvite?'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button>':'')+'</div>');
+ showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+'<button class="secondary" id="serverMenuEvents">'+svgIcon("calendar",17)+' События сервера</button>'+(canModerate?'<button class="secondary" id="serverMenuModLog">'+svgIcon("shield",17)+' Журнал модерации</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+(canInvite?'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button>':'')+(currentServer.server.role!=="owner"?'<div class="settings-divider"></div><button class="secondary danger" id="serverMenuLeave">Покинуть сервер</button>':'')+'</div>');
  $("serverMenuInvite")?.addEventListener("click",()=>inviteCurrentServer());
  $("serverMenuSettings")?.addEventListener("click",()=>openServerSettings("overview"));
  $("serverMenuChannel")?.addEventListener("click",()=>createChannelPrompt());
@@ -970,6 +982,27 @@ function showServerMenu(){
  $("serverMenuEvents")?.addEventListener("click",openServerEvents);
  $("serverMenuModLog")?.addEventListener("click",openModerationLog);
  $("serverMenuCopy")?.addEventListener("click",()=>inviteCurrentServer());
+ $("serverMenuLeave")?.addEventListener("click",leaveCurrentServer);
+}
+async function leaveCurrentServer(){
+ if(!currentServer||currentServer.server.role==="owner")return;
+ const serverId=currentServer.server.id,serverName=currentServer.server.name;
+ const ok=await confirmAction("Покинуть сервер?",'Ты потеряешь доступ к каналам и истории этого сервера, пока не вступишь снова.',"Покинуть сервер",serverName);
+ if(!ok)return;
+ try{
+  await api("/api/servers/"+serverId+"/leave",{method:"DELETE"});
+  closeSocket();closeSettingsScreen();await loadServers();showWelcome();toast("Ты покинул сервер");
+ }catch(e){toast(e.message,true);}
+}
+async function deleteChannelWithDialog(channelId){
+ const channel=currentServer?.channels.find(item=>item.id===channelId);if(!channel)return;
+ const serverId=currentServer.server.id;
+ const ok=await confirmAction("Удалить канал?",'Все сообщения и вложения в канале #'+channel.name+' будут удалены без возможности восстановления.',"Удалить канал",channel.name);
+ if(!ok)return;
+ try{
+  await api("/api/channels/"+channelId,{method:"DELETE"});
+  closeModal();await openServer(serverId);toast("Канал удалён");
+ }catch(e){toast(e.message,true);}
 }
 async function loadProtectedImage(url,element){
  if(!url||!element)return;
@@ -1065,19 +1098,14 @@ function renderServerSettingsTab(tab){
   };
  } }else if(tab==="danger"){
   $("deleteServerDangerButton").onclick=async()=>{
-   const serverName=currentServer?.server?.name;
-   if(!serverName)return;
-   showModal("Удалить сервер?",'<div class="confirm-warning">'+svgIcon("shield",19)+' <span>Все сообщения, каналы, участники и файлы этого сервера будут удалены. Это действие необратимо.</span></div><form id="deleteServerConfirmForm"><p class="muted">Для подтверждения введи точное название сервера:</p><input class="confirm-action-input" id="deleteServerConfirmName" autocomplete="off" placeholder="'+esc(serverName)+'"><div class="form-error" id="deleteServerConfirmError"></div><div class="settings-save-row"><button type="button" class="secondary" id="cancelDeleteServer">Отмена</button><button class="danger-solid" id="confirmDeleteServer" type="submit" disabled>Удалить сервер</button></div></form>');
-   $("deleteServerConfirmName").oninput=()=>{$("confirmDeleteServer").disabled=$("deleteServerConfirmName").value!==serverName;};
-   $("cancelDeleteServer").onclick=closeModal;
-   $("deleteServerConfirmForm").onsubmit=async event=>{
-    event.preventDefault();if($("deleteServerConfirmName").value!==serverName)return;
-    const button=$("confirmDeleteServer");button.disabled=true;
-    try{
-     await api("/api/servers/"+currentServer.server.id,{method:"DELETE"});
-     closeModal();closeSettingsScreen();closeSocket();await loadServers();showWelcome();toast("Сервер удалён");
-    }catch(e){$("deleteServerConfirmError").textContent=e.message;button.disabled=false;}
-   };
+   const serverName=currentServer?.server?.name,serverId=currentServer?.server?.id;
+   if(!serverName||!serverId)return;
+   const ok=await confirmAction("Удалить сервер?",'Будут удалены каналы, категории, сообщения, вложения, приглашения и настройки сервера. Это действие необратимо.',"Удалить сервер",serverName);
+   if(!ok)return;
+   try{
+    await api("/api/servers/"+serverId,{method:"DELETE"});
+    closeSettingsScreen();closeSocket();await loadServers();showWelcome();toast("Сервер удалён");
+   }catch(e){toast(e.message,true);}
   };
  }
 }
