@@ -834,6 +834,20 @@ async function editProfile(){
   finally{button.disabled=false;}
  };
 }
+function initializeIcons(){
+ $("dmHome").querySelector("span").innerHTML=svgIcon("chat",17);
+ $("friendsButton").querySelector("span").innerHTML=svgIcon("users",17);
+ $("discoverUsers").querySelector("span").innerHTML=svgIcon("search",17);
+ $("createServerIcon").innerHTML=svgIcon("plus",23);
+ $("joinServerIcon").innerHTML=svgIcon("compass",20);
+ $("profileButton").innerHTML=svgIcon("settings",17);
+ $("logoutButton").innerHTML=svgIcon("logout",17);
+ $("inviteButton").innerHTML=svgIcon("invite",18);
+ $("membersButton").innerHTML=svgIcon("users",18);
+ $("settingsButton").innerHTML=svgIcon("settings",18);
+ $("mobileMenu").innerHTML=svgIcon("more",20);
+}
+initializeIcons();
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
 $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
