@@ -671,6 +671,7 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "invite_code": community.invite_code, "role": membership.role,
             "icon_url": f"/api/attachments/{settings.icon_attachment_id}" if settings and settings.icon_attachment_id else None,
             "banner_url": f"/api/attachments/{settings.banner_attachment_id}" if settings and settings.banner_attachment_id else None,
+            "allow_member_invites": settings.allow_member_invites if settings else True,
         },
         "categories": [{"id": item.id, "name": item.name, "position": item.position} for item in categories],
         "channels": [{
@@ -748,7 +749,7 @@ async def upload_server_image(community_id: int, file: UploadFile, purpose: str,
     setattr(settings, attr, item.id)
     if old_id:
         old_item = db.get(Attachment, old_id)
-        if old_item and old_item.owner_id == user.id and old_item.purpose == purpose:
+        if old_item and old_item.purpose == purpose:
             db.delete(old_item)
     db.commit()
     return {"url": f"/api/attachments/{item.id}"}
@@ -869,8 +870,9 @@ def delete_channel(channel_id: int, db: Session = Depends(get_db), user: User = 
 @app.post("/api/servers/{community_id}/invite")
 def create_invite(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     membership = membership_for(db, community_id, user.id)
-    if not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Создавать приглашения могут администраторы")
+    settings = db.get(CommunitySettings, community_id)
+    if not can_manage(membership) and not (settings and settings.allow_member_invites):
+        raise HTTPException(status_code=403, detail="Создавать приглашения могут только администраторы")
     community = db.get(Community, community_id)
     return {"invite_code": community.invite_code}
 
