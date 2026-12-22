@@ -90,7 +90,7 @@
   </div>
  </main>
 </div>
-<div class="modal-bg hidden" id="modalBg"><div class="modal"><div class="modal-head"><h2 id="modalTitle">Discored</h2><button class="modal-close" id="modalClose">×</button></div><div id="modalBody"></div></div></div>
+<div class="modal-bg hidden" id="modalBg"><div class="modal" id="modal"><div class="modal-head"><h2 id="modalTitle">Discored</h2><button class="modal-close" id="modalClose">×</button></div><div id="modalBody"></div></div></div>
 <div class="toast hidden" id="toast"></div>
 <script>
 const API = location.origin;
@@ -400,35 +400,97 @@ async function deleteMessage(id){
 }
 function scrollMessages(){const box=$("messages");if(box)box.scrollTop=box.scrollHeight;}
 function formatTime(value){const d=new Date(value);return Number.isNaN(d.getTime())?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}
-async function createServerPrompt(){
- const name=prompt("Название нового сервера:");if(!name?.trim())return;
- const description=prompt("Описание сервера (необязательно):")||"";
- try{const s=await api("/api/servers",{method:"POST",body:JSON.stringify({name:name.trim(),description})});await loadServers();toast("Сервер создан!");await openServer(s.id);}
- catch(e){toast(e.message,true);}
+async function uploadImage(path,file){
+ const form=new FormData();form.append("file",file);
+ const response=await fetch(API+path,{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+ let data={};try{data=await response.json();}catch{}
+ if(!response.ok)throw new Error(data.detail||"Не удалось загрузить изображение");
+ return data;
 }
-async function createChannelPrompt(){
+function createServerPrompt(){
+ let template="friends";
+ showModal("Создать сервер",'<form id="serverCreateForm"><p class="muted">Сервер — это место, где можно общаться в текстовых и голосовых каналах.</p><div class="create-templates"><button type="button" class="template-option selected" data-template="friends"><div style="font-size:30px">♧</div><strong>Для друзей</strong><small>Небольшое пространство для общения и игр.</small></button><button type="button" class="template-option" data-template="community"><div style="font-size:30px">◈</div><strong>Для сообщества</strong><small>Создай место для большой группы и общих интересов.</small></button></div><div class="server-create-icon" id="serverIconPreview">＋</div><div class="create-step-note">Необязательно · Добавь иконку сервера</div><div class="settings-field"><label>Название сервера</label><input id="newServerName" maxlength="80" placeholder="Например, Моя компания" required minlength="2"></div><div class="settings-field"><label>Описание</label><textarea id="newServerDescription" maxlength="300" placeholder="О чём этот сервер?"></textarea></div><div class="settings-field"><label>Иконка сервера</label><input id="newServerIcon" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="form-error" id="serverCreateError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" id="serverCreateSubmit" type="submit">Создать сервер</button></div></form>',true);
+ $("modalBody").querySelectorAll("[data-template]").forEach(button=>button.onclick=()=>{
+  template=button.dataset.template;
+  $("modalBody").querySelectorAll("[data-template]").forEach(x=>x.classList.toggle("selected",x===button));
+ });
+ $("newServerIcon").onchange=()=>{
+  const file=$("newServerIcon").files[0];if(!file)return;
+  if(file.size>5*1024*1024){toast("Иконка должна быть не больше 5 МБ",true);$("newServerIcon").value="";return;}
+  const preview=$("serverIconPreview"),img=document.createElement("img");img.alt="Предпросмотр иконки";img.src=URL.createObjectURL(file);preview.replaceChildren(img);
+ };
+ $("serverCreateForm").onsubmit=async event=>{
+  event.preventDefault();
+  const button=$("serverCreateSubmit"),name=$("newServerName").value.trim();
+  if(name.length<2){$("serverCreateError").textContent="Название должно содержать хотя бы 2 символа.";return;}
+  button.disabled=true;$("serverCreateError").textContent="";
+  try{
+   const created=await api("/api/servers",{method:"POST",body:JSON.stringify({name,description:$("newServerDescription").value.trim()})});
+   const iconFile=$("newServerIcon").files[0];
+   if(iconFile)await uploadImage("/api/servers/"+created.id+"/icon",iconFile);
+   await loadServers();closeModal();await openServer(created.id);
+   toast(template==="community"?"Сообщество создано":"Сервер создан");
+  }catch(e){$("serverCreateError").textContent=e.message;button.disabled=false;}
+ };
+}
+function createChannelPrompt(categoryId=null){
  if(!currentServer)return;
- const name=prompt("Название канала:");if(!name?.trim())return;
- const type=confirm("Создать голосовой канал? Нажми Отмена для текстового.")?"voice":"text";
- try{await api("/api/servers/"+currentServer.server.id+"/channels",{method:"POST",body:JSON.stringify({name:name.trim(),channel_type:type})});await openServer(currentServer.server.id);toast("Канал создан");}
- catch(e){toast(e.message,true);}
+ const categories=currentServer.categories||[];
+ const options='<option value="">Без категории</option>'+categories.map(item=>'<option value="'+item.id+'" '+(categoryId===item.id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
+ showModal("Создать канал",'<form id="channelCreateForm"><div class="settings-field"><label>Название канала</label><input id="newChannelName" maxlength="80" minlength="1" placeholder="например, общий" required></div><div class="settings-grid"><div class="settings-field"><label>Тип канала</label><select id="newChannelType"><option value="text"># Текстовый</option><option value="voice">◖ Голосовой</option></select></div><div class="settings-field"><label>Категория</label><select id="newChannelCategory">'+options+'</select></div></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit" id="createChannelSubmit">Создать канал</button></div></form>',true);
+ $("channelCreateForm").onsubmit=async event=>{
+  event.preventDefault();const button=$("createChannelSubmit");button.disabled=true;
+  const data={name:$("newChannelName").value.trim(),channel_type:$("newChannelType").value,category_id:$("newChannelCategory").value?Number($("newChannelCategory").value):null};
+  try{await api("/api/servers/"+currentServer.server.id+"/channels",{method:"POST",body:JSON.stringify(data)});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал создан");}
+  catch(e){toast(e.message,true);button.disabled=false;}
+ };
 }
-async function joinServerPrompt(){
- const code=prompt("Вставь код приглашения:");if(!code?.trim())return;
- try{const r=await api("/api/servers/join/"+encodeURIComponent(code.trim()),{method:"POST"});await loadServers();await openServer(r.server_id);toast("Ты вступил на сервер!");}
- catch(e){toast(e.message,true);}
+function createCategoryPrompt(){
+ if(!currentServer)return;
+ showModal("Создать категорию",'<form id="categoryCreateForm"><div class="settings-field"><label>Название категории</label><input id="newCategoryName" maxlength="80" placeholder="Например, ОБЩЕЕ" required></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Создать категорию</button></div></form>');
+ $("categoryCreateForm").onsubmit=async event=>{
+  event.preventDefault();try{await api("/api/servers/"+currentServer.server.id+"/categories",{method:"POST",body:JSON.stringify({name:$("newCategoryName").value.trim()})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Категория создана");}
+  catch(e){toast(e.message,true);}
+ };
+}
+function openChannelSettings(channelId){
+ const channel=currentServer?.channels.find(item=>item.id===channelId);if(!channel)return;
+ const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
+ showModal("Настройки канала",'<form id="channelSettingsForm"><div class="settings-field"><label>Название</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form><div class="settings-divider"></div><button class="secondary" id="deleteChannelButton">Удалить канал</button>');
+ $("channelSettingsForm").onsubmit=async event=>{
+  event.preventDefault();try{await api("/api/channels/"+channelId,{method:"PATCH",body:JSON.stringify({name:$("channelEditName").value.trim(),category_id:$("channelEditCategory").value?Number($("channelEditCategory").value):null})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал обновлён");}
+  catch(e){toast(e.message,true);}
+ };
+ $("deleteChannelButton").onclick=async()=>{
+  if(!confirm("Удалить канал вместе с его сообщениями?"))return;
+  try{await api("/api/channels/"+channelId,{method:"DELETE"});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал удалён");}
+  catch(e){toast(e.message,true);}
+ };
+}
+function joinServerPrompt(){
+ showModal("Вступить на сервер",'<form id="joinServerForm"><p class="muted">Вставь пригласительную ссылку или код, который тебе отправили.</p><div class="settings-field"><label>Ссылка или код приглашения</label><input id="inviteInput" placeholder="https://.../?invite= или код" required></div><div class="form-error" id="joinServerError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Присоединиться</button></div></form>');
+ $("joinServerForm").onsubmit=async event=>{
+  event.preventDefault();let value=$("inviteInput").value.trim(),code=value;
+  try{if(value.includes("invite="))code=new URL(value,location.origin).searchParams.get("invite")||value;
+   const result=await api("/api/servers/join/"+encodeURIComponent(code),{method:"POST"});await loadServers();closeModal();await openServer(result.server_id);toast("Ты вступил на сервер");
+  }catch(e){$("joinServerError").textContent=e.message;}
+ };
 }
 async function inviteCurrentServer(){
  if(!currentServer)return;
- try{const r=await api("/api/servers/"+currentServer.server.id+"/invite",{method:"POST"});const invite=location.origin+"/?invite="+encodeURIComponent(r.invite_code);
- await navigator.clipboard.writeText(invite);toast("Ссылка-приглашение скопирована");}
- catch(e){toast(e.message,true);}
+ try{
+  const result=await api("/api/servers/"+currentServer.server.id+"/invite");
+  const invite=location.origin+"/?invite="+encodeURIComponent(result.invite_code);
+  await navigator.clipboard.writeText(invite);toast("Ссылка-приглашение скопирована");
+ }catch(e){toast(e.message,true);}
 }
-function showModal(title,content){
- $("modalTitle").textContent=title;$("modalBody").innerHTML=content;$("modalBg").classList.remove("hidden");
+function showModal(title,content,wide=false){
+ $("modalTitle").textContent=title;$("modalBody").innerHTML=content;
+ $("modal").classList.toggle("modal-wide",!!wide);$("modalBg").classList.remove("hidden");
 }
-function closeModal(){$("modalBg").classList.add("hidden");}
+function closeModal(){$("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide");}
 $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("modalBg"))closeModal();};
+
 async function findUsers(){
  showModal("Найти пользователя",'<p class="muted">Ищи по имени пользователя или отображаемому имени.</p><div class="field"><input id="userSearch" placeholder="Например, alex"></div><button class="primary" id="userSearchBtn">Найти</button><div class="search-results" id="userResults"></div>');
  $("userSearchBtn").onclick=runUserSearch;$("userSearch").onkeydown=e=>{if(e.key==="Enter")runUserSearch();};$("userSearch").focus();
