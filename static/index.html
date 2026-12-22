@@ -242,6 +242,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
  .settings-screen-close button{width:29px;height:29px}
  .settings-screen .settings-grid{grid-template-columns:1fr}
 }
+.msg-tools{opacity:0;transition:opacity .12s ease}.msg:hover .msg-tools,.msg:focus-within .msg-tools{opacity:1}
 </style>
 </head>
 <body>
@@ -659,7 +660,7 @@ function addMessage(item){
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">Ветка</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">Ветка</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
   box.appendChild(el);
   el.oncontextmenu=event=>showContextMenu(event,[
    {id:"react",label:"Добавить реакцию",icon:svgIcon("smile",15),action:()=>reactToMessage(item.id)},
@@ -667,7 +668,7 @@ function addMessage(item){
    {id:"save",label:"Сохранить сообщение",icon:svgIcon("bookmark",15),action:()=>saveMessage(item.id)},
    {id:"pin",label:"Закрепить сообщение",icon:svgIcon("pin",15),action:()=>pinMessage(item.id)},
    ...(own?[{separator:true},{id:"edit",label:"Изменить сообщение",action:()=>editMessage(item)}]:[]),
-   {id:"delete",label:"Удалить сообщение",danger:true,action:()=>deleteMessage(item.id)}
+   ...((own||["owner","admin","moderator"].includes(currentServer?.server?.role))?[{id:"delete",label:"Удалить сообщение",danger:true,action:()=>deleteMessage(item.id)}]:[])
   ]);
   bindProfileLinks(el);
   renderMessageAttachments(item,el.querySelector(".msg-body"));
