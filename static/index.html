@@ -158,6 +158,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .event-card{background:#2b2d31;border:1px solid #3f4147;border-radius:8px;padding:14px;margin:9px 0}.event-card h3{margin:0 0 5px;font-size:15px}.event-card p{color:#b5bac1;font-size:12px;margin:6px 0}.event-card .muted{font-size:10px}
 .member-tools-inline{display:flex;gap:4px;margin-left:auto}.member-tools-inline button{border:0;background:transparent;color:#949ba4;border-radius:5px;padding:4px}.member-tools-inline button:hover{background:#404249;color:#fff}
 .channel-topic-line{color:#949ba4;font-size:11px;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
+.typing-indicator{height:18px;padding:0 20px;color:#b5bac1;font-size:11px;font-style:italic}.typing-indicator:empty{height:0;padding:0}
 </style>
 </head>
 <body>
@@ -462,12 +463,19 @@ async function openChannel(ch){
   $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">◖</div><h1>Голосовой канал</h1><p>Канал уже создан. Голосовые звонки и WebRTC подключим отдельным этапом.</p></div></div>';
   return;
  }
- $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Написать в #'+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
+ $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Написать в #'+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
  $("messageForm").onsubmit=sendChannelMessage;
  $("attachButton").onclick=()=>$("fileInput").click();
  $("emojiButton").onclick=()=>openEmojiPicker("messageInput");
  $("fileInput").onchange=uploadAndSendAttachments;
  $("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChannelMessage(e);}};
+ let lastTypingAt=0;
+ $("messageInput").oninput=()=>{
+  const now=Date.now();
+  if(socket&&socket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){
+   socket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;
+  }
+ };
  try{
   const data=await api("/api/channels/"+ch.id+"/messages");
   $("messages").innerHTML="";data.forEach(addMessage);scrollMessages();
@@ -480,7 +488,7 @@ function connectSocket(channelId){
  if(!token)return;
  const proto=location.protocol==="https:"?"wss:":"ws:";
  socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channelId+"?token="+encodeURIComponent(token));
- socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node)node.textContent=packet.message.content;}}catch{}};
+ socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node)node.textContent=packet.message.content;}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch{}};
  socket.onclose=()=>{};
 }
 async function fetchAttachmentBlob(item){
@@ -647,7 +655,7 @@ async function openMessageThread(messageId){
    try{const reply=await api("/api/threads/"+created.id+"/messages",{method:"POST",body:JSON.stringify({content})});data.replies.push(reply);$("threadReplies").innerHTML=renderReplies();$("threadReplyText").value="";}
    catch(e){toast(e.message,true);}
   };
-  $("threadArchive").onclick=async()=>{try{await api("/api/threads/"+created.id+"?archived="+(!data.archived),{method:"PATCH"});data.archived=!data.archived;openMessageThread(messageId);}catch(e){toast(e.message,true);}};
+  $("threadArchive").onclick=async()=>{try{await api("/api/threads/"+created.id+"?archived="+(!data.archived),{method:"PATCH"});closeModal();toast(data.archived?"Ветка открыта":"Ветка закрыта");}catch(e){toast(e.message,true);}};
  }catch(e){toast(e.message,true);}
 }
 async function loadMessageReactions(id){
