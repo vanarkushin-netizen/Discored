@@ -146,6 +146,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 @media(max-width:900px){#app{grid-template-columns:64px 220px minmax(0,1fr)}.members{display:none}.top-search{width:min(250px,28vw)}}
 @media(max-width:620px){#app{grid-template-columns:58px minmax(0,1fr)}.sidebar{display:none}.sidebar.mobile-open{display:flex;left:58px;width:250px}.members{display:none}.main-head{padding:0 10px}.top-search{width:min(190px,42vw);min-width:90px}.top-search kbd{display:none}.friends-page{padding:0 12px 18px}.composer-wrap{padding:0 10px 14px}}
 
+.global-search-result{display:block;width:100%;text-align:left;background:#2b2d31;border:1px solid #3f4147;border-radius:7px;padding:12px 14px;color:#dbdee1;margin:7px 0}.global-search-result:hover{background:#383a40;border-color:#5865f2}.global-result-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px}.global-result-meta span,.global-result-meta time{color:#949ba4}.global-result-meta time{margin-left:auto;font-size:10px}.global-result-text{margin-top:6px;line-height:1.45;overflow-wrap:anywhere}.help-content .settings-card{margin:10px 0}.help-shortcut{display:flex;align-items:center;gap:8px;margin-top:8px;color:#b5bac1;font-size:12px}.help-shortcut span{margin-left:5px}.help-shortcut kbd{font-family:inherit;border:1px solid #4f5158;border-bottom-width:2px;border-radius:4px;padding:2px 6px;background:#1e1f22;color:#dbdee1}.dm-count{font-size:10px;color:#777e87}.dm-row{height:42px}.dm-avatar{width:32px!important;height:32px!important;font-size:11px!important}.dm-presence{width:7px;height:7px;border-radius:50%;background:#23a559;opacity:.65}.member-presence .avatar{width:32px;height:32px}
 </style>
 </head>
 <body>
@@ -321,8 +322,9 @@ function setAvatar(el, person){
  }
 }
 function renderDMList(){
- $("sideTitle").textContent="Личные сообщения";$("channelLabel").textContent="ЛИЧНЫЕ ЧАТЫ";
- $("sideList").innerHTML=dmContacts.map(u=>'<button class="channel-row" data-dm="'+u.id+'"><span class="avatar" style="width:28px;height:28px;font-size:11px">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span></button>').join("");
+ $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+dmContacts.length+'</span>';
+ $("sideList").innerHTML=dmContacts.map(u=>'<button class="channel-row dm-row" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("")||'<div class="members-empty">Здесь появятся твои личные чаты.</div>';
+ dmContacts.forEach(person=>{const el=$("sideList").querySelector('[data-dm-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  $("sideList").querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>openDM(Number(b.dataset.dm)));
 }
 async function loadServers(){
@@ -375,7 +377,7 @@ async function openServer(id){
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
   currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");
-  $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.add("hidden");
+  $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
   $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
   $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
@@ -391,13 +393,16 @@ async function openServer(id){
 }
 function renderMembers(members){
  const actor=currentServer?.server?.role||"member",power={member:1,moderator:2,admin:3,owner:4};
- $("memberList").innerHTML=members.map(row=>{
+ const online=members.filter(row=>row.online),offline=members.filter(row=>!row.online);
+ const renderMember=row=>{
   const label=row.role==="owner"?"ВЛАДЕЛЕЦ":row.role==="admin"?"АДМИН":row.role==="moderator"?"МОД":"";
   const canKick=actor!=="member"&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
   const roleControl=actor==="owner"&&row.role!=="owner"?'<select data-member-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':"";
   const kickControl=canKick?'<button data-kick-member="'+row.user.id+'">Исключить</button>':"";
-  return '<div class="member"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(row.user.display_name)+'</button></b><small>@'+esc(row.user.username)+'</small></div><span class="member-role">'+label+'</span></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
- }).join("");
+  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(row.user.display_name))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(row.user.display_name)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+'</small></div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+ };
+ $("memberList").innerHTML='<h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
+ members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
  bindProfileLinks($("memberList"));
  $("memberList").querySelectorAll("[data-member-role]").forEach(control=>control.onchange=async()=>{
   const targetId=control.dataset.memberRole,role=control.value;
@@ -862,7 +867,7 @@ async function openFriends(tab="online"){
  $("homeButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
  $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
  $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
- $("headIcon").textContent="♧";$("headTitle").textContent="Друзья";
+ $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent="Друзья";
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");
  $("membersPanel").classList.remove("hidden");$("membersPanel").classList.add("friends-active-panel");
  $("membersPanel").innerHTML='<h4>АКТИВНЫЕ КОНТАКТЫ</h4><div id="activeFriendsList"><p class="muted">Загружаем контакты…</p></div>';
@@ -931,7 +936,7 @@ async function openDM(id){
   if(!target){toast("Пользователь не найден",true);return;}
   currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
-  $("headIcon").textContent="✉";$("headTitle").textContent=target.display_name;
+  $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
   $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">＋</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDM;
