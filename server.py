@@ -206,6 +206,168 @@ class DirectMessageUpload(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class ChannelSettings(Base):
+    __tablename__ = "discored_channel_settings"
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), primary_key=True)
+    topic: Mapped[str] = mapped_column(String(300), default="")
+    slowmode_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    announcement: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class MessagePin(Base):
+    __tablename__ = "discored_message_pins"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), unique=True, index=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    pinned_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class SavedMessage(Base):
+    __tablename__ = "discored_saved_messages"
+    __table_args__ = (UniqueConstraint("user_id", "message_id", name="uq_discored_saved_message"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MessageThread(Base):
+    __tablename__ = "discored_message_threads"
+    __table_args__ = (UniqueConstraint("parent_message_id", name="uq_discored_thread_parent"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    parent_message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ThreadReply(Base):
+    __tablename__ = "discored_thread_replies"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("discored_message_threads.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Poll(Base):
+    __tablename__ = "discored_polls"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), unique=True, index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    question: Mapped[str] = mapped_column(String(240))
+    multiple_choice: Mapped[bool] = mapped_column(Boolean, default=False)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class PollOption(Base):
+    __tablename__ = "discored_poll_options"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    poll_id: Mapped[int] = mapped_column(ForeignKey("discored_polls.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PollVote(Base):
+    __tablename__ = "discored_poll_votes"
+    __table_args__ = (UniqueConstraint("poll_id", "option_id", "user_id", name="uq_discored_poll_vote"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    poll_id: Mapped[int] = mapped_column(ForeignKey("discored_polls.id", ondelete="CASCADE"), index=True)
+    option_id: Mapped[int] = mapped_column(ForeignKey("discored_poll_options.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ServerModerationAction(Base):
+    __tablename__ = "discored_moderation_actions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    target_user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ServerBan(Base):
+    __tablename__ = "discored_server_bans"
+    __table_args__ = (UniqueConstraint("community_id", "user_id", name="uq_discored_server_ban"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ServerNickname(Base):
+    __tablename__ = "discored_server_nicknames"
+    __table_args__ = (UniqueConstraint("community_id", "user_id", name="uq_discored_server_nickname"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    nickname: Mapped[str] = mapped_column(String(40))
+
+
+class UserBlock(Base):
+    __tablename__ = "discored_user_blocks"
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_discored_user_block"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    blocker_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    blocked_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ChannelReadState(Base):
+    __tablename__ = "discored_channel_read_states"
+    __table_args__ = (UniqueConstraint("channel_id", "user_id", name="uq_discored_channel_read"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    last_read_message_id: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ScheduledEvent(Base):
+    __tablename__ = "discored_scheduled_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    creator_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    location: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class EventRSVP(Base):
+    __tablename__ = "discored_event_rsvps"
+    __table_args__ = (UniqueConstraint("event_id", "user_id", name="uq_discored_event_rsvp"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("discored_scheduled_events.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="interested")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Notification(Base):
+    __tablename__ = "discored_notifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    title: Mapped[str] = mapped_column(String(100))
+    body: Mapped[str] = mapped_column(String(300), default="")
+    target: Mapped[str] = mapped_column(String(240), default="")
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -359,6 +521,35 @@ def can_manage(membership: Membership) -> bool:
     return membership.role in ("owner", "admin")
 
 
+def require_moderator(db: Session, community_id: int, actor_id: int, target_user_id: Optional[int] = None) -> tuple[Membership, Optional[Membership]]:
+    actor = membership_for(db, community_id, actor_id)
+    if actor.role not in ("owner", "admin", "moderator"):
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    target = None
+    if target_user_id is not None:
+        target = db.scalar(select(Membership).where(
+            Membership.community_id == community_id, Membership.user_id == target_user_id
+        ))
+        if not target:
+            raise HTTPException(status_code=404, detail="Участник не найден")
+        power = {"member": 1, "moderator": 2, "admin": 3, "owner": 4}
+        if target_user_id == actor_id or target.role == "owner" or power.get(actor.role, 0) <= power.get(target.role, 0):
+            raise HTTPException(status_code=403, detail="Нельзя применить действие к этому участнику")
+    return actor, target
+
+
+def notify_user(db: Session, user_id: int, kind: str, title: str, body: str = "", target: str = ""):
+    if user_id:
+        db.add(Notification(user_id=user_id, kind=kind, title=title[:100], body=body[:300], target=target[:240]))
+
+
+def blocked_either_way(db: Session, first_id: int, second_id: int) -> bool:
+    return bool(db.scalar(select(UserBlock.id).where(or_(
+        (UserBlock.blocker_id == first_id) & (UserBlock.blocked_id == second_id),
+        (UserBlock.blocker_id == second_id) & (UserBlock.blocked_id == first_id),
+    ))))
+
+
 def clean_channel_name(value: str) -> str:
     value = re.sub(r"[^a-zA-Z0-9а-яА-ЯёЁ_-]+", "-", value.strip().lower()).strip("-")
     if not value:
@@ -431,6 +622,52 @@ class UserSettingsBody(BaseModel):
 class ChangePasswordBody(BaseModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class ChannelSettingsBody(BaseModel):
+    topic: str = Field(default="", max_length=300)
+    slowmode_seconds: int = Field(default=0, ge=0, le=21600)
+    announcement: bool = False
+
+
+class ThreadBody(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+
+
+class ThreadReplyBody(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class PollBody(BaseModel):
+    question: str = Field(min_length=3, max_length=240)
+    options: list[str] = Field(min_length=2, max_length=8)
+    multiple_choice: bool = False
+    duration_hours: int = Field(default=24, ge=1, le=720)
+
+
+class PollVoteBody(BaseModel):
+    option_ids: list[int] = Field(min_length=1, max_length=8)
+
+
+class ModerationBody(BaseModel):
+    action: str = Field(pattern=r"^(warn|timeout|kick|ban|unban)$")
+    reason: str = Field(default="", max_length=300)
+    duration_hours: int = Field(default=24, ge=1, le=720)
+
+
+class NicknameBody(BaseModel):
+    nickname: str = Field(default="", max_length=40)
+
+
+class ScheduledEventBody(BaseModel):
+    title: str = Field(min_length=2, max_length=100)
+    description: str = Field(default="", max_length=500)
+    starts_at: datetime
+    location: str = Field(default="", max_length=160)
+
+
+class EventRSVPBody(BaseModel):
+    status: str = Field(pattern=r"^(interested|going|not_interested)$")
 
 
 @app.get("/health")
