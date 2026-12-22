@@ -381,6 +381,7 @@ app.add_middleware(
 
 bearer = HTTPBearer(auto_error=False)
 channel_sockets: dict[int, set[WebSocket]] = {}
+channel_socket_users: dict[WebSocket, int] = {}
 
 
 def get_db():
@@ -2312,13 +2313,22 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
     await websocket.accept()
     clients = channel_sockets.setdefault(channel_id, set())
     clients.add(websocket)
+    channel_socket_users[websocket] = user_id
     try:
         await websocket.send_json({"type": "ready"})
         while True:
-            # Client sends typing presence only; messages are sent through the authenticated REST API.
             data = await websocket.receive_json()
             if data.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
+            elif data.get("type") == "typing":
+                packet = {"type": "typing", "user_id": user_id, "display_name": user.display_name}
+                for client in list(clients):
+                    if client is not websocket:
+                        try:
+                            await client.send_json(packet)
+                        except Exception:
+                            clients.discard(client)
+                            channel_socket_users.pop(client, None)
     except WebSocketDisconnect:
         pass
     except Exception:
@@ -2328,6 +2338,7 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
             pass
     finally:
         clients.discard(websocket)
+        channel_socket_users.pop(websocket, None)
 
 
 app.mount("/", StaticFiles(directory=str(ROOT / "static"), html=True), name="static")
