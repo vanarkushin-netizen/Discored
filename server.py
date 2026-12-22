@@ -652,7 +652,7 @@ class PollVoteBody(BaseModel):
 class ModerationBody(BaseModel):
     action: str = Field(pattern=r"^(warn|timeout|kick|ban|unban)$")
     reason: str = Field(default="", max_length=300)
-    duration_hours: int = Field(default=24, ge=1, le=720)
+    duration_hours: int = Field(default=24, ge=0, le=720)
 
 
 class NicknameBody(BaseModel):
@@ -1809,6 +1809,23 @@ def vote_in_poll(poll_id: int, body: PollVoteBody, db: Session = Depends(get_db)
     return poll_payload(db, poll, user.id)
 
 
+@app.get("/api/servers/{community_id}/bans")
+def get_server_bans(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    actor = membership_for(db, community_id, user.id)
+    if actor.role not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Бан-лист доступен владельцу и администраторам")
+    rows = db.execute(
+        select(ServerBan, User).join(User, User.id == ServerBan.user_id)
+        .where(ServerBan.community_id == community_id)
+        .order_by(desc(ServerBan.created_at)).limit(200)
+    ).all()
+    return [{
+        "user": user_payload(person), "reason": ban.reason,
+        "created_at": ban.created_at.isoformat(),
+        "expires_at": ban.expires_at.isoformat() if ban.expires_at else None,
+    } for ban, person in rows]
+
+
 @app.get("/api/servers/{community_id}/moderation")
 def get_moderation_log(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     membership = membership_for(db, community_id, user.id)
@@ -1834,6 +1851,8 @@ def get_moderation_log(community_id: int, db: Session = Depends(get_db), user: U
 @app.post("/api/servers/{community_id}/members/{target_user_id}/moderation")
 def moderate_server_member(community_id: int, target_user_id: int, body: ModerationBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     action = body.action
+    if action == "timeout" and body.duration_hours < 1:
+        raise HTTPException(status_code=400, detail="Тайм-аут должен длиться не менее одного часа")
     if action == "unban":
         actor = membership_for(db, community_id, user.id)
         if actor.role not in ("owner", "admin"):
