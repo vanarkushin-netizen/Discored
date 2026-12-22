@@ -15,7 +15,7 @@
 .main{min-width:0;display:flex;flex-direction:column;background:#252630}.main-head{height:62px;border-bottom:1px solid #171820;display:flex;align-items:center;padding:0 22px;gap:11px;box-shadow:0 2px 8px #0001;flex:0 0 auto}.main-head .hash{font-size:22px;color:#9294a1}.main-head strong{font-size:15px}.head-spacer{flex:1}.head-btn{background:transparent;border:0;color:#aeb0bd;border-radius:8px;width:34px;height:34px;font-size:17px}.head-btn:hover{background:#ffffff10;color:white}.chat-layout{display:flex;flex:1;min-height:0}.chat-column{display:flex;flex-direction:column;min-width:0;flex:1}.welcome{flex:1;display:grid;place-items:center;padding:30px;text-align:center}.welcome-inner{max-width:440px}.welcome-mark{width:90px;height:90px;margin:0 auto 20px;border-radius:27px;background:linear-gradient(145deg,#8992ff,#515fdb);display:grid;place-items:center;font-size:43px;box-shadow:0 15px 45px #5867e755}.welcome h1{font-size:30px;margin:0 0 9px}.welcome p{color:var(--muted);line-height:1.6}.messages{flex:1;overflow:auto;padding:20px 24px 12px;display:flex;flex-direction:column;gap:1px}.msg{display:flex;gap:12px;padding:7px 8px;border-radius:8px}.msg:hover{background:#ffffff05}.msg .avatar{width:39px;height:39px}.msg-body{min-width:0;flex:1}.msg-meta{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}.msg-meta b{font-size:14px}.msg-meta time{font-size:10px;color:#858794}.msg-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:#e0e0e7;margin-top:4px}.system-note{color:#8f91a0;font-size:12px;padding:14px 8px}.composer-wrap{padding:12px 22px 21px;flex:0 0 auto}.composer{background:#343540;border:1px solid #454653;border-radius:12px;display:flex;align-items:flex-end;gap:10px;padding:9px 11px}.composer textarea{background:transparent;border:0;outline:0;resize:none;color:white;max-height:150px;min-height:26px;flex:1;padding:5px 2px;line-height:1.4}.composer textarea::placeholder{color:#999ba8}.send-btn{width:34px;height:34px;border:0;border-radius:9px;background:var(--accent);color:white;font-size:18px}.send-btn:hover{background:var(--accent2)}
 .members{width:215px;border-left:1px solid #171820;padding:18px 12px;overflow:auto;flex:0 0 auto}.members h4{font-size:10px;color:#9395a3;letter-spacing:1px;margin:6px 8px 13px}.member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:7px}.member:hover{background:#ffffff08}.member .avatar{width:30px;height:30px;font-size:11px}.member-info{min-width:0}.member-info b,.member-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.member-info b{font-size:12px}.member-info small{color:#9698a5;font-size:10px;margin-top:2px}.member-role{font-size:9px;color:#a7aeff;margin-left:auto}
 .modal-bg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:18px;z-index:20}.modal{width:min(470px,100%);max-height:90vh;overflow:auto;background:#292a34;border:1px solid #ffffff1a;border-radius:16px;padding:23px;box-shadow:0 25px 90px #0009}.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.modal-head h2{margin:0;font-size:20px}.modal-close{border:0;background:transparent;color:#aeb0bd;font-size:23px}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.toast{position:fixed;right:20px;bottom:20px;background:#30323d;border:1px solid #555866;border-radius:10px;padding:12px 16px;box-shadow:0 8px 35px #0008;z-index:40;max-width:min(400px,90vw)}.toast.bad{border-color:#9c4a59;color:#ffb5bd}
-.search-results{display:flex;flex-direction:column;gap:7px;margin-top:12px}.search-user{background:#ffffff08;border:1px solid #ffffff0b;border-radius:9px;padding:10px;display:flex;gap:10px;align-items:center}.search-user button{margin-left:auto}
+.search-results{display:flex;flex-direction:column;gap:7px;margin-top:12px}.search-user{background:#ffffff08;border:1px solid #ffffff0b;border-radius:9px;padding:10px;display:flex;gap:10px;align-items:center}.search-user button{margin-left:auto}.msg-tools{display:flex;gap:5px;margin-top:7px;opacity:.72}.msg-tools button,.reaction-chip{background:#ffffff0b;border:1px solid #ffffff12;color:#c9cad5;border-radius:7px;padding:4px 8px;font-size:11px}.msg-tools button:hover,.reaction-chip:hover{background:#ffffff18;color:#fff}.reaction-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.reaction-chip.mine{border-color:#7884ff;color:#c7ccff;background:#6875f526}
 @media(max-width:900px){#app{grid-template-columns:64px 210px minmax(0,1fr)}.members{display:none}}
 @media(max-width:620px){#app{grid-template-columns:58px minmax(0,1fr)}.sidebar{display:none}.main-head{padding:0 14px}.messages{padding:14px 9px}.composer-wrap{padding:9px 10px 14px}.auth-card{padding:25px}.server-icon{width:43px;height:43px}.sidebar.mobile-open{display:flex;position:fixed;z-index:10;left:58px;top:0;bottom:0;width:230px;box-shadow:15px 0 40px #0008}}
 </style>
@@ -209,8 +209,32 @@ function addMessage(item){
  messagesSeen.add(item.id);
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
- el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b>'+esc(item.author?.display_name||"Участник")+'</b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div></div>';
- box.appendChild(el);if(atBottom)scrollMessages();
+ const own=item.author?.id===me?.id;
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b>'+esc(item.author?.display_name||"Участник")+'</b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
+  box.appendChild(el);
+  el.querySelector('[data-react]').onclick=()=>reactToMessage(item.id);
+  el.querySelector('[data-edit]')?.addEventListener('click',()=>editMessage(item));
+  el.querySelector('[data-delete]').onclick=()=>deleteMessage(item.id);
+  loadMessageReactions(item.id);
+  if(atBottom)scrollMessages();
+}
+async function loadMessageReactions(id){
+ try{const items=await api("/api/messages/"+id+"/reactions");const row=document.querySelector('[data-reactions="'+id+'"]');if(!row)return;
+  row.innerHTML=items.map(x=>'<button class="reaction-chip '+(x.mine?'mine':'')+'" data-emoji="'+esc(x.emoji)+'">'+esc(x.emoji)+' '+x.count+'</button>').join("");
+  row.querySelectorAll("[data-emoji]").forEach(b=>b.onclick=()=>toggleReaction(id,b.dataset.emoji));
+ }catch{}
+}
+async function toggleReaction(id,emoji){try{await api("/api/messages/"+id+"/reactions",{method:"POST",body:JSON.stringify({emoji})});await loadMessageReactions(id);}catch(e){toast(e.message,true);}}
+async function reactToMessage(id){const emoji=prompt("Введи эмодзи для реакции:","👍");if(emoji?.trim())await toggleReaction(id,emoji.trim());}
+async function editMessage(item){
+ const content=prompt("Измени сообщение:",item.content);if(content===null||!content.trim())return;
+ try{const updated=await api("/api/messages/"+item.id,{method:"PATCH",body:JSON.stringify({content:content.trim()})});const el=document.querySelector('[data-message="'+item.id+'"] .msg-text');if(el)el.textContent=updated.content;item.content=updated.content;toast("Сообщение изменено");}
+ catch(e){toast(e.message,true);}
+}
+async function deleteMessage(id){
+ if(!confirm("Удалить это сообщение?"))return;
+ try{await api("/api/messages/"+id,{method:"DELETE"});document.querySelector('[data-message="'+id+'"]')?.remove();messagesSeen.delete(id);}
+ catch(e){toast(e.message,true);}
 }
 function scrollMessages(){const box=$("messages");if(box)box.scrollTop=box.scrollHeight;}
 function formatTime(value){const d=new Date(value);return Number.isNaN(d.getTime())?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}
@@ -251,8 +275,21 @@ async function runUserSearch(){
  const q=$("userSearch").value.trim();if(q.length<2){toast("Введи хотя бы 2 символа",true);return;}
  try{
   const users=await api("/api/users?q="+encodeURIComponent(q));
-  $("userResults").innerHTML=users.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-open-dm="'+u.id+'">Написать</button></div>').join("")||'<p class="muted">Никого не нашли.</p>';
+  $("userResults").innerHTML=users.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-add-friend="'+u.id+'">＋ Друг</button><button class="secondary" data-open-dm="'+u.id+'">Написать</button></div>').join("")||'<p class="muted">Никого не нашли.</p>';
   $("userResults").querySelectorAll("[data-open-dm]").forEach(b=>b.onclick=()=>{const target=users.find(u=>u.id===Number(b.dataset.openDm));if(target){addDMContact(target);closeModal();openDM(target.id);}});
+  $("userResults").querySelectorAll("[data-add-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.addFriend+"/request",{method:"POST"});b.textContent="✓ Отправлено";b.disabled=true;}catch(e){toast(e.message,true);}});
+ }catch(e){toast(e.message,true);}
+}
+async function openFriends(){
+ try{
+  const data=await api("/api/friends");
+  const friendRows=data.friends.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-friend-chat="'+u.id+'">Написать</button><button class="secondary" data-friend-remove="'+u.id+'">Убрать</button></div>').join("");
+  const incoming=data.incoming.map(x=>'<div class="search-user"><div class="avatar">'+esc(initial(x.user.display_name))+'</div><div class="user-mini"><b>'+esc(x.user.display_name)+'</b><small>Заявка в друзья</small></div><button class="primary" data-friend-accept="'+x.user.id+'">Принять</button></div>').join("");
+  const outgoing=data.outgoing.map(x=>'<div class="search-user"><div class="avatar">'+esc(initial(x.user.display_name))+'</div><div class="user-mini"><b>'+esc(x.user.display_name)+'</b><small>Заявка отправлена</small></div></div>').join("");
+  showModal("Друзья",'<h3>Входящие заявки</h3><div class="search-results">'+(incoming||'<p class="muted">Нет входящих заявок.</p>')+'</div><h3>Мои друзья</h3><div class="search-results">'+(friendRows||'<p class="muted">Пока нет друзей. Найди пользователей и отправь заявку.</p>')+'</div><h3>Исходящие заявки</h3><div class="search-results">'+(outgoing||'<p class="muted">Нет исходящих заявок.</p>')+'</div>');
+  $("modalBody").querySelectorAll("[data-friend-chat]").forEach(b=>b.onclick=()=>{const u=data.friends.find(x=>x.id===Number(b.dataset.friendChat));if(u){addDMContact(u);closeModal();openDM(u.id);}});
+  $("modalBody").querySelectorAll("[data-friend-accept]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.friendAccept+"/accept",{method:"POST"});openFriends();}catch(e){toast(e.message,true);}});
+  $("modalBody").querySelectorAll("[data-friend-remove]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.friendRemove,{method:"DELETE"});openFriends();}catch(e){toast(e.message,true);}});
  }catch(e){toast(e.message,true);}
 }
 function addDMContact(user){if(!dmContacts.some(u=>u.id===user.id)){dmContacts.unshift(user);localStorage.setItem("discored_dms",JSON.stringify(dmContacts));renderDMList();}}
@@ -289,7 +326,7 @@ async function editProfile(){
 }
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
-$("discoverUsers").onclick=findUsers;$("dmHome").onclick=showWelcome;$("profileButton").onclick=editProfile;
+$("discoverUsers").onclick=findUsers;$("friendsButton").onclick=openFriends;$("dmHome").onclick=showWelcome;$("profileButton").onclick=editProfile;
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
