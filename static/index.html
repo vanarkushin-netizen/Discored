@@ -259,7 +259,7 @@ async function openServer(id){
   $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
   $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
-  $("inviteButton").classList.remove("hidden");$("membersButton").classList.remove("hidden");
+  $("inviteButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role)&&currentServer.server.allow_member_invites===false);$("membersButton").classList.remove("hidden");
   $("settingsButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role));
   renderMembers(currentServer.members);
   const first=currentServer.channels.find(ch=>ch.type==="text")||currentServer.channels[0];
@@ -493,9 +493,9 @@ $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("mod
 
 function showServerMenu(){
  if(!currentServer)return;
- const owner=["owner","admin"].includes(currentServer.server.role);
- showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column"><button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>'+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button></div>');
- $("serverMenuInvite").onclick=()=>inviteCurrentServer();
+ const owner=["owner","admin"].includes(currentServer.server.role),canInvite=owner||currentServer.server.allow_member_invites!==false;
+ showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button></div>');
+ $("serverMenuInvite")?.addEventListener("click",()=>inviteCurrentServer());
  $("serverMenuSettings")?.addEventListener("click",()=>openServerSettings("overview"));
  $("serverMenuChannel")?.addEventListener("click",()=>createChannelPrompt());
  $("serverMenuCategory")?.addEventListener("click",()=>createCategoryPrompt());
@@ -532,7 +532,8 @@ function renderServerSettingsTab(tab){
   body='<h2>Участники сервера</h2><p class="muted">Управляй ролями и проверяй состав сообщества. Владелец сервера может назначать администраторов и модераторов.</p><div class="settings-card"><div class="settings-card-title">Участников: '+currentServer.members.length+'</div></div>'+currentServer.members.map(row=>{
    const controllable=actor==="owner"&&row.role!=="owner"&&row.user.id!==me.id;
    const role=controllable?'<select class="role-select" data-settings-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':'<span class="muted">'+(row.role==="owner"?"Владелец":row.role==="admin"?"Администратор":row.role==="moderator"?"Модератор":"Участник")+'</span>';
-   const canKick=["owner","admin","moderator"].includes(actor)&&row.role!=="owner"&&row.user.id!==me.id;
+   const power={member:1,moderator:2,admin:3,owner:4};
+   const canKick=["owner","admin","moderator"].includes(actor)&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
    return '<div class="settings-list-row"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="grow"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+'</small></div>'+role+(canKick?'<button class="danger" data-settings-kick="'+row.user.id+'">Исключить</button>':'')+'</div>';
   }).join("");
  }else if(tab==="invites"){
