@@ -427,6 +427,11 @@ class UserSettingsBody(BaseModel):
     reduce_motion: bool = False
 
 
+class ChangePasswordBody(BaseModel):
+    current_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "Discored API", "version": "0.2.0"}
@@ -508,6 +513,17 @@ async def upload_my_banner(file: UploadFile = File(...), db: Session = Depends(g
             db.delete(old_item)
     db.commit()
     return {"url": f"/api/attachments/{item.id}"}
+
+
+@app.put("/api/me/password")
+def change_my_password(body: ChangePasswordBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Текущий пароль указан неверно")
+    if body.current_password == body.new_password:
+        raise HTTPException(status_code=400, detail="Новый пароль должен отличаться от текущего")
+    user.password_hash = hash_password(body.new_password)
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/api/me/settings")
