@@ -145,8 +145,8 @@ async function loadServers(){
  $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.onclick=()=>openServer(Number(b.dataset.server)));
 }
 function showWelcome(){
- closeSocket();currentServer=null;currentChannel=null;currentDm=null;
- $("homeButton").classList.add("active");$("sideTitle").textContent="Личные сообщения";
+ closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;
+ $("homeButton").classList.add("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";renderDMList();
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";
  $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">D</div><h1>Добро пожаловать в Discored</h1><p>Создай свой сервер, пригласи друзей или найди пользователей, чтобы начать общаться.</p><button class="primary" id="welcomeCreate">Создать сервер</button></div></div>';
  $("welcomeCreate").onclick=createServerPrompt;
@@ -155,7 +155,7 @@ function showWelcome(){
 }
 async function openServer(id){
  try{
-  closeSocket();currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
+  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("sideTitle").textContent=currentServer.server.name;
   $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
   $("channelLabel").textContent="ТЕКСТОВЫЕ И ГОЛОСОВЫЕ КАНАЛЫ";
@@ -258,7 +258,7 @@ async function runUserSearch(){
 function addDMContact(user){if(!dmContacts.some(u=>u.id===user.id)){dmContacts.unshift(user);localStorage.setItem("discored_dms",JSON.stringify(dmContacts));renderDMList();}}
 async function openDM(id){
  try{
-  closeSocket();currentServer=null;currentChannel=null;
+  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
@@ -269,6 +269,7 @@ async function openDM(id){
   $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDM;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
   const items=await api("/api/dms/"+id);items.forEach(addDMMessage);scrollMessages();
+  window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch{}},3000);
  }catch(e){toast(e.message,true);}
 }
 function addDMMessage(item){
@@ -294,7 +295,10 @@ $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
-boot().then(async()=>{if(token&&params.get("invite")){try{const r=await api("/api/servers/join/"+encodeURIComponent(params.get("invite")),{method:"POST"});history.replaceState({},"",location.pathname);await loadServers();await openServer(r.server_id);toast("Ты вступил на сервер!");}catch(e){toast(e.message,true);}}});
+async function processInvite(){const invite=params.get("invite");if(!invite||!token)return;try{const r=await api("/api/servers/join/"+encodeURIComponent(invite),{method:"POST"});history.replaceState({},"",location.pathname);await loadServers();await openServer(r.server_id);toast("Ты вступил на сервер!");}catch(e){toast(e.message,true);}}
+const originalEnterApp=enterApp;
+enterApp=async function(){await originalEnterApp();await processInvite();};
+boot();
 </script>
 </body>
 </html>
