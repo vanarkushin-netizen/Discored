@@ -1096,7 +1096,7 @@ function renderServerSettingsTab(tab){
    if(!confirm("Старая ссылка перестанет работать. Создать новую?"))return;
    try{await api("/api/servers/"+data.id+"/invite/rotate",{method:"POST"});await openServerSettings("invites");toast("Создана новая ссылка");}catch(e){toast(e.message,true);}
   };
- } }else if(tab==="danger"){
+ }else if(tab==="danger"){
   $("deleteServerDangerButton").onclick=async()=>{
    const serverName=currentServer?.server?.name,serverId=currentServer?.server?.id;
    if(!serverName||!serverId)return;
