@@ -1422,6 +1422,604 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     return dm_payload(message, user, db)
 
 
+def is_user_timed_out(db: Session, community_id: int, user_id: int) -> bool:
+    now = datetime.now(timezone.utc)
+    actions = db.scalars(select(ServerModerationAction).where(
+        ServerModerationAction.community_id == community_id,
+        ServerModerationAction.target_user_id == user_id,
+        ServerModerationAction.action == "timeout",
+    ).order_by(desc(ServerModerationAction.created_at)).limit(1)).all()
+    if not actions:
+        return False
+    expiry = actions[0].expires_at
+    if not expiry:
+        return False
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return expiry > now
+
+
+def poll_payload(db: Session, poll: Poll, user_id: int) -> dict:
+    options = db.scalars(select(PollOption).where(PollOption.poll_id == poll.id).order_by(PollOption.position)).all()
+    votes = db.scalars(select(PollVote).where(PollVote.poll_id == poll.id)).all()
+    counts = {}
+    mine = []
+    for vote in votes:
+        counts[vote.option_id] = counts.get(vote.option_id, 0) + 1
+        if vote.user_id == user_id:
+            mine.append(vote.option_id)
+    expiry = poll.expires_at.isoformat() if poll.expires_at else None
+    ended = bool(poll.expires_at and poll.expires_at <= datetime.now(timezone.utc))
+    return {
+        "id": poll.id, "message_id": poll.message_id, "question": poll.question,
+        "multiple_choice": poll.multiple_choice, "expires_at": expiry, "ended": ended,
+        "total_votes": len(votes), "my_votes": mine,
+        "options": [{"id": option.id, "text": option.text, "votes": counts.get(option.id, 0)} for option in options],
+    }
+
+
+@app.get("/api/channels/{channel_id}/settings")
+def get_channel_settings(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    settings = db.get(ChannelSettings, channel_id)
+    return {
+        "channel_id": channel_id,
+        "topic": settings.topic if settings else "",
+        "slowmode_seconds": settings.slowmode_seconds if settings else 0,
+        "announcement": settings.announcement if settings else False,
+    }
+
+
+@app.patch("/api/channels/{channel_id}/settings")
+def update_channel_settings(channel_id: int, body: ChannelSettingsBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Настраивать канал могут владелец и администраторы")
+    settings = db.get(ChannelSettings, channel_id)
+    if settings is None:
+        settings = ChannelSettings(channel_id=channel_id)
+        db.add(settings)
+    settings.topic = body.topic.strip()
+    settings.slowmode_seconds = body.slowmode_seconds
+    settings.announcement = body.announcement
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/channels/{channel_id}/pins")
+def list_channel_pins(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    rows = db.execute(
+        select(MessagePin, Message, User)
+        .join(Message, Message.id == MessagePin.message_id)
+        .join(User, User.id == Message.author_id)
+        .where(MessagePin.channel_id == channel_id)
+        .order_by(desc(MessagePin.created_at))
+        .limit(100)
+    ).all()
+    return [{
+        "pinned_at": pin.created_at.isoformat(),
+        "pinned_by": pin.pinned_by,
+        "message": message_payload(message, author, db),
+    } for pin, message, author in rows]
+
+
+@app.post("/api/messages/{message_id}/pin")
+def pin_channel_message(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    if message.author_id != user.id and not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Закреплять чужие сообщения могут администраторы")
+    existing = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
+    if existing:
+        return {"ok": True, "pinned": True}
+    db.add(MessagePin(message_id=message_id, channel_id=channel.id, pinned_by=user.id))
+    db.commit()
+    return {"ok": True, "pinned": True}
+
+
+@app.delete("/api/messages/{message_id}/pin")
+def unpin_channel_message(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    pin = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
+    if not pin:
+        return {"ok": True, "pinned": False}
+    if pin.pinned_by != user.id and not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Снять чужое закрепление могут администраторы")
+    db.delete(pin)
+    db.commit()
+    return {"ok": True, "pinned": False}
+
+
+@app.get("/api/me/saved-messages")
+def list_saved_messages(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.execute(
+        select(SavedMessage, Message, User, Channel, Community)
+        .join(Message, Message.id == SavedMessage.message_id)
+        .join(User, User.id == Message.author_id)
+        .join(Channel, Channel.id == Message.channel_id)
+        .join(Community, Community.id == Channel.community_id)
+        .join(Membership, Membership.community_id == Community.id)
+        .where(SavedMessage.user_id == user.id, Membership.user_id == user.id)
+        .order_by(desc(SavedMessage.created_at))
+        .limit(200)
+    ).all()
+    return [{
+        "saved_at": saved.created_at.isoformat(),
+        "server_id": community.id, "server_name": community.name,
+        "channel_id": channel.id, "channel_name": channel.name,
+        "message": message_payload(message, author, db),
+    } for saved, message, author, channel, community in rows]
+
+
+@app.post("/api/messages/{message_id}/save")
+def save_message(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    if not db.scalar(select(SavedMessage.id).where(
+        SavedMessage.user_id == user.id, SavedMessage.message_id == message_id
+    )):
+        db.add(SavedMessage(user_id=user.id, message_id=message_id))
+        db.commit()
+    return {"ok": True, "saved": True}
+
+
+@app.delete("/api/messages/{message_id}/save")
+def unsave_message(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    saved = db.scalar(select(SavedMessage).where(
+        SavedMessage.user_id == user.id, SavedMessage.message_id == message_id
+    ))
+    if saved:
+        db.delete(saved)
+        db.commit()
+    return {"ok": True, "saved": False}
+
+
+@app.post("/api/messages/{message_id}/thread")
+def create_message_thread(message_id: int, body: ThreadBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    thread = db.scalar(select(MessageThread).where(MessageThread.parent_message_id == message_id))
+    if thread:
+        if thread.archived:
+            thread.archived = False
+            db.commit()
+        return {"id": thread.id, "title": thread.title, "created": False}
+    thread = MessageThread(
+        channel_id=channel.id, parent_message_id=message_id,
+        title=body.title.strip(), created_by=user.id,
+    )
+    db.add(thread)
+    db.commit()
+    db.refresh(thread)
+    return {"id": thread.id, "title": thread.title, "created": True}
+
+
+@app.get("/api/threads/{thread_id}")
+def get_message_thread(thread_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    thread = db.get(MessageThread, thread_id)
+    if not thread:
+        raise HTTPException(status_code=404, detail="Ветка не найдена")
+    channel = db.get(Channel, thread.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    parent = db.get(Message, thread.parent_message_id)
+    parent_author = db.get(User, parent.author_id) if parent else None
+    rows = db.execute(
+        select(ThreadReply, User).join(User, User.id == ThreadReply.author_id)
+        .where(ThreadReply.thread_id == thread_id).order_by(ThreadReply.created_at).limit(200)
+    ).all()
+    return {
+        "id": thread.id, "title": thread.title, "archived": thread.archived,
+        "parent": message_payload(parent, parent_author, db) if parent and parent_author else None,
+        "replies": [{
+            "id": reply.id, "content": reply.content,
+            "created_at": reply.created_at.isoformat(), "author": user_payload(author),
+        } for reply, author in rows],
+    }
+
+
+@app.post("/api/threads/{thread_id}/messages")
+def send_thread_reply(thread_id: int, body: ThreadReplyBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    thread = db.get(MessageThread, thread_id)
+    if not thread:
+        raise HTTPException(status_code=404, detail="Ветка не найдена")
+    channel = db.get(Channel, thread.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    if thread.archived:
+        raise HTTPException(status_code=403, detail="Ветка закрыта")
+    content = body.content.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Пустой ответ")
+    reply = ThreadReply(thread_id=thread_id, author_id=user.id, content=content)
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+    parent = db.get(Message, thread.parent_message_id)
+    if parent and parent.author_id != user.id:
+        notify_user(db, parent.author_id, "thread_reply", "Новый ответ в ветке", content[:160], f"/?server={channel.community_id}&channel={channel.id}")
+        db.commit()
+    return {"id": reply.id, "content": reply.content, "created_at": reply.created_at.isoformat(), "author": user_payload(user)}
+
+
+@app.patch("/api/threads/{thread_id}")
+def update_message_thread(thread_id: int, archived: bool = Query(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    thread = db.get(MessageThread, thread_id)
+    if not thread:
+        raise HTTPException(status_code=404, detail="Ветка не найдена")
+    channel = db.get(Channel, thread.channel_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    if thread.created_by != user.id and not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Закрыть ветку может её автор или администратор")
+    thread.archived = archived
+    db.commit()
+    return {"ok": True, "archived": archived}
+
+
+@app.post("/api/channels/{channel_id}/polls")
+def create_channel_poll(channel_id: int, body: PollBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    if is_user_timed_out(db, channel.community_id, user.id):
+        raise HTTPException(status_code=403, detail="Тебе временно запрещено отправлять сообщения")
+    question = body.question.strip()
+    options = [item.strip()[:100] for item in body.options if item.strip()]
+    if len(options) < 2 or len(set(options)) != len(options):
+        raise HTTPException(status_code=400, detail="Добавь от двух разных вариантов ответа")
+    text_message = Message(channel_id=channel_id, author_id=user.id, content="📊 ОПРОС: " + question)
+    db.add(text_message)
+    db.flush()
+    expires = datetime.now(timezone.utc) + timedelta(hours=body.duration_hours)
+    poll = Poll(
+        channel_id=channel_id, message_id=text_message.id, created_by=user.id,
+        question=question, multiple_choice=body.multiple_choice, expires_at=expires,
+    )
+    db.add(poll)
+    db.flush()
+    for index, option in enumerate(options):
+        db.add(PollOption(poll_id=poll.id, text=option, position=index))
+    db.commit()
+    db.refresh(text_message)
+    payload = message_payload(text_message, user, db)
+    for client in list(channel_sockets.get(channel_id, set())):
+        try:
+            await client.send_json({"type": "message", "message": payload})
+        except Exception:
+            channel_sockets.get(channel_id, set()).discard(client)
+    return {"message": payload, "poll": poll_payload(db, poll, user.id)}
+
+
+@app.get("/api/messages/{message_id}/poll")
+def get_message_poll(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    poll = db.scalar(select(Poll).where(Poll.message_id == message_id))
+    if not poll:
+        raise HTTPException(status_code=404, detail="Опрос не найден")
+    return poll_payload(db, poll, user.id)
+
+
+@app.post("/api/polls/{poll_id}/vote")
+def vote_in_poll(poll_id: int, body: PollVoteBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    poll = db.get(Poll, poll_id)
+    if not poll:
+        raise HTTPException(status_code=404, detail="Опрос не найден")
+    channel = db.get(Channel, poll.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    if poll.expires_at and poll.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=403, detail="Опрос уже завершён")
+    selected = list(set(body.option_ids))
+    valid = db.scalars(select(PollOption.id).where(
+        PollOption.poll_id == poll_id, PollOption.id.in_(selected)
+    )).all()
+    if len(valid) != len(selected):
+        raise HTTPException(status_code=400, detail="Вариант ответа не найден")
+    if not poll.multiple_choice and len(selected) != 1:
+        raise HTTPException(status_code=400, detail="Можно выбрать только один вариант")
+    if not poll.multiple_choice:
+        db.query(PollVote).filter(PollVote.poll_id == poll_id, PollVote.user_id == user.id).delete()
+    else:
+        for option_id in selected:
+            old = db.scalar(select(PollVote).where(
+                PollVote.poll_id == poll_id, PollVote.option_id == option_id, PollVote.user_id == user.id
+            ))
+            if old:
+                db.delete(old)
+            else:
+                db.add(PollVote(poll_id=poll_id, option_id=option_id, user_id=user.id))
+        db.commit()
+        return poll_payload(db, poll, user.id)
+    for option_id in selected:
+        db.add(PollVote(poll_id=poll_id, option_id=option_id, user_id=user.id))
+    db.commit()
+    return poll_payload(db, poll, user.id)
+
+
+@app.get("/api/servers/{community_id}/moderation")
+def get_moderation_log(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership) and membership.role != "moderator":
+        raise HTTPException(status_code=403, detail="Журнал модерации доступен модераторам")
+    rows = db.execute(
+        select(ServerModerationAction, User)
+        .join(User, User.id == ServerModerationAction.target_user_id)
+        .where(ServerModerationAction.community_id == community_id)
+        .order_by(desc(ServerModerationAction.created_at)).limit(200)
+    ).all()
+    actor_ids = {action.actor_id for action, _ in rows}
+    actors = {item.id: item for item in db.scalars(select(User).where(User.id.in_(actor_ids))).all()} if actor_ids else {}
+    return [{
+        "id": action.id, "action": action.action, "reason": action.reason,
+        "created_at": action.created_at.isoformat(),
+        "expires_at": action.expires_at.isoformat() if action.expires_at else None,
+        "target": user_payload(target),
+        "actor": user_payload(actors[action.actor_id]) if action.actor_id in actors else None,
+    } for action, target in rows]
+
+
+@app.post("/api/servers/{community_id}/members/{target_user_id}/moderation")
+def moderate_server_member(community_id: int, target_user_id: int, body: ModerationBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    action = body.action
+    if action == "unban":
+        actor = membership_for(db, community_id, user.id)
+        if actor.role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Разбанивать могут владелец и администраторы")
+        ban = db.scalar(select(ServerBan).where(
+            ServerBan.community_id == community_id, ServerBan.user_id == target_user_id
+        ))
+        if ban:
+            db.delete(ban)
+        db.add(ServerModerationAction(
+            community_id=community_id, actor_id=user.id, target_user_id=target_user_id,
+            action="unban", reason=body.reason.strip(),
+        ))
+        db.commit()
+        return {"ok": True, "action": action}
+    if action == "ban":
+        actor, target = require_moderator(db, community_id, user.id, target_user_id)
+        expires = None
+        ban = db.scalar(select(ServerBan).where(
+            ServerBan.community_id == community_id, ServerBan.user_id == target_user_id
+        ))
+        if ban is None:
+            ban = ServerBan(community_id=community_id, user_id=target_user_id, reason=body.reason.strip())
+            db.add(ban)
+        else:
+            ban.reason = body.reason.strip()
+            ban.expires_at = None
+        db.query(Membership).filter(
+            Membership.community_id == community_id, Membership.user_id == target_user_id
+        ).delete()
+        db.add(ServerModerationAction(
+            community_id=community_id, actor_id=user.id, target_user_id=target_user_id,
+            action="ban", reason=body.reason.strip(),
+        ))
+        db.commit()
+        return {"ok": True, "action": action}
+    actor, target = require_moderator(db, community_id, user.id, target_user_id)
+    if action == "kick":
+        db.delete(target)
+        db.add(ServerModerationAction(
+            community_id=community_id, actor_id=user.id, target_user_id=target_user_id,
+            action="kick", reason=body.reason.strip(),
+        ))
+    else:
+        expires = datetime.now(timezone.utc) + timedelta(hours=body.duration_hours) if action == "timeout" else None
+        db.add(ServerModerationAction(
+            community_id=community_id, actor_id=user.id, target_user_id=target_user_id,
+            action=action, reason=body.reason.strip(), expires_at=expires,
+        ))
+        notify_user(db, target_user_id, "moderation", "Действие модерации", body.reason.strip() or action, "")
+    db.commit()
+    return {"ok": True, "action": action, "expires_at": expires.isoformat() if action == "timeout" else None}
+
+
+@app.patch("/api/servers/{community_id}/members/{target_user_id}/nickname")
+def set_server_nickname(community_id: int, target_user_id: int, body: NicknameBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    actor = membership_for(db, community_id, user.id)
+    target = db.scalar(select(Membership).where(
+        Membership.community_id == community_id, Membership.user_id == target_user_id
+    ))
+    if not target:
+        raise HTTPException(status_code=404, detail="Участник не найден")
+    if user.id != target_user_id and not can_manage(actor):
+        raise HTTPException(status_code=403, detail="Менять чужие серверные имена могут администраторы")
+    if user.id == target_user_id and target.role == "owner":
+        pass
+    nickname = body.nickname.strip()
+    entry = db.scalar(select(ServerNickname).where(
+        ServerNickname.community_id == community_id, ServerNickname.user_id == target_user_id
+    ))
+    if not nickname:
+        if entry:
+            db.delete(entry)
+    elif entry:
+        entry.nickname = nickname
+    else:
+        db.add(ServerNickname(community_id=community_id, user_id=target_user_id, nickname=nickname))
+    db.commit()
+    return {"ok": True, "nickname": nickname or None}
+
+
+@app.get("/api/servers/{community_id}/events")
+def list_server_events(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    events = db.scalars(select(ScheduledEvent).where(
+        ScheduledEvent.community_id == community_id
+    ).order_by(ScheduledEvent.starts_at).limit(100)).all()
+    result = []
+    for event in events:
+        rsvps = db.scalars(select(EventRSVP).where(EventRSVP.event_id == event.id)).all()
+        mine = next((item.status for item in rsvps if item.user_id == user.id), None)
+        result.append({
+            "id": event.id, "title": event.title, "description": event.description,
+            "starts_at": event.starts_at.isoformat(), "location": event.location,
+            "going": sum(item.status == "going" for item in rsvps),
+            "interested": sum(item.status == "interested" for item in rsvps),
+            "my_status": mine,
+        })
+    return result
+
+
+@app.post("/api/servers/{community_id}/events")
+def create_server_event(community_id: int, body: ScheduledEventBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if membership.role not in ("owner", "admin", "moderator"):
+        raise HTTPException(status_code=403, detail="Создавать события могут модераторы")
+    starts_at = body.starts_at
+    if starts_at.tzinfo is None:
+        starts_at = starts_at.replace(tzinfo=timezone.utc)
+    if starts_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Выбери время в будущем")
+    event = ScheduledEvent(
+        community_id=community_id, creator_id=user.id,
+        title=body.title.strip(), description=body.description.strip(),
+        starts_at=starts_at, location=body.location.strip(),
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return {"id": event.id, "title": event.title, "description": event.description, "starts_at": event.starts_at.isoformat(), "location": event.location, "going": 0, "interested": 0, "my_status": None}
+
+
+@app.post("/api/events/{event_id}/rsvp")
+def rsvp_server_event(event_id: int, body: EventRSVPBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    event = db.get(ScheduledEvent, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Событие не найдено")
+    membership_for(db, event.community_id, user.id)
+    rsvp = db.scalar(select(EventRSVP).where(EventRSVP.event_id == event_id, EventRSVP.user_id == user.id))
+    if body.status == "not_interested":
+        if rsvp:
+            db.delete(rsvp)
+    elif rsvp:
+        rsvp.status = body.status
+    else:
+        db.add(EventRSVP(event_id=event_id, user_id=user.id, status=body.status))
+    db.commit()
+    return {"ok": True, "status": body.status}
+
+
+@app.get("/api/me/blocks")
+def list_blocked_users(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.execute(select(UserBlock, User).join(User, User.id == UserBlock.blocked_id).where(
+        UserBlock.blocker_id == user.id
+    )).all()
+    return [user_payload(person) for _, person in rows]
+
+
+@app.post("/api/users/{target_user_id}/block")
+def block_user(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if target_user_id == user.id or not db.get(User, target_user_id):
+        raise HTTPException(status_code=400, detail="Нельзя заблокировать этого пользователя")
+    if not db.scalar(select(UserBlock.id).where(UserBlock.blocker_id == user.id, UserBlock.blocked_id == target_user_id)):
+        db.add(UserBlock(blocker_id=user.id, blocked_id=target_user_id))
+    friendship = db.scalar(select(FriendRequest).where(or_(
+        (FriendRequest.sender_id == user.id) & (FriendRequest.recipient_id == target_user_id),
+        (FriendRequest.sender_id == target_user_id) & (FriendRequest.recipient_id == user.id),
+    )))
+    if friendship:
+        db.delete(friendship)
+    db.commit()
+    return {"ok": True, "blocked": True}
+
+
+@app.delete("/api/users/{target_user_id}/block")
+def unblock_user(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    block = db.scalar(select(UserBlock).where(UserBlock.blocker_id == user.id, UserBlock.blocked_id == target_user_id))
+    if block:
+        db.delete(block)
+        db.commit()
+    return {"ok": True, "blocked": False}
+
+
+@app.get("/api/notifications")
+def list_notifications(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.scalars(select(Notification).where(Notification.user_id == user.id).order_by(desc(Notification.created_at)).limit(100)).all()
+    return [{
+        "id": item.id, "kind": item.kind, "title": item.title, "body": item.body,
+        "target": item.target, "is_read": item.is_read, "created_at": item.created_at.isoformat(),
+    } for item in rows]
+
+
+@app.post("/api/notifications/{notification_id}/read")
+def read_notification(notification_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    item = db.scalar(select(Notification).where(Notification.id == notification_id, Notification.user_id == user.id))
+    if not item:
+        raise HTTPException(status_code=404, detail="Уведомление не найдено")
+    item.is_read = True
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/notifications/read-all")
+def read_all_notifications(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    db.query(Notification).filter(Notification.user_id == user.id, Notification.is_read.is_(False)).update({"is_read": True})
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/me/unread")
+def unread_channels(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channels = db.execute(
+        select(Channel, Membership.community_id)
+        .join(Membership, Membership.community_id == Channel.community_id)
+        .where(Membership.user_id == user.id, Channel.channel_type == "text")
+    ).all()
+    result = []
+    for channel, community_id in channels:
+        latest = db.scalar(select(Message.id).where(Message.channel_id == channel.id).order_by(desc(Message.id)).limit(1)) or 0
+        state = db.scalar(select(ChannelReadState).where(ChannelReadState.channel_id == channel.id, ChannelReadState.user_id == user.id))
+        read_id = state.last_read_message_id if state else 0
+        if latest > read_id:
+            result.append({"channel_id": channel.id, "server_id": community_id, "last_message_id": latest})
+    return result
+
+
+@app.post("/api/channels/{channel_id}/read")
+def mark_channel_read(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    latest = db.scalar(select(Message.id).where(Message.channel_id == channel_id).order_by(desc(Message.id)).limit(1)) or 0
+    state = db.scalar(select(ChannelReadState).where(ChannelReadState.channel_id == channel_id, ChannelReadState.user_id == user.id))
+    if state is None:
+        state = ChannelReadState(channel_id=channel_id, user_id=user.id, last_read_message_id=latest)
+        db.add(state)
+    else:
+        state.last_read_message_id = max(state.last_read_message_id, latest)
+        state.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "last_read_message_id": latest}
+
+
 @app.post("/api/presence/heartbeat")
 def presence_heartbeat(db: Session = Depends(get_db), user: User = Depends(current_user)):
     now = int(datetime.now(timezone.utc).timestamp())
