@@ -1651,9 +1651,6 @@ def create_message_thread(message_id: int, body: ThreadBody, db: Session = Depen
     membership_for(db, channel.community_id, user.id)
     thread = db.scalar(select(MessageThread).where(MessageThread.parent_message_id == message_id))
     if thread:
-        if thread.archived:
-            thread.archived = False
-            db.commit()
         return {"id": thread.id, "title": thread.title, "created": False}
     thread = MessageThread(
         channel_id=channel.id, parent_message_id=message_id,
