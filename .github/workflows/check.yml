@@ -12,8 +12,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile Python
-        run: python -m py_compile server.py
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile and import backend
+        env:
+          JWT_SECRET: ci-test-secret-not-used-in-production
+          DATABASE_URL: sqlite:////tmp/discored-ci.db
+        run: |
+          python -m py_compile server.py
+          python -c "import server; print('Discored API imported:', server.app.title)"
       - name: Install Node
         uses: actions/setup-node@v4
         with:
