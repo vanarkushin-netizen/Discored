@@ -149,6 +149,14 @@ class ProfileMedia(Base):
     banner_attachment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_attachments.id", ondelete="SET NULL"), nullable=True)
 
 
+class DirectMessageAttachment(Base):
+    __tablename__ = "discored_dm_attachments"
+    __table_args__ = (UniqueConstraint("dm_message_id", "attachment_id", name="uq_discored_dm_attachment"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dm_message_id: Mapped[int] = mapped_column(ForeignKey("discored_direct_messages.id", ondelete="CASCADE"), index=True)
+    attachment_id: Mapped[int] = mapped_column(ForeignKey("discored_attachments.id", ondelete="CASCADE"), index=True)
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -274,10 +282,18 @@ def message_payload(message: Message, user: User, db: Optional[Session] = None) 
     }
 
 
-def dm_payload(message: DirectMessage, user: User) -> dict:
+def dm_payload(message: DirectMessage, user: User, db: Optional[Session] = None) -> dict:
+    attachments = []
+    if db is not None:
+        ids = db.scalars(select(DirectMessageAttachment.attachment_id).where(
+            DirectMessageAttachment.dm_message_id == message.id
+        )).all()
+        if ids:
+            rows = db.scalars(select(Attachment).where(Attachment.id.in_(ids)).order_by(Attachment.id)).all()
+            attachments = [attachment_payload(item) for item in rows]
     return {
         "id": message.id, "content": message.content, "created_at": message.created_at.isoformat(),
-        "sender": user_payload(user), "read": message.read,
+        "sender": user_payload(user), "read": message.read, "attachments": attachments,
     }
 
 
@@ -628,6 +644,11 @@ def get_attachment(attachment_id: int, db: Session = Depends(get_db), user: User
         membership_for(db, channel.community_id, user.id)
         if item.message_id is None and item.owner_id != user.id:
             raise HTTPException(status_code=403, detail="Файл ещё не прикреплён к сообщению")
+    elif item.purpose == "dm":
+        link = db.scalar(select(DirectMessageAttachment).where(DirectMessageAttachment.attachment_id == item.id))
+        dm = db.get(DirectMessage, link.dm_message_id) if link else None
+        if dm is None or user.id not in (dm.sender_id, dm.recipient_id):
+            raise HTTPException(status_code=403, detail="Нет доступа к файлу")
     elif item.owner_id != user.id and item.purpose not in ("profile_avatar", "profile_banner"):
         raise HTTPException(status_code=403, detail="Нет доступа к файлу")
     return Response(
@@ -678,6 +699,21 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     return payload
 
 
+@app.post("/api/dms/{other_user_id}/uploads")
+async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if other_user_id == user.id or not db.get(User, other_user_id):
+        raise HTTPException(status_code=404, detail="Получатель не найден")
+    data, content_type = await read_verified_upload(file, image_only=False)
+    item = Attachment(
+        owner_id=user.id, purpose="dm", filename=safe_filename(file.filename),
+        content_type=content_type, size=len(data), data=data,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return attachment_payload(item)
+
+
 @app.get("/api/dms/{other_user_id}")
 def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     other = db.get(User, other_user_id)
@@ -691,7 +727,7 @@ def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depen
     ).all()
     db.query(DirectMessage).filter(DirectMessage.sender_id == other_user_id, DirectMessage.recipient_id == user.id).update({"read": True})
     db.commit()
-    return [dm_payload(message, sender) for message, sender in rows]
+    return [dm_payload(message, sender, db) for message, sender in rows]
 
 
 @app.post("/api/dms/{other_user_id}")
@@ -701,11 +737,27 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
+    if len(set(body.attachment_ids)) != len(body.attachment_ids):
+        raise HTTPException(status_code=400, detail="Повторяющиеся вложения")
+    attachments = []
+    if body.attachment_ids:
+        linked_ids = select(DirectMessageAttachment.attachment_id)
+        attachments = db.scalars(select(Attachment).where(
+            Attachment.id.in_(body.attachment_ids),
+            Attachment.owner_id == user.id,
+            Attachment.purpose == "dm",
+            ~Attachment.id.in_(linked_ids),
+        )).all()
+        if len(attachments) != len(body.attachment_ids):
+            raise HTTPException(status_code=400, detail="Одно из вложений недоступно")
     message = DirectMessage(sender_id=user.id, recipient_id=other_user_id, content=content)
     db.add(message)
+    db.flush()
+    for attachment in attachments:
+        db.add(DirectMessageAttachment(dm_message_id=message.id, attachment_id=attachment.id))
     db.commit()
     db.refresh(message)
-    return dm_payload(message, user)
+    return dm_payload(message, user, db)
 
 
 @app.get("/api/friends")
