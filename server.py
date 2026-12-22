@@ -157,6 +157,14 @@ class DirectMessageAttachment(Base):
     attachment_id: Mapped[int] = mapped_column(ForeignKey("discored_attachments.id", ondelete="CASCADE"), index=True)
 
 
+class DirectMessageUpload(Base):
+    __tablename__ = "discored_dm_uploads"
+    attachment_id: Mapped[int] = mapped_column(ForeignKey("discored_attachments.id", ondelete="CASCADE"), primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -709,6 +717,8 @@ async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...),
         content_type=content_type, size=len(data), data=data,
     )
     db.add(item)
+    db.flush()
+    db.add(DirectMessageUpload(attachment_id=item.id, sender_id=user.id, recipient_id=other_user_id))
     db.commit()
     db.refresh(item)
     return attachment_payload(item)
@@ -740,21 +750,29 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     if len(set(body.attachment_ids)) != len(body.attachment_ids):
         raise HTTPException(status_code=400, detail="Повторяющиеся вложения")
     attachments = []
+    pending_uploads = []
     if body.attachment_ids:
-        linked_ids = select(DirectMessageAttachment.attachment_id)
+        pending_uploads = db.scalars(select(DirectMessageUpload).where(
+            DirectMessageUpload.attachment_id.in_(body.attachment_ids),
+            DirectMessageUpload.sender_id == user.id,
+            DirectMessageUpload.recipient_id == other_user_id,
+        )).all()
+        if len(pending_uploads) != len(body.attachment_ids):
+            raise HTTPException(status_code=400, detail="Одно из вложений недоступно для этого чата")
         attachments = db.scalars(select(Attachment).where(
             Attachment.id.in_(body.attachment_ids),
             Attachment.owner_id == user.id,
             Attachment.purpose == "dm",
-            ~Attachment.id.in_(linked_ids),
         )).all()
         if len(attachments) != len(body.attachment_ids):
-            raise HTTPException(status_code=400, detail="Одно из вложений недоступно")
+            raise HTTPException(status_code=400, detail="Одно из вложений не найдено")
     message = DirectMessage(sender_id=user.id, recipient_id=other_user_id, content=content)
     db.add(message)
     db.flush()
     for attachment in attachments:
         db.add(DirectMessageAttachment(dm_message_id=message.id, attachment_id=attachment.id))
+    for pending in pending_uploads:
+        db.delete(pending)
     db.commit()
     db.refresh(message)
     return dm_payload(message, user, db)
