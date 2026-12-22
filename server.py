@@ -135,6 +135,39 @@ class UserPresence(Base):
     last_seen: Mapped[int] = mapped_column(Integer, index=True, default=0)
 
 
+class UserSettings(Base):
+    __tablename__ = "discored_user_settings"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    theme: Mapped[str] = mapped_column(String(16), default="dark")
+    compact_mode: Mapped[bool] = mapped_column(Boolean, default=False)
+    reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CommunitySettings(Base):
+    __tablename__ = "discored_community_settings"
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), primary_key=True)
+    icon_attachment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_attachments.id", ondelete="SET NULL"), nullable=True)
+    banner_attachment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("discored_attachments.id", ondelete="SET NULL"), nullable=True)
+    verification_level: Mapped[str] = mapped_column(String(16), default="none")
+    default_notifications: Mapped[str] = mapped_column(String(16), default="all")
+    allow_member_invites: Mapped[bool] = mapped_column(Boolean, default=True)
+    system_channel_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class ChannelCategory(Base):
+    __tablename__ = "discored_channel_categories"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ChannelCategoryLink(Base):
+    __tablename__ = "discored_channel_category_links"
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("discored_channel_categories.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
 
 
 class Attachment(Base):
@@ -370,6 +403,29 @@ class ReactionBody(BaseModel):
     emoji: str = Field(min_length=1, max_length=8)
 
 
+class ServerSettingsBody(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    description: str = Field(default="", max_length=300)
+    verification_level: str = Field(default="none", pattern=r"^(none|low|medium|high)$")
+    default_notifications: str = Field(default="all", pattern=r"^(all|mentions)$")
+    allow_member_invites: bool = True
+
+
+class CategoryBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class ChannelUpdateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    category_id: Optional[int] = None
+
+
+class UserSettingsBody(BaseModel):
+    theme: str = Field(default="dark", pattern=r"^(dark|light|midnight)$")
+    compact_mode: bool = False
+    reduce_motion: bool = False
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "Discored API", "version": "0.2.0"}
@@ -453,6 +509,30 @@ async def upload_my_banner(file: UploadFile = File(...), db: Session = Depends(g
     return {"url": f"/api/attachments/{item.id}"}
 
 
+@app.get("/api/me/settings")
+def get_my_settings(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    settings = db.get(UserSettings, user.id)
+    if settings is None:
+        settings = UserSettings(user_id=user.id)
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return {"theme": settings.theme, "compact_mode": settings.compact_mode, "reduce_motion": settings.reduce_motion}
+
+
+@app.put("/api/me/settings")
+def update_my_settings(body: UserSettingsBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    settings = db.get(UserSettings, user.id)
+    if settings is None:
+        settings = UserSettings(user_id=user.id)
+        db.add(settings)
+    settings.theme = body.theme
+    settings.compact_mode = body.compact_mode
+    settings.reduce_motion = body.reduce_motion
+    db.commit()
+    return {"theme": settings.theme, "compact_mode": settings.compact_mode, "reduce_motion": settings.reduce_motion}
+
+
 @app.put("/api/me")
 def update_me(body: ProfileBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     user.display_name = body.display_name.strip()
@@ -495,10 +575,15 @@ def list_servers(db: Session = Depends(get_db), user: User = Depends(current_use
         .where(Membership.user_id == user.id)
         .order_by(Community.created_at)
     ).all()
-    return [{
-        "id": community.id, "name": community.name, "description": community.description,
-        "invite_code": community.invite_code, "role": role,
-    } for community, role in rows]
+    result = []
+    for community, role in rows:
+        settings = db.get(CommunitySettings, community.id)
+        result.append({
+            "id": community.id, "name": community.name, "description": community.description,
+            "invite_code": community.invite_code, "role": role,
+            "icon_url": f"/api/attachments/{settings.icon_attachment_id}" if settings and settings.icon_attachment_id else None,
+        })
+    return result
 
 
 @app.post("/api/servers")
@@ -510,8 +595,19 @@ def create_server(body: CommunityBody, db: Session = Depends(get_db), user: User
     db.add(community)
     db.flush()
     db.add(Membership(community_id=community.id, user_id=user.id, role="owner"))
-    db.add(Channel(community_id=community.id, name="общий", channel_type="text"))
-    db.add(Channel(community_id=community.id, name="голосовой", channel_type="voice"))
+    settings = CommunitySettings(community_id=community.id)
+    text_category = ChannelCategory(community_id=community.id, name="ТЕКСТОВЫЕ КАНАЛЫ", position=0)
+    voice_category = ChannelCategory(community_id=community.id, name="ГОЛОСОВЫЕ КАНАЛЫ", position=1)
+    db.add_all([settings, text_category, voice_category])
+    db.flush()
+    text_channel = Channel(community_id=community.id, name="общий", channel_type="text")
+    voice_channel = Channel(community_id=community.id, name="голосовой", channel_type="voice")
+    db.add_all([text_channel, voice_channel])
+    db.flush()
+    db.add_all([
+        ChannelCategoryLink(channel_id=text_channel.id, category_id=text_category.id),
+        ChannelCategoryLink(channel_id=voice_channel.id, category_id=voice_category.id),
+    ])
     db.commit()
     db.refresh(community)
     return {
@@ -541,16 +637,114 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
         raise HTTPException(status_code=404, detail="Сервер не найден")
     membership = membership_for(db, community_id, user.id)
     channels = db.scalars(select(Channel).where(Channel.community_id == community_id).order_by(Channel.id)).all()
+    categories = db.scalars(select(ChannelCategory).where(
+        ChannelCategory.community_id == community_id
+    ).order_by(ChannelCategory.position, ChannelCategory.id)).all()
+    category_links = {row.channel_id: row for row in db.scalars(select(ChannelCategoryLink).where(
+        ChannelCategoryLink.channel_id.in_([ch.id for ch in channels]) if channels else ChannelCategoryLink.channel_id == -1
+    )).all()}
+    settings = db.get(CommunitySettings, community_id)
     member_rows = db.execute(
         select(User, Membership.role).join(Membership, Membership.user_id == User.id)
         .where(Membership.community_id == community_id).order_by(Membership.joined_at)
     ).all()
     return {
-        "server": {"id": community.id, "name": community.name, "description": community.description,
-                   "invite_code": community.invite_code, "role": membership.role},
-        "channels": [{"id": ch.id, "name": ch.name, "type": ch.channel_type} for ch in channels],
+        "server": {
+            "id": community.id, "name": community.name, "description": community.description,
+            "invite_code": community.invite_code, "role": membership.role,
+            "icon_url": f"/api/attachments/{settings.icon_attachment_id}" if settings and settings.icon_attachment_id else None,
+            "banner_url": f"/api/attachments/{settings.banner_attachment_id}" if settings and settings.banner_attachment_id else None,
+        },
+        "categories": [{"id": item.id, "name": item.name, "position": item.position} for item in categories],
+        "channels": [{
+            "id": ch.id, "name": ch.name, "type": ch.channel_type,
+            "category_id": category_links[ch.id].category_id if ch.id in category_links else None,
+        } for ch in channels],
         "members": [{"user": user_payload(member), "role": role} for member, role in member_rows],
     }
+
+
+@app.get("/api/servers/{community_id}/settings")
+def get_server_settings(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    community = db.get(Community, community_id)
+    settings = db.get(CommunitySettings, community_id)
+    if settings is None:
+        settings = CommunitySettings(community_id=community_id)
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return {
+        "id": community.id,
+        "name": community.name,
+        "description": community.description,
+        "invite_code": community.invite_code,
+        "role": membership_for(db, community_id, user.id).role,
+        "icon_url": f"/api/attachments/{settings.icon_attachment_id}" if settings.icon_attachment_id else None,
+        "banner_url": f"/api/attachments/{settings.banner_attachment_id}" if settings.banner_attachment_id else None,
+        "verification_level": settings.verification_level,
+        "default_notifications": settings.default_notifications,
+        "allow_member_invites": settings.allow_member_invites,
+        "system_channel_id": settings.system_channel_id,
+    }
+
+
+@app.patch("/api/servers/{community_id}/settings")
+def update_server_settings(community_id: int, body: ServerSettingsBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять настройки сервера могут владелец и администраторы")
+    community = db.get(Community, community_id)
+    settings = db.get(CommunitySettings, community_id)
+    if settings is None:
+        settings = CommunitySettings(community_id=community_id)
+        db.add(settings)
+    community.name = body.name.strip()
+    community.description = body.description.strip()
+    settings.verification_level = body.verification_level
+    settings.default_notifications = body.default_notifications
+    settings.allow_member_invites = body.allow_member_invites
+    db.commit()
+    return {"ok": True}
+
+
+async def upload_server_image(community_id: int, file: UploadFile, purpose: str, db: Session, user: User):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Только владелец и администраторы могут менять оформление сервера")
+    community = db.get(Community, community_id)
+    if not community:
+        raise HTTPException(status_code=404, detail="Сервер не найден")
+    data, content_type = await read_verified_upload(file, image_only=True)
+    item = Attachment(
+        owner_id=user.id, purpose=purpose, filename=safe_filename(file.filename),
+        content_type=content_type, size=len(data), data=data,
+    )
+    db.add(item)
+    db.flush()
+    settings = db.get(CommunitySettings, community_id)
+    if settings is None:
+        settings = CommunitySettings(community_id=community_id)
+        db.add(settings)
+    attr = "icon_attachment_id" if purpose == "server_icon" else "banner_attachment_id"
+    old_id = getattr(settings, attr)
+    setattr(settings, attr, item.id)
+    if old_id:
+        old_item = db.get(Attachment, old_id)
+        if old_item and old_item.owner_id == user.id and old_item.purpose == purpose:
+            db.delete(old_item)
+    db.commit()
+    return {"url": f"/api/attachments/{item.id}"}
+
+
+@app.post("/api/servers/{community_id}/icon")
+async def upload_server_icon(community_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return await upload_server_image(community_id, file, "server_icon", db, user)
+
+
+@app.post("/api/servers/{community_id}/banner")
+async def upload_server_banner(community_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return await upload_server_image(community_id, file, "server_banner", db, user)
 
 
 @app.post("/api/servers/{community_id}/channels")
@@ -560,9 +754,99 @@ def create_channel(community_id: int, body: ChannelBody, db: Session = Depends(g
         raise HTTPException(status_code=403, detail="Создавать каналы могут владелец и администраторы")
     channel = Channel(community_id=community_id, name=clean_channel_name(body.name), channel_type=body.channel_type)
     db.add(channel)
+    db.flush()
+    if hasattr(body, "category_id") and body.category_id:
+        category = db.get(ChannelCategory, body.category_id)
+        if not category or category.community_id != community_id:
+            raise HTTPException(status_code=400, detail="Категория не найдена")
+        db.add(ChannelCategoryLink(channel_id=channel.id, category_id=category.id))
     db.commit()
     db.refresh(channel)
     return {"id": channel.id, "name": channel.name, "type": channel.channel_type}
+
+
+@app.post("/api/servers/{community_id}/categories")
+def create_category(community_id: int, body: CategoryBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Создавать категории могут владелец и администраторы")
+    count = db.scalar(select(ChannelCategory.id).where(ChannelCategory.community_id == community_id).limit(100))
+    category = ChannelCategory(community_id=community_id, name=body.name.strip().upper()[:80], position=999)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return {"id": category.id, "name": category.name, "position": category.position}
+
+
+@app.patch("/api/servers/{community_id}/categories/{category_id}")
+def rename_category(community_id: int, category_id: int, body: CategoryBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять категории могут владелец и администраторы")
+    category = db.scalar(select(ChannelCategory).where(
+        ChannelCategory.id == category_id, ChannelCategory.community_id == community_id
+    ))
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    category.name = body.name.strip().upper()[:80]
+    db.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/servers/{community_id}/categories/{category_id}")
+def delete_category(community_id: int, category_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять категории могут владелец и администраторы")
+    category = db.scalar(select(ChannelCategory).where(
+        ChannelCategory.id == category_id, ChannelCategory.community_id == community_id
+    ))
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    links = db.scalars(select(ChannelCategoryLink).where(ChannelCategoryLink.category_id == category_id)).all()
+    for link in links:
+        db.delete(link)
+    db.delete(category)
+    db.commit()
+    return {"ok": True}
+
+
+@app.patch("/api/channels/{channel_id}")
+def update_channel(channel_id: int, body: ChannelUpdateBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять каналы могут владелец и администраторы")
+    channel.name = clean_channel_name(body.name)
+    link = db.get(ChannelCategoryLink, channel_id)
+    if body.category_id is None:
+        if link:
+            db.delete(link)
+    else:
+        category = db.get(ChannelCategory, body.category_id)
+        if not category or category.community_id != channel.community_id:
+            raise HTTPException(status_code=400, detail="Категория не найдена")
+        if link:
+            link.category_id = category.id
+        else:
+            db.add(ChannelCategoryLink(channel_id=channel_id, category_id=category.id))
+    db.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/channels/{channel_id}")
+def delete_channel(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять каналы могут владелец и администраторы")
+    db.delete(channel)
+    db.commit()
+    return {"ok": True}
 
 
 @app.post("/api/servers/{community_id}/invite")
@@ -571,6 +855,17 @@ def create_invite(community_id: int, db: Session = Depends(get_db), user: User =
     if not can_manage(membership):
         raise HTTPException(status_code=403, detail="Создавать приглашения могут администраторы")
     community = db.get(Community, community_id)
+    return {"invite_code": community.invite_code}
+
+
+@app.post("/api/servers/{community_id}/invite/rotate")
+def rotate_invite(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Обновлять приглашения могут владелец и администраторы")
+    community = db.get(Community, community_id)
+    community.invite_code = secrets.token_urlsafe(8)
+    db.commit()
     return {"invite_code": community.invite_code}
 
 
@@ -665,6 +960,16 @@ def get_attachment(attachment_id: int, db: Session = Depends(get_db), user: User
         dm = db.get(DirectMessage, link.dm_message_id) if link else None
         if dm is None or user.id not in (dm.sender_id, dm.recipient_id):
             raise HTTPException(status_code=403, detail="Нет доступа к файлу")
+    elif item.purpose in ("server_icon", "server_banner"):
+        settings = db.scalar(select(CommunitySettings).where(
+            or_(
+                CommunitySettings.icon_attachment_id == item.id,
+                CommunitySettings.banner_attachment_id == item.id,
+            )
+        ))
+        if not settings:
+            raise HTTPException(status_code=404, detail="Оформление сервера не найдено")
+        membership_for(db, settings.community_id, user.id)
     elif item.owner_id != user.id and item.purpose not in ("profile_avatar", "profile_banner"):
         raise HTTPException(status_code=403, detail="Нет доступа к файлу")
     return Response(
