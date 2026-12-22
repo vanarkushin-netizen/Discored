@@ -109,6 +109,25 @@ class DirectMessage(Base):
     read: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class FriendRequest(Base):
+    __tablename__ = "discored_friend_requests"
+    __table_args__ = (UniqueConstraint("sender_id", "recipient_id", name="uq_discored_friend_pair"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MessageReaction(Base):
+    __tablename__ = "discored_message_reactions"
+    __table_args__ = (UniqueConstraint("message_id", "user_id", "emoji", name="uq_discored_message_reaction"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    emoji: Mapped[str] = mapped_column(String(16))
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -241,6 +260,10 @@ class ProfileBody(BaseModel):
     bio: str = Field(default="", max_length=240)
     status: str = Field(default="В сети", max_length=80)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
+
+
+class ReactionBody(BaseModel):
+    emoji: str = Field(min_length=1, max_length=8)
 
 
 @app.get("/health")
@@ -470,6 +493,165 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     db.commit()
     db.refresh(message)
     return dm_payload(message, user)
+
+
+@app.get("/api/friends")
+def list_friends(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    accepted = db.execute(
+        select(FriendRequest, User).join(
+            User, User.id == FriendRequest.recipient_id
+        ).where(FriendRequest.sender_id == user.id, FriendRequest.status == "accepted")
+    ).all()
+    accepted += db.execute(
+        select(FriendRequest, User).join(
+            User, User.id == FriendRequest.sender_id
+        ).where(FriendRequest.recipient_id == user.id, FriendRequest.status == "accepted")
+    ).all()
+    incoming = db.execute(
+        select(FriendRequest, User).join(
+            User, User.id == FriendRequest.sender_id
+        ).where(FriendRequest.recipient_id == user.id, FriendRequest.status == "pending")
+    ).all()
+    outgoing = db.execute(
+        select(FriendRequest, User).join(
+            User, User.id == FriendRequest.recipient_id
+        ).where(FriendRequest.sender_id == user.id, FriendRequest.status == "pending")
+    ).all()
+    unique_friends = {person.id: user_payload(person) for _, person in accepted}
+    return {
+        "friends": list(unique_friends.values()),
+        "incoming": [{"request_id": req.id, "user": user_payload(person)} for req, person in incoming],
+        "outgoing": [{"request_id": req.id, "user": user_payload(person)} for req, person in outgoing],
+    }
+
+
+@app.post("/api/friends/{target_user_id}/request")
+def send_friend_request(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if target_user_id == user.id:
+        raise HTTPException(status_code=400, detail="Нельзя добавить самого себя")
+    if not db.get(User, target_user_id):
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    existing = db.scalar(select(FriendRequest).where(
+        or_(
+            (FriendRequest.sender_id == user.id) & (FriendRequest.recipient_id == target_user_id),
+            (FriendRequest.sender_id == target_user_id) & (FriendRequest.recipient_id == user.id),
+        )
+    ))
+    if existing:
+        if existing.status == "accepted":
+            raise HTTPException(status_code=409, detail="Вы уже друзья")
+        if existing.sender_id == target_user_id:
+            existing.status = "accepted"
+            db.commit()
+            return {"ok": True, "status": "accepted"}
+        raise HTTPException(status_code=409, detail="Заявка уже отправлена")
+    db.add(FriendRequest(sender_id=user.id, recipient_id=target_user_id))
+    db.commit()
+    return {"ok": True, "status": "pending"}
+
+
+@app.post("/api/friends/{target_user_id}/accept")
+def accept_friend_request(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    request = db.scalar(select(FriendRequest).where(
+        FriendRequest.sender_id == target_user_id,
+        FriendRequest.recipient_id == user.id,
+        FriendRequest.status == "pending",
+    ))
+    if not request:
+        raise HTTPException(status_code=404, detail="Входящая заявка не найдена")
+    request.status = "accepted"
+    db.commit()
+    return {"ok": True, "status": "accepted"}
+
+
+@app.delete("/api/friends/{target_user_id}")
+def remove_friend_or_request(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    request = db.scalar(select(FriendRequest).where(or_(
+        (FriendRequest.sender_id == user.id) & (FriendRequest.recipient_id == target_user_id),
+        (FriendRequest.sender_id == target_user_id) & (FriendRequest.recipient_id == user.id),
+    )))
+    if request:
+        db.delete(request)
+        db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/messages/{message_id}/reactions")
+def get_message_reactions(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    rows = db.execute(
+        select(MessageReaction.emoji, MessageReaction.user_id).where(MessageReaction.message_id == message_id)
+    ).all()
+    grouped = {}
+    for emoji, user_id in rows:
+        item = grouped.setdefault(emoji, {"emoji": emoji, "count": 0, "mine": False})
+        item["count"] += 1
+        item["mine"] = item["mine"] or user_id == user.id
+    return list(grouped.values())
+
+
+@app.post("/api/messages/{message_id}/reactions")
+def toggle_message_reaction(message_id: int, body: ReactionBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership_for(db, channel.community_id, user.id)
+    emoji = body.emoji.strip()
+    if not emoji:
+        raise HTTPException(status_code=400, detail="Укажи реакцию")
+    reaction = db.scalar(select(MessageReaction).where(
+        MessageReaction.message_id == message_id,
+        MessageReaction.user_id == user.id,
+        MessageReaction.emoji == emoji,
+    ))
+    if reaction:
+        db.delete(reaction)
+    else:
+        db.add(MessageReaction(message_id=message_id, user_id=user.id, emoji=emoji))
+    db.commit()
+    return get_message_reactions(message_id, db, user)
+
+
+@app.patch("/api/messages/{message_id}")
+def edit_channel_message(message_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    if message.author_id != user.id and membership.role not in ("owner", "admin", "moderator"):
+        raise HTTPException(status_code=403, detail="Редактировать можно только свои сообщения")
+    message.content = body.content.strip()
+    if not message.content:
+        raise HTTPException(status_code=400, detail="Сообщение не может быть пустым")
+    db.commit()
+    db.refresh(message)
+    return message_payload(message, db.get(User, message.author_id))
+
+
+@app.delete("/api/messages/{message_id}")
+async def delete_channel_message(message_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    message = db.get(Message, message_id)
+    if not message:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    channel = db.get(Channel, message.channel_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    if message.author_id != user.id and membership.role not in ("owner", "admin", "moderator"):
+        raise HTTPException(status_code=403, detail="Удалять можно только свои сообщения")
+    message_id_value, channel_id_value = message.id, message.channel_id
+    db.delete(message)
+    db.commit()
+    for client in list(channel_sockets.get(channel_id_value, set())):
+        try:
+            await client.send_json({"type": "message_deleted", "message_id": message_id_value})
+        except Exception:
+            channel_sockets.get(channel_id_value, set()).discard(client)
+    return {"ok": True}
 
 
 @app.websocket("/ws/channels/{channel_id}")
