@@ -860,6 +860,62 @@ def public_user_profile(target_user_id: int, db: Session = Depends(get_db), user
     return payload
 
 
+@app.delete("/api/servers/{community_id}/leave")
+def leave_server(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if membership.role == "owner":
+        raise HTTPException(status_code=400, detail="Владелец не может покинуть сервер. Передай владение или удали сервер.")
+    db.delete(membership)
+    db.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/servers/{community_id}")
+def delete_server(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    community = db.get(Community, community_id)
+    if not community:
+        raise HTTPException(status_code=404, detail="Сервер не найден")
+    membership = membership_for(db, community_id, user.id)
+    if membership.role != "owner" or community.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Удалить сервер может только его владелец")
+
+    channel_ids = db.scalars(select(Channel.id).where(Channel.community_id == community_id)).all()
+    message_ids = db.scalars(select(Message.id).where(Message.channel_id.in_(channel_ids))).all() if channel_ids else []
+    poll_ids = db.scalars(select(Poll.id).where(Poll.channel_id.in_(channel_ids))).all() if channel_ids else []
+    thread_ids = db.scalars(select(MessageThread.id).where(MessageThread.channel_id.in_(channel_ids))).all() if channel_ids else []
+    event_ids = db.scalars(select(ScheduledEvent.id).where(ScheduledEvent.community_id == community_id)).all()
+
+    if poll_ids:
+        db.query(PollVote).filter(PollVote.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        db.query(PollOption).filter(PollOption.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        db.query(Poll).filter(Poll.id.in_(poll_ids)).delete(synchronize_session=False)
+    if thread_ids:
+        db.query(ThreadReply).filter(ThreadReply.thread_id.in_(thread_ids)).delete(synchronize_session=False)
+        db.query(MessageThread).filter(MessageThread.id.in_(thread_ids)).delete(synchronize_session=False)
+    if message_ids:
+        db.query(MessageReaction).filter(MessageReaction.message_id.in_(message_ids)).delete(synchronize_session=False)
+        db.query(MessagePin).filter(MessagePin.message_id.in_(message_ids)).delete(synchronize_session=False)
+        db.query(SavedMessage).filter(SavedMessage.message_id.in_(message_ids)).delete(synchronize_session=False)
+    if channel_ids:
+        db.query(Attachment).filter(Attachment.channel_id.in_(channel_ids)).delete(synchronize_session=False)
+        db.query(ChannelReadState).filter(ChannelReadState.channel_id.in_(channel_ids)).delete(synchronize_session=False)
+        db.query(ChannelSettings).filter(ChannelSettings.channel_id.in_(channel_ids)).delete(synchronize_session=False)
+        db.query(ChannelCategoryLink).filter(ChannelCategoryLink.channel_id.in_(channel_ids)).delete(synchronize_session=False)
+        db.query(Message).filter(Message.channel_id.in_(channel_ids)).delete(synchronize_session=False)
+        db.query(Channel).filter(Channel.id.in_(channel_ids)).delete(synchronize_session=False)
+    db.query(ChannelCategory).filter(ChannelCategory.community_id == community_id).delete(synchronize_session=False)
+    if event_ids:
+        db.query(EventRSVP).filter(EventRSVP.event_id.in_(event_ids)).delete(synchronize_session=False)
+        db.query(ScheduledEvent).filter(ScheduledEvent.id.in_(event_ids)).delete(synchronize_session=False)
+    db.query(ServerModerationAction).filter(ServerModerationAction.community_id == community_id).delete(synchronize_session=False)
+    db.query(ServerBan).filter(ServerBan.community_id == community_id).delete(synchronize_session=False)
+    db.query(Membership).filter(Membership.community_id == community_id).delete(synchronize_session=False)
+    db.query(CommunitySettings).filter(CommunitySettings.community_id == community_id).delete(synchronize_session=False)
+    db.delete(community)
+    db.commit()
+    return {"ok": True, "deleted_server_id": community_id}
+
+
 @app.get("/api/servers")
 def list_servers(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.execute(
