@@ -204,7 +204,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
  <main class="main">
   <header class="main-head">
    <button class="head-btn" id="mobileMenu" title="Меню">☰</button>
-   <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong>
+   <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong><span id="channelTopic" class="channel-topic-line"></span>
    <div class="head-spacer"></div>
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
    <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
@@ -392,7 +392,8 @@ function showWelcome(){
  $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
  $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">D</div><h1>Добро пожаловать в Discored</h1><p>Создай свой сервер, пригласи друзей или найди пользователей, чтобы начать общаться.</p><button class="primary" id="welcomeCreate">Создать сервер</button></div></div>';
  $("welcomeCreate").onclick=createServerPrompt;
- $("headIcon").innerHTML=svgIcon("chat",20);$("headTitle").textContent="Личные сообщения";
+ $("headIcon").innerHTML=svgIcon("chat",20);$("headTitle").textContent="Личные сообщения";$("channelTopic").textContent="";
+ $("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
  $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
 }
@@ -409,6 +410,7 @@ async function openServer(id){
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
   $("inviteButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role)&&currentServer.server.allow_member_invites===false);$("membersButton").classList.remove("hidden");
   $("settingsButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role));
+  $("eventsButton").classList.remove("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
   renderMembers(currentServer.members);
   const first=currentServer.channels.find(ch=>ch.type==="text")||currentServer.channels[0];
   if(first)openChannel(first);else $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><h2>Пока нет каналов</h2><p class="muted">Создай канал, чтобы начать общение.</p><button class="primary" id="emptyCreateChannel">Создать канал</button></div></div>';
@@ -443,6 +445,13 @@ async function openChannel(ch){
  closeSocket();currentChannel=ch;currentDm=null;messagesSeen=new Set();
  $("sideList").querySelectorAll("[data-channel]").forEach(b=>b.classList.toggle("active",Number(b.dataset.channel)===ch.id));
  $("headIcon").innerHTML=ch.type==="voice"?svgIcon("voice",20):svgIcon("hash",20);$("headTitle").textContent=ch.name;
+ $("eventsButton").classList.remove("hidden");
+ $("pinnedMessagesButton").classList.toggle("hidden",ch.type!=="text");
+ $("createPollButton").classList.toggle("hidden",ch.type!=="text");
+ $("channelSettingsButton").classList.toggle("hidden",ch.type!=="text"||!["owner","admin"].includes(currentServer?.server?.role));
+ $("channelTopic").textContent="";
+ api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
+ api("/api/channels/"+ch.id+"/read",{method:"POST"}).catch(()=>{});
  if(ch.type==="voice"){
   $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">◖</div><h1>Голосовой канал</h1><p>Канал уже создан. Голосовые звонки и WebRTC подключим отдельным этапом.</p></div></div>';
   return;
@@ -773,12 +782,14 @@ $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("mod
 
 function showServerMenu(){
  if(!currentServer)return;
- const owner=["owner","admin"].includes(currentServer.server.role),canInvite=owner||currentServer.server.allow_member_invites!==false;
- showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+(canInvite?'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button>':'')+'</div>');
+ const owner=["owner","admin"].includes(currentServer.server.role),canInvite=owner||currentServer.server.allow_member_invites!==false,canModerate=["owner","admin","moderator"].includes(currentServer.server.role);
+ showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column">'+(canInvite?'<button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>':'')+'<button class="secondary" id="serverMenuEvents">'+svgIcon("calendar",17)+' События сервера</button>'+(canModerate?'<button class="secondary" id="serverMenuModLog">'+svgIcon("shield",17)+' Журнал модерации</button>':'')+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+(canInvite?'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button>':'')+'</div>');
  $("serverMenuInvite")?.addEventListener("click",()=>inviteCurrentServer());
  $("serverMenuSettings")?.addEventListener("click",()=>openServerSettings("overview"));
  $("serverMenuChannel")?.addEventListener("click",()=>createChannelPrompt());
  $("serverMenuCategory")?.addEventListener("click",()=>createCategoryPrompt());
+ $("serverMenuEvents")?.addEventListener("click",openServerEvents);
+ $("serverMenuModLog")?.addEventListener("click",openModerationLog);
  $("serverMenuCopy")?.addEventListener("click",()=>inviteCurrentServer());
 }
 async function loadProtectedImage(url,element){
@@ -1070,7 +1081,7 @@ async function openFriends(tab="online"){
  $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
  $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
  $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent="Друзья";
- $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");
+ $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
  $("membersPanel").classList.remove("hidden");$("membersPanel").classList.add("friends-active-panel");
  $("membersPanel").innerHTML='<h4>АКТИВНЫЕ КОНТАКТЫ</h4><div id="activeFriendsList"><p class="muted">Загружаем контакты…</p></div>';
  $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">♧ Друзья</div><nav class="friends-tabs"><button class="friends-tab" data-friends-tab="online">В сети</button><button class="friends-tab" data-friends-tab="all">Все</button><button class="friends-tab" data-friends-tab="pending">Ожидание</button><button class="friends-tab add" data-friends-tab="add">Добавить в друзья</button></nav></div><div id="friendsContent"></div></div>';
@@ -1139,7 +1150,7 @@ async function openDM(id){
   currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
-  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
+  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
   $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDM;
   $("dmAttachButton").onclick=()=>$("dmFileInput").click();
