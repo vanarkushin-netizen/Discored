@@ -380,6 +380,7 @@ class LoginBody(BaseModel):
 class CommunityBody(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(default="", max_length=300)
+    template: str = Field(default="friends", pattern=r"^(friends|community)$")
 
 
 class ChannelBody(BaseModel):
@@ -613,18 +614,37 @@ def create_server(body: CommunityBody, db: Session = Depends(get_db), user: User
     db.flush()
     db.add(Membership(community_id=community.id, user_id=user.id, role="owner"))
     settings = CommunitySettings(community_id=community.id)
-    text_category = ChannelCategory(community_id=community.id, name="ТЕКСТОВЫЕ КАНАЛЫ", position=0)
-    voice_category = ChannelCategory(community_id=community.id, name="ГОЛОСОВЫЕ КАНАЛЫ", position=1)
-    db.add_all([settings, text_category, voice_category])
+    if body.template == "community":
+        categories = [
+            ChannelCategory(community_id=community.id, name="ИНФОРМАЦИЯ", position=0),
+            ChannelCategory(community_id=community.id, name="ОБЩЕНИЕ", position=1),
+            ChannelCategory(community_id=community.id, name="ГОЛОСОВЫЕ КАНАЛЫ", position=2),
+        ]
+    else:
+        categories = [
+            ChannelCategory(community_id=community.id, name="ТЕКСТОВЫЕ КАНАЛЫ", position=0),
+            ChannelCategory(community_id=community.id, name="ГОЛОСОВЫЕ КАНАЛЫ", position=1),
+        ]
+    db.add(settings)
+    db.add_all(categories)
     db.flush()
-    text_channel = Channel(community_id=community.id, name="общий", channel_type="text")
-    voice_channel = Channel(community_id=community.id, name="голосовой", channel_type="voice")
-    db.add_all([text_channel, voice_channel])
-    db.flush()
-    db.add_all([
-        ChannelCategoryLink(channel_id=text_channel.id, category_id=text_category.id),
-        ChannelCategoryLink(channel_id=voice_channel.id, category_id=voice_category.id),
-    ])
+    if body.template == "community":
+        channel_specs = [
+            ("правила", "text", categories[0].id),
+            ("объявления", "text", categories[0].id),
+            ("общий", "text", categories[1].id),
+            ("голосовой", "voice", categories[2].id),
+        ]
+    else:
+        channel_specs = [
+            ("общий", "text", categories[0].id),
+            ("голосовой", "voice", categories[1].id),
+        ]
+    for channel_name, channel_type, category_id in channel_specs:
+        channel = Channel(community_id=community.id, name=channel_name, channel_type=channel_type)
+        db.add(channel)
+        db.flush()
+        db.add(ChannelCategoryLink(channel_id=channel.id, category_id=category_id))
     db.commit()
     db.refresh(community)
     return {
