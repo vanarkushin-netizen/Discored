@@ -215,7 +215,7 @@ function renderServerChannels(){
  if(!currentServer)return;
  const categories=currentServer.categories||[],channels=currentServer.channels||[];
  const output=[];
- const renderChannel=channel=>'<button class="channel-row" data-channel="'+channel.id+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span><button class="channel-menu" data-channel-menu="'+channel.id+'" title="Настройки канала">'+svgIcon("more",15)+'</button></button>';
+ const renderChannel=channel=>'<div class="channel-row" data-channel="'+channel.id+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span><button class="channel-menu" data-channel-menu="'+channel.id+'" title="Настройки канала">'+svgIcon("more",15)+'</button></div>';
  for(const category of categories){
   const items=channels.filter(channel=>channel.category_id===category.id);
   output.push('<section class="channel-group"><button class="channel-group-head" data-toggle-category="'+category.id+'"><span>⌄</span><span class="group-title">'+esc(category.name)+'</span><span class="group-add" data-add-category-channel="'+category.id+'" title="Создать канал">＋</span></button><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
@@ -256,7 +256,7 @@ async function openServer(id){
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.add("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
   $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
-  $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
+  $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
   $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
   $("inviteButton").classList.remove("hidden");$("membersButton").classList.remove("hidden");
@@ -697,6 +697,7 @@ function startPresence(){
 async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
  currentServer=null;currentChannel=null;currentDm=null;friendsTab=tab;
+ $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
  $("homeButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
  $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
  $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
@@ -767,7 +768,7 @@ async function openDM(id){
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
-  currentDm=target;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
+  currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").textContent="✉";$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
@@ -835,9 +836,10 @@ async function editProfile(){
 }
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
-$("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=editProfile;
+$("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
+$("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
