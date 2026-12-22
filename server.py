@@ -385,6 +385,7 @@ class CommunityBody(BaseModel):
 class ChannelBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     channel_type: str = Field(default="text", pattern=r"^(text|voice)$")
+    category_id: Optional[int] = None
 
 
 class MessageBody(BaseModel):
@@ -770,8 +771,8 @@ def create_category(community_id: int, body: CategoryBody, db: Session = Depends
     membership = membership_for(db, community_id, user.id)
     if not can_manage(membership):
         raise HTTPException(status_code=403, detail="Создавать категории могут владелец и администраторы")
-    count = db.scalar(select(ChannelCategory.id).where(ChannelCategory.community_id == community_id).limit(100))
-    category = ChannelCategory(community_id=community_id, name=body.name.strip().upper()[:80], position=999)
+    count = len(db.scalars(select(ChannelCategory.id).where(ChannelCategory.community_id == community_id)).all())
+    category = ChannelCategory(community_id=community_id, name=body.name.strip().upper()[:80], position=count)
     db.add(category)
     db.commit()
     db.refresh(category)
