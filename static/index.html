@@ -47,7 +47,7 @@
  </aside>
  <aside class="sidebar" id="sidebar">
   <div class="sidebar-head"><span id="sideTitle">Личные сообщения</span><button id="sideHeadAction" title="Найти пользователя">＋</button></div>
-  <div class="side-actions">
+  <div class="side-actions" id="sideActions">
    <button class="side-action active" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти пользователя</button>
   </div>
@@ -81,7 +81,7 @@
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null;
-let dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]");
+let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set();
 
 const $ = id => document.getElementById(id);
