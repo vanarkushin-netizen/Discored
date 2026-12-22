@@ -16,7 +16,9 @@
 .members{width:215px;border-left:1px solid #171820;padding:18px 12px;overflow:auto;flex:0 0 auto}.members h4{font-size:10px;color:#9395a3;letter-spacing:1px;margin:6px 8px 13px}.member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:7px}.member:hover{background:#ffffff08}.member .avatar{width:30px;height:30px;font-size:11px}.member-info{min-width:0}.member-info b,.member-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.member-info b{font-size:12px}.member-info small{color:#9698a5;font-size:10px;margin-top:2px}.member-role{font-size:9px;color:#a7aeff;margin-left:auto}
 .modal-bg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:18px;z-index:20}.modal{width:min(470px,100%);max-height:90vh;overflow:auto;background:#292a34;border:1px solid #ffffff1a;border-radius:16px;padding:23px;box-shadow:0 25px 90px #0009}.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.modal-head h2{margin:0;font-size:20px}.modal-close{border:0;background:transparent;color:#aeb0bd;font-size:23px}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.toast{position:fixed;right:20px;bottom:20px;background:#30323d;border:1px solid #555866;border-radius:10px;padding:12px 16px;box-shadow:0 8px 35px #0008;z-index:40;max-width:min(400px,90vw)}.toast.bad{border-color:#9c4a59;color:#ffb5bd}
 .search-results{display:flex;flex-direction:column;gap:7px;margin-top:12px}.search-user{background:#ffffff08;border:1px solid #ffffff0b;border-radius:9px;padding:10px;display:flex;gap:10px;align-items:center}.search-user button{margin-left:auto}.msg-tools{display:flex;gap:5px;margin-top:7px;opacity:.72}.msg-tools button,.reaction-chip{background:#ffffff0b;border:1px solid #ffffff12;color:#c9cad5;border-radius:7px;padding:4px 8px;font-size:11px}.msg-tools button:hover,.reaction-chip:hover{background:#ffffff18;color:#fff}.reaction-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.reaction-chip.mine{border-color:#7884ff;color:#c7ccff;background:#6875f526}.file-btn{width:34px;height:34px;border:0;border-radius:9px;background:#ffffff12;color:#e4e5ef;font-size:22px}.file-btn:hover{background:#ffffff22}.file-list{display:flex;flex-direction:column;gap:7px;margin-top:9px}.file-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#17182080;border:1px solid #ffffff12;border-radius:9px;padding:8px 10px}.file-item img{max-width:min(360px,100%);max-height:230px;border-radius:7px;object-fit:contain}.file-item button{border:1px solid #ffffff18;background:#ffffff0d;color:#eef;border-radius:7px;padding:6px 9px}.member-admin-tools{display:flex;gap:5px;margin:0 0 7px 46px}.member-admin-tools select{min-width:0;max-width:125px;background:#272833;border:1px solid #444654;border-radius:6px;color:#ddd;padding:4px;font-size:10px}.member-admin-tools button{border:1px solid #6c3e4a;background:#3a252d;color:#ffb6c0;border-radius:6px;padding:4px 7px;font-size:10px}.profile-preview{width:100%;height:90px;border-radius:10px;background:#171820;object-fit:cover;margin:4px 0 10px}
-@media(max-width:900px){#app{grid-template-columns:64px 210px minmax(0,1fr)}.members{display:none}}
+.friends-active-panel{width:280px;background:#202129;padding:18px 14px}.friends-active-panel h4{font-size:13px;letter-spacing:0;color:#f1f1f5;margin:6px 5px 15px}.active-friend-card{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #ffffff0b;background:#ffffff06;border-radius:12px;margin-bottom:8px;cursor:pointer}.active-friend-card:hover{background:#ffffff0c}.active-friend-card .avatar{width:36px;height:36px}.active-friend-copy{min-width:0;flex:1}.active-friend-copy b,.active-friend-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.active-friend-copy b{font-size:12px}.active-friend-copy small{color:#a7a9b5;font-size:10px;margin-top:4px}.online-dot{width:9px;height:9px;border-radius:50%;background:#43c98b;box-shadow:0 0 0 3px #43c98b22}
+.friends-page{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}.friends-topline{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid #ffffff12;min-height:58px}.friends-page-title{font-size:16px;font-weight:850;margin-right:2px}.friends-tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.friends-tab{border:0;background:transparent;color:#a6a7b3;padding:9px 12px;border-radius:8px;font-weight:700}.friends-tab:hover{background:#ffffff0a;color:#fff}.friends-tab.active{background:#383945;color:#fff}.friends-tab.add{background:#5865e8;color:white}.friends-tab.add.active,.friends-tab.add:hover{background:#717df5;color:#fff}.friends-search{margin:18px 0 22px;position:relative}.friends-search input{width:100%;background:#171820;border:1px solid #383a46;border-radius:9px;padding:12px 14px 12px 40px;color:#fff;outline:0}.friends-search input:focus{border-color:#6875f5}.friends-search:before{content:"⌕";position:absolute;left:14px;top:7px;color:#9da0ae;font-size:23px}.friends-section-label{display:flex;align-items:center;justify-content:space-between;color:#b9bac5;font-size:12px;font-weight:800;margin:0 0 10px}.friend-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid #ffffff0b;min-height:70px}.friend-row .avatar{width:42px;height:42px}.friend-copy{min-width:0;flex:1}.friend-copy b,.friend-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.friend-copy b{font-size:13px}.friend-copy small{color:#a4a6b2;font-size:11px;margin-top:4px}.friend-actions{display:flex;gap:7px}.friend-actions button{width:34px;height:34px;border:0;border-radius:50%;background:#343540;color:#e7e7ed;font-size:16px}.friend-actions button:hover{background:#454653}.friends-empty{padding:48px 16px;text-align:center;color:#a3a5b1}.friends-empty strong{display:block;color:#e9e9ef;margin-bottom:7px}.friend-add-box{display:flex;gap:9px;max-width:620px}.friend-add-box input{flex:1;min-width:0;background:#171820;border:1px solid #383a46;border-radius:9px;padding:12px;color:#fff}.friend-add-results{max-width:720px;margin-top:16px}.friends-subtitle{color:#a4a5b1;font-size:11px;margin:18px 0 8px}
+@media(max-width:900px){#app{grid-template-columns:64px 210px minmax(0,1fr)}.members{display:none}.friends-page{padding:0 16px 18px}}
 @media(max-width:620px){#app{grid-template-columns:58px minmax(0,1fr)}.sidebar{display:none}.main-head{padding:0 14px}.messages{padding:14px 9px}.composer-wrap{padding:9px 10px 14px}.auth-card{padding:25px}.server-icon{width:43px;height:43px}.sidebar.mobile-open{display:flex;position:fixed;z-index:10;left:58px;top:0;bottom:0;width:230px;box-shadow:15px 0 40px #0008}}
 </style>
 </head>
@@ -48,8 +50,9 @@
  <aside class="sidebar" id="sidebar">
   <div class="sidebar-head"><span id="sideTitle">Личные сообщения</span><button id="sideHeadAction" title="Найти пользователя">＋</button></div>
   <div class="side-actions" id="sideActions">
-   <button class="side-action active" id="dmHome"><span>✉</span>Личные сообщения</button>
-   <button class="side-action" id="discoverUsers"><span>⌕</span>Найти пользователя</button>
+   <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
+   <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
+   <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
   </div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
@@ -160,15 +163,18 @@ function showWelcome(){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;
  $("homeButton").classList.add("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";renderDMList();
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";
+ $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
  $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">D</div><h1>Добро пожаловать в Discored</h1><p>Создай свой сервер, пригласи друзей или найди пользователей, чтобы начать общаться.</p><button class="primary" id="welcomeCreate">Создать сервер</button></div></div>';
  $("welcomeCreate").onclick=createServerPrompt;
  $("headIcon").textContent="✉";$("headTitle").textContent="Личные сообщения";
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
+ $("membersPanel").classList.remove("friends-active-panel");
+ $("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
 }
 async function openServer(id){
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
-  $("homeButton").classList.remove("active");$("sideTitle").textContent=currentServer.server.name;
+  $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.add("hidden");$("sideTitle").textContent=currentServer.server.name;
   $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
   $("channelLabel").textContent="ТЕКСТОВЫЕ И ГОЛОСОВЫЕ КАНАЛЫ";
   $("sideList").innerHTML=currentServer.channels.map(ch=>'<button class="channel-row" data-channel="'+ch.id+'"><span class="hash">'+(ch.type==="voice"?"◖":"#")+'</span><span class="channel-name">'+esc(ch.name)+'</span><small>'+(ch.type==="voice"?"голос":"")+'</small></button>').join("");
@@ -372,18 +378,69 @@ async function showUserProfile(userId){
   $("profileSendMessage").onclick=()=>{addDMContact(profile);closeModal();openDM(userId);};
  }catch(e){toast(e.message,true);}
 }
-async function openFriends(){
+let friendsData={friends:[],incoming:[],outgoing:[]},onlineFriends=[],friendsTab="online",friendsSearch="";
+async function openFriends(tab="online"){
+ closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
+ currentServer=null;currentChannel=null;currentDm=null;friendsTab=tab;
+ $("homeButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
+ $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
+ $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
+ $("headIcon").textContent="♧";$("headTitle").textContent="Друзья";
+ $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");
+ $("membersPanel").classList.remove("hidden");$("membersPanel").classList.add("friends-active-panel");
+ $("membersPanel").innerHTML='<h4>АКТИВНЫЕ КОНТАКТЫ</h4><div id="activeFriendsList"><p class="muted">Загружаем контакты…</p></div>';
+ $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">♧ Друзья</div><nav class="friends-tabs"><button class="friends-tab" data-friends-tab="online">В сети</button><button class="friends-tab" data-friends-tab="all">Все</button><button class="friends-tab" data-friends-tab="pending">Ожидание</button><button class="friends-tab add" data-friends-tab="add">Добавить в друзья</button></nav></div><div id="friendsContent"></div></div>';
+ $("chatColumn").querySelectorAll("[data-friends-tab]").forEach(button=>button.onclick=()=>openFriends(button.dataset.friendsTab));
  try{
-  const data=await api("/api/friends");
-  const friendRows=data.friends.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-friend-chat="'+u.id+'">Написать</button><button class="secondary" data-friend-remove="'+u.id+'">Убрать</button></div>').join("");
-  const incoming=data.incoming.map(x=>'<div class="search-user"><div class="avatar">'+esc(initial(x.user.display_name))+'</div><div class="user-mini"><b>'+esc(x.user.display_name)+'</b><small>Заявка в друзья</small></div><button class="primary" data-friend-accept="'+x.user.id+'">Принять</button></div>').join("");
-  const outgoing=data.outgoing.map(x=>'<div class="search-user"><div class="avatar">'+esc(initial(x.user.display_name))+'</div><div class="user-mini"><b>'+esc(x.user.display_name)+'</b><small>Заявка отправлена</small></div></div>').join("");
-  showModal("Друзья",'<h3>Входящие заявки</h3><div class="search-results">'+(incoming||'<p class="muted">Нет входящих заявок.</p>')+'</div><h3>Мои друзья</h3><div class="search-results">'+(friendRows||'<p class="muted">Пока нет друзей. Найди пользователей и отправь заявку.</p>')+'</div><h3>Исходящие заявки</h3><div class="search-results">'+(outgoing||'<p class="muted">Нет исходящих заявок.</p>')+'</div>');
-  $("modalBody").querySelectorAll("[data-friend-chat]").forEach(b=>b.onclick=()=>{const u=data.friends.find(x=>x.id===Number(b.dataset.friendChat));if(u){addDMContact(u);closeModal();openDM(u.id);}});
-  $("modalBody").querySelectorAll("[data-friend-accept]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.friendAccept+"/accept",{method:"POST"});openFriends();}catch(e){toast(e.message,true);}});
-  $("modalBody").querySelectorAll("[data-friend-remove]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.friendRemove,{method:"DELETE"});openFriends();}catch(e){toast(e.message,true);}});
- }catch(e){toast(e.message,true);}
+  const [friendResult,onlineResult]=await Promise.all([api("/api/friends"),api("/api/presence/friends")]);
+  friendsData=friendResult;onlineFriends=onlineResult;
+  renderFriendsPage();renderActiveFriends();
+ }catch(e){$("friendsContent").innerHTML='<div class="friends-empty"><strong>Не удалось загрузить друзей</strong>'+esc(e.message)+'</div>';toast(e.message,true);}
 }
+function renderActiveFriends(){
+ const root=$("activeFriendsList");if(!root)return;
+ if(!onlineFriends.length){root.innerHTML='<div class="friends-empty" style="padding:22px 8px">Сейчас никто из друзей не в сети.</div>';return;}
+ root.innerHTML=onlineFriends.map(item=>'<div class="active-friend-card" data-active-user="'+item.user.id+'"><div class="avatar">'+esc(initial(item.user.display_name))+'</div><div class="active-friend-copy"><b>'+esc(item.user.display_name)+'</b><small>'+esc(item.activity||"В сети")+'</small></div><span class="online-dot"></span></div>').join("");
+ root.querySelectorAll("[data-active-user]").forEach(card=>card.onclick=()=>showUserProfile(Number(card.dataset.activeUser)));
+}
+function renderFriendsPage(){
+ const root=$("friendsContent");if(!root)return;
+ $("chatColumn").querySelectorAll("[data-friends-tab]").forEach(b=>b.classList.toggle("active",b.dataset.friendsTab===friendsTab));
+ if(friendsTab==="add"){
+  root.innerHTML='<div class="friends-search"><div class="friend-add-box"><input id="friendAddSearch" maxlength="40" placeholder="Введи имя пользователя"></div></div><p class="muted">Найди пользователя Discored и отправь ему заявку в друзья.</p><button class="primary" id="friendAddSearchButton">Найти</button><div class="friend-add-results" id="friendAddResults"></div>';
+  $("friendAddSearchButton").onclick=runFriendsSearch;$("friendAddSearch").onkeydown=e=>{if(e.key==="Enter")runFriendsSearch();};
+  return;
+ }
+ if(friendsTab==="pending"){
+  const incoming=friendsData.incoming||[],outgoing=friendsData.outgoing||[];
+  const row=(entry,type)=>'<div class="friend-row"><div class="avatar">'+esc(initial(entry.user.display_name))+'</div><div class="friend-copy"><b>'+esc(entry.user.display_name)+'</b><small>@'+esc(entry.user.username)+(type==="incoming"?" · Входящая заявка":" · Заявка отправлена")+'</small></div><div class="friend-actions">'+(type==="incoming"?'<button title="Принять" data-accept-friend="'+entry.user.id+'">✓</button>':'')+'<button title="Отменить" data-cancel-friend="'+entry.user.id+'">×</button></div></div>';
+  root.innerHTML='<div class="friends-search"><div class="friends-section-label">Входящие заявки · '+incoming.length+'</div>'+ (incoming.length?incoming.map(x=>row(x,"incoming")).join(""):'<div class="friends-empty">Нет входящих заявок.</div>')+'<div class="friends-section-label" style="margin-top:24px">Исходящие заявки · '+outgoing.length+'</div>'+ (outgoing.length?outgoing.map(x=>row(x,"outgoing")).join(""):'<div class="friends-empty">Нет исходящих заявок.</div>')+'</div>';
+  root.querySelectorAll("[data-accept-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.acceptFriend+"/accept",{method:"POST"});await openFriends("pending");}catch(e){toast(e.message,true);}});
+  root.querySelectorAll("[data-cancel-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.cancelFriend,{method:"DELETE"});await openFriends("pending");}catch(e){toast(e.message,true);}});
+  return;
+ }
+ const source=friendsTab==="online"?friendsData.friends.filter(u=>onlineFriends.some(x=>x.user.id===u.id)):friendsData.friends;
+ const query=friendsSearch.trim().toLowerCase();
+ const filtered=source.filter(u=>!query||u.display_name.toLowerCase().includes(query)||u.username.toLowerCase().includes(query));
+ const label=friendsTab==="online"?"В СЕТИ":"ВСЕ ДРУЗЬЯ";
+ root.innerHTML='<div class="friends-search"><input id="friendsFilter" placeholder="Поиск" value="'+esc(friendsSearch)+'"></div><div class="friends-section-label">'+label+' — '+filtered.length+'</div>'+(filtered.length?filtered.map(u=>'<div class="friend-row"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="friend-copy"><b><button class="link member-profile-link" data-profile-user="'+u.id+'">'+esc(u.display_name)+'</button></b><small>@'+esc(u.username)+(onlineFriends.some(x=>x.user.id===u.id)?" · В сети":"")+'</small></div><div class="friend-actions"><button title="Написать" data-friend-chat="'+u.id+'">▣</button><button title="Ещё" data-friend-more="'+u.id+'">⋯</button></div></div>').join(""):'<div class="friends-empty"><strong>'+(friendsTab==="online"?"Пока никого нет в сети":"Список друзей пуст")+'</strong>'+(friendsTab==="online"?"Когда друзья появятся в сети, они будут здесь.":"Добавь знакомых в друзья, чтобы быстрее находить их в Discored.")+'</div>') ;
+ const filter=$("friendsFilter");if(filter)filter.oninput=()=>{friendsSearch=filter.value;const pos=filter.selectionStart;renderFriendsPage();const next=$("friendsFilter");next.focus();next.setSelectionRange(pos,pos);};
+ bindProfileLinks(root);
+ root.querySelectorAll("[data-friend-chat]").forEach(b=>b.onclick=()=>{const friend=friendsData.friends.find(x=>x.id===Number(b.dataset.friendChat));if(friend){addDMContact(friend);openDM(friend.id);}});
+ root.querySelectorAll("[data-friend-more]").forEach(b=>b.onclick=async()=>{const friend=friendsData.friends.find(x=>x.id===Number(b.dataset.friendMore));if(friend&&confirm("Убрать "+friend.display_name+" из друзей?")){try{await api("/api/friends/"+friend.id,{method:"DELETE"});await openFriends(friendsTab);}catch(e){toast(e.message,true);}}});
+}
+async function runFriendsSearch(){
+ const input=$("friendAddSearch"),results=$("friendAddResults"),query=input.value.trim();
+ if(query.length<2){toast("Введи хотя бы 2 символа",true);return;}
+ results.innerHTML='<p class="muted">Ищем пользователей…</p>';
+ try{
+  const users=await api("/api/users?q="+encodeURIComponent(query));
+  results.innerHTML=users.map(u=>'<div class="friend-row"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="friend-copy"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><div class="friend-actions"><button title="Профиль" data-profile-user="'+u.id+'">ⓘ</button><button title="Добавить в друзья" data-add-friend="'+u.id+'">＋</button></div></div>').join("")||'<div class="friends-empty">Пользователи не найдены.</div>';
+  bindProfileLinks(results);
+  results.querySelectorAll("[data-add-friend]").forEach(b=>b.onclick=async()=>{try{const r=await api("/api/friends/"+b.dataset.addFriend+"/request",{method:"POST"});b.textContent=r.status==="accepted"?"✓":"…";b.disabled=true;toast(r.status==="accepted"?"Теперь вы друзья":"Заявка отправлена");}catch(e){toast(e.message,true);}});
+ }catch(e){results.textContent=e.message;toast(e.message,true);}
+}
+
 function addDMContact(user){if(!dmContacts.some(u=>u.id===user.id)){dmContacts.unshift(user);localStorage.setItem("discored_dms",JSON.stringify(dmContacts));renderDMList();}}
 async function openDM(id){
  try{
@@ -391,7 +448,7 @@ async function openDM(id){
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
-  currentDm=target;addDMContact(target);$("homeButton").classList.add("active");
+  currentDm=target;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").textContent="✉";$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
@@ -459,7 +516,7 @@ async function editProfile(){
 }
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
-$("discoverUsers").onclick=findUsers;$("friendsButton").onclick=openFriends;$("dmHome").onclick=showWelcome;$("profileButton").onclick=editProfile;
+$("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=editProfile;
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
