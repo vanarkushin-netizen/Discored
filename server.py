@@ -189,9 +189,9 @@ async def read_verified_upload(file: UploadFile, image_only: bool = False) -> tu
         raise HTTPException(status_code=400, detail="Файл пустой")
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Максимальный размер файла — 5 МБ")
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         content_type = "image/png"
-    elif data.startswith(b"\\xff\\xd8\\xff"):
+    elif data.startswith(b"\xff\xd8\xff"):
         content_type = "image/jpeg"
     elif data.startswith((b"GIF87a", b"GIF89a")):
         content_type = "image/gif"
@@ -199,7 +199,7 @@ async def read_verified_upload(file: UploadFile, image_only: bool = False) -> tu
         content_type = "image/webp"
     elif data.startswith(b"%PDF-") and not image_only:
         content_type = "application/pdf"
-    elif not image_only and b"\\x00" not in data:
+    elif not image_only and b"\x00" not in data:
         try:
             data.decode("utf-8")
             content_type = "text/plain"
