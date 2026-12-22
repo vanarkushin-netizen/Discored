@@ -444,6 +444,17 @@ def find_users(q: str = Query(default="", max_length=40), db: Session = Depends(
     return [user_payload(item) for item in rows]
 
 
+@app.get("/api/users/{target_user_id}/profile")
+def public_user_profile(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    target = db.get(User, target_user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    payload = user_payload(target)
+    media = db.get(ProfileMedia, target.id)
+    payload["banner_url"] = f"/api/attachments/{media.banner_attachment_id}" if media and media.banner_attachment_id else None
+    return payload
+
+
 @app.get("/api/servers")
 def list_servers(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.execute(
