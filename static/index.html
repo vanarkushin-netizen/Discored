@@ -395,8 +395,10 @@ async function openDM(id){
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").textContent="✉";$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
-  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="send-btn" type="submit">➤</button></form></div>';
-  $("messageForm").onsubmit=sendDM;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
+  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">＋</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="send-btn" type="submit">➤</button></form></div>';
+  $("messageForm").onsubmit=sendDM;
+  $("dmAttachButton").onclick=()=>$("dmFileInput").click();
+  $("dmFileInput").onchange=uploadAndSendDMAttachments;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
   const items=await api("/api/dms/"+id);items.forEach(addDMMessage);scrollMessages();
   window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch{}},3000);
  }catch(e){toast(e.message,true);}
@@ -404,8 +406,28 @@ async function openDM(id){
 function addDMMessage(item){
  const box=$("messages");if(!box||box.querySelector('[data-dm="'+item.id+'"]'))return;
  const el=document.createElement("article");el.className="msg";el.dataset.dm=item.id;
- el.innerHTML='<div class="avatar">'+esc(initial(item.sender?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b>'+esc(item.sender?.display_name||"Пользователь")+'</b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div></div>';
- box.appendChild(el);
+ el.innerHTML='<div class="avatar">'+esc(initial(item.sender?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.sender?.id+'">'+esc(item.sender?.display_name||"Пользователь")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div></div>';
+ box.appendChild(el);bindProfileLinks(el);renderMessageAttachments(item,el.querySelector(".msg-body"));
+}
+async function uploadAndSendDMAttachments(){
+ const picker=$("dmFileInput"),files=Array.from(picker.files||[]);if(!files.length||!currentDm)return;
+ if(files.length>5){toast("За одно сообщение можно прикрепить не больше 5 файлов",true);picker.value="";return;}
+ const otherId=currentDm.id,ids=[];
+ try{
+  for(const file of files){
+   if(file.size>5*1024*1024)throw new Error(file.name+": максимум 5 МБ");
+   const form=new FormData();form.append("file",file);
+   const response=await fetch(API+"/api/dms/"+otherId+"/uploads",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+   let data={};try{data=await response.json();}catch{}
+   if(!response.ok)throw new Error(data.detail||"Не удалось загрузить "+file.name);
+   ids.push(data.id);
+  }
+  const input=$("messageInput"),content=input.value.trim()||"Вложение";
+  const item=await api("/api/dms/"+otherId,{method:"POST",body:JSON.stringify({content,attachment_ids:ids})});
+  if(currentDm?.id===otherId){input.value="";addDMMessage(item);scrollMessages();}
+  toast("Файлы отправлены");
+ }catch(e){toast(e.message,true);}
+ finally{picker.value="";}
 }
 async function sendDM(event){
  event?.preventDefault();if(!currentDm)return;const input=$("messageInput"),content=input.value.trim();if(!content)return;
