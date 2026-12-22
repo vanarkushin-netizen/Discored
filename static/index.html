@@ -160,6 +160,87 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .channel-topic-line{color:#949ba4;font-size:11px;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
 .typing-indicator{height:18px;padding:0 20px;color:#b5bac1;font-size:11px;font-style:italic}.typing-indicator:empty{height:0;padding:0}
 .unread-dot{width:7px;height:7px;border-radius:50%;background:#f2f3f5;flex:0 0 auto;margin-left:auto}.toolbar-count{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;background:#f23f43;color:#fff;border:2px solid #313338;border-radius:10px;font-size:9px;font-weight:800;line-height:1}
+/* Discord-like settings window and menus */
+.modal-bg{z-index:100;background:#0009;padding:18px}
+.modal{background:#313338;border:0;border-radius:8px;padding:24px;box-shadow:0 12px 42px #0008;max-height:min(86vh,900px)}
+.modal.modal-wide{width:min(980px,96vw);padding:0;border-radius:8px}
+.modal.modal-wide .modal-head{padding:18px 22px 14px;margin:0;border-bottom:1px solid #3f4147}
+.modal.modal-wide #modalBody{max-height:calc(86vh - 60px);padding:20px 24px 24px;overflow:auto}
+.modal-head h2{font-size:18px;font-weight:750}
+.modal-close{width:28px;height:28px;border-radius:6px;display:grid;place-items:center}
+.modal-close:hover{background:#404249;color:#fff}
+.primary{border-radius:4px;padding:10px 16px;font-weight:650}
+.secondary{border-radius:4px;padding:9px 14px}
+.settings-field input,.settings-field textarea,.settings-field select{border-radius:4px;background:#1e1f22;border:1px solid #1e1f22;color:#dbdee1}
+.settings-field input:focus,.settings-field textarea:focus,.settings-field select:focus{border-color:#00a8fc}
+.settings-screen{position:fixed;inset:0;z-index:90;background:#313338;color:#f2f3f5;overflow:hidden}
+.settings-screen-shell{height:100%;width:100%;display:grid;grid-template-columns:minmax(210px,280px) minmax(0,1fr) 64px}
+.settings-screen-sidebar{background:#2b2d31;display:flex;flex-direction:column;min-width:0;padding:24px 12px 12px 18px;overflow:auto}
+.settings-screen-brand{display:flex;align-items:center;gap:10px;padding:3px 10px 22px;border-bottom:1px solid #3f4147;margin-bottom:16px}
+.settings-screen-brand-icon{width:34px;height:34px;border-radius:11px;background:#5865f2;display:grid;place-items:center;font-size:19px;font-weight:900;color:#fff}
+.settings-screen-brand b,.settings-screen-brand small,.settings-screen-account b,.settings-screen-account small{display:block}
+.settings-screen-brand b{font-size:15px}.settings-screen-brand small{color:#949ba4;font-size:10px;margin-top:2px}
+.settings-screen-nav-title{color:#949ba4;font-size:10px;font-weight:800;letter-spacing:.7px;padding:8px 10px 7px}
+.settings-screen-nav{display:flex;flex-direction:column;gap:2px}
+.settings-screen-nav button{width:100%;min-height:36px;border:0;border-radius:4px;padding:8px 10px;text-align:left;background:transparent;color:#b5bac1;font-size:13px;font-weight:550;display:flex;align-items:center;gap:9px}
+.settings-screen-nav button:hover{background:#35373c;color:#dbdee1}
+.settings-screen-nav button.active{background:#404249;color:#fff}
+.settings-screen-nav button.danger-nav{color:#f23f43}
+.settings-screen-nav button.danger-nav.active,.settings-screen-nav button.danger-nav:hover{background:#4b282c;color:#ff7378}
+.settings-screen-nav .nav-divider{height:1px;background:#3f4147;margin:12px 8px}
+.settings-screen-account{margin-top:auto;border-top:1px solid #3f4147;padding:14px 8px 3px;display:flex;align-items:center;gap:9px;min-width:0}
+.settings-screen-account .avatar{width:34px;height:34px}
+.settings-screen-account>div:last-child{min-width:0}
+.settings-screen-account b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.settings-screen-account small{font-size:10px;color:#949ba4;margin-top:3px}
+.settings-screen-main{overflow:auto;min-width:0;background:#313338}
+.settings-screen-main-inner{width:min(900px,100%);padding:42px clamp(22px,5vw,68px) 70px;margin:0 auto}
+.settings-screen-main-inner>.settings-content{max-width:760px}
+.settings-screen-main-inner h2{font-size:20px;margin:0 0 8px;font-weight:750}
+.settings-screen-main-inner h3{font-size:15px;margin:22px 0 9px}
+.settings-screen-main-inner p.muted{font-size:12px;line-height:1.55;color:#b5bac1}
+.settings-screen-close{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:34px;background:#313338}
+.settings-screen-close button{width:34px;height:34px;border:2px solid #949ba4;border-radius:50%;background:transparent;color:#dbdee1;font-size:24px;line-height:1}
+.settings-screen-close button:hover{background:#404249;border-color:#fff}
+.settings-screen-close small{font-size:9px;color:#949ba4;font-weight:800}
+.settings-screen .settings-layout{display:block;min-height:auto}
+.settings-screen .settings-nav{display:none}
+.settings-screen .settings-content{max-width:760px}
+.settings-screen .settings-card{background:#2b2d31;border:1px solid #3f4147;border-radius:6px}
+.settings-screen .settings-banner-preview{border-radius:6px;background:#1e1f22}
+.settings-screen .settings-avatar-row .avatar{width:80px;height:80px}
+.settings-screen .settings-list-row{border-color:#3f4147;min-height:48px}
+.settings-screen .settings-list-row button{border-radius:4px}
+.settings-screen .settings-grid{gap:18px}
+.settings-screen .settings-save-row{position:sticky;bottom:-1px;background:#313338;padding:12px 0 2px}
+.danger-settings-card{border:1px solid #da373c;background:#2d2225;border-radius:6px;padding:16px;margin:16px 0}
+.danger-settings-card h3{color:#ff7378;margin:0 0 7px}
+.danger-settings-card p{color:#c6a9ab;font-size:12px;line-height:1.5;margin:0 0 14px}
+.danger-solid{border:0;border-radius:4px;padding:9px 14px;background:#da373c;color:#fff;font-weight:700}
+.danger-solid:hover{background:#b92b33}
+.confirm-warning{display:flex;gap:10px;padding:12px;border-radius:6px;background:#4b282c;color:#ffb5b8;font-size:12px;line-height:1.5;margin:12px 0}
+.confirm-action-input{width:100%;background:#1e1f22;border:1px solid #da373c;border-radius:4px;padding:11px 12px;color:#dbdee1;outline:none}
+.confirm-action-input:focus{border-color:#ff7378}
+.context-menu{position:fixed;z-index:150;min-width:190px;max-width:260px;padding:6px;background:#111214;border:1px solid #202225;border-radius:5px;box-shadow:0 10px 32px #0009}
+.context-menu button{display:flex;align-items:center;gap:9px;width:100%;padding:8px 9px;border:0;border-radius:3px;background:transparent;color:#dbdee1;font-size:12px;text-align:left}
+.context-menu button:hover{background:#4752c4;color:#fff}
+.context-menu button.danger{color:#f23f43}
+.context-menu button.danger:hover{background:#da373c;color:#fff}
+.context-menu .context-divider{height:1px;background:#ffffff14;margin:5px 3px}
+@media(max-width:720px){
+ .settings-screen-shell{grid-template-columns:58px minmax(0,1fr) 42px}
+ .settings-screen-sidebar{padding:12px 5px}
+ .settings-screen-brand{justify-content:center;padding:4px 0 13px}
+ .settings-screen-brand>div:last-child,.settings-screen-nav-title,.settings-screen-nav button span,.settings-screen-account>div:last-child{display:none}
+ .settings-screen-nav button{justify-content:center;padding:9px 0;font-size:0}
+ .settings-screen-nav button::first-letter{font-size:16px}
+ .settings-screen-account{justify-content:center;padding:12px 0 2px}
+ .settings-screen-account .avatar{width:32px;height:32px}
+ .settings-screen-main-inner{padding:25px 16px 45px}
+ .settings-screen-close{padding-top:18px}
+ .settings-screen-close button{width:29px;height:29px}
+ .settings-screen .settings-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -229,6 +310,24 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
  </main>
 </div>
 <div class="modal-bg hidden" id="modalBg"><div class="modal" id="modal"><div class="modal-head"><h2 id="modalTitle">Discored</h2><button class="modal-close" id="modalClose">×</button></div><div id="modalBody"></div></div></div>
+<div class="settings-screen hidden" id="settingsScreen">
+ <div class="settings-screen-shell">
+  <aside class="settings-screen-sidebar">
+   <div class="settings-screen-brand"><span class="settings-screen-brand-icon">D</span><div><b>Discored</b><small>Настройки</small></div></div>
+   <div class="settings-screen-nav-title" id="settingsNavTitle">НАСТРОЙКИ</div>
+   <nav class="settings-screen-nav" id="settingsNav"></nav>
+   <div class="settings-screen-account"><div class="avatar" id="settingsAccountAvatar">D</div><div><b id="settingsAccountName">Пользователь</b><small id="settingsAccountTag">@user</small></div></div>
+  </aside>
+  <main class="settings-screen-main">
+   <div class="settings-screen-main-inner" id="settingsContent"></div>
+  </main>
+  <div class="settings-screen-close">
+   <button id="settingsScreenClose" title="Закрыть настройки">×</button>
+   <small>ESC</small>
+  </div>
+ </div>
+</div>
+<div class="context-menu hidden" id="contextMenu" role="menu"></div>
 <div class="toast hidden" id="toast"></div>
 <script>
 const API = location.origin;
