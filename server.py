@@ -562,6 +562,43 @@ def update_me(body: ProfileBody, db: Session = Depends(get_db), user: User = Dep
     return user_payload(user)
 
 
+@app.get("/api/search/messages")
+def search_messages(
+    q: str = Query(default="", min_length=0, max_length=80),
+    community_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    query = q.strip()
+    if len(query) < 2:
+        return []
+    statement = (
+        select(Message, User, Channel, Community)
+        .join(User, User.id == Message.author_id)
+        .join(Channel, Channel.id == Message.channel_id)
+        .join(Community, Community.id == Channel.community_id)
+        .join(Membership, Membership.community_id == Community.id)
+        .where(
+            Membership.user_id == user.id,
+            Message.content.ilike("%" + query + "%"),
+        )
+    )
+    if community_id is not None:
+        membership_for(db, community_id, user.id)
+        statement = statement.where(Community.id == community_id)
+    rows = db.execute(statement.order_by(desc(Message.created_at)).limit(40)).all()
+    return [{
+        "id": message.id,
+        "content": message.content,
+        "created_at": message.created_at.isoformat(),
+        "author": user_payload(author),
+        "server_id": community.id,
+        "server_name": community.name,
+        "channel_id": channel.id,
+        "channel_name": channel.name,
+    } for message, author, channel, community in rows]
+
+
 @app.get("/api/users")
 def find_users(q: str = Query(default="", max_length=40), db: Session = Depends(get_db), user: User = Depends(current_user)):
     query = q.strip()
@@ -696,6 +733,10 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
         select(User, Membership.role).join(Membership, Membership.user_id == User.id)
         .where(Membership.community_id == community_id).order_by(Membership.joined_at)
     ).all()
+    member_ids = [member.id for member, _ in member_rows]
+    presence_rows = db.scalars(select(UserPresence).where(UserPresence.user_id.in_(member_ids))).all() if member_ids else []
+    presence_by_user = {presence.user_id: presence.last_seen for presence in presence_rows}
+    presence_cutoff = int(datetime.now(timezone.utc).timestamp()) - 90
     return {
         "server": {
             "id": community.id, "name": community.name, "description": community.description,
@@ -709,7 +750,10 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "id": ch.id, "name": ch.name, "type": ch.channel_type,
             "category_id": category_links[ch.id].category_id if ch.id in category_links else None,
         } for ch in channels],
-        "members": [{"user": user_payload(member), "role": role} for member, role in member_rows],
+        "members": [{
+            "user": user_payload(member), "role": role,
+            "online": presence_by_user.get(member.id, 0) >= presence_cutoff,
+        } for member, role in member_rows],
     }
 
 
