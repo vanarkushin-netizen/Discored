@@ -187,8 +187,9 @@ function renderMembers(members){
   const canKick=actor!=="member"&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
   const roleControl=actor==="owner"&&row.role!=="owner"?'<select data-member-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':"";
   const kickControl=canKick?'<button data-kick-member="'+row.user.id+'">Исключить</button>':"";
-  return '<div class="member"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="member-info"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+'</small></div><span class="member-role">'+label+'</span></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+  return '<div class="member"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(row.user.display_name)+'</button></b><small>@'+esc(row.user.username)+'</small></div><span class="member-role">'+label+'</span></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
  }).join("");
+ bindProfileLinks($("memberList"));
  $("memberList").querySelectorAll("[data-member-role]").forEach(control=>control.onchange=async()=>{
   const targetId=control.dataset.memberRole,role=control.value;
   try{await api("/api/servers/"+currentServer.server.id+"/members/"+targetId+"?role="+encodeURIComponent(role),{method:"PATCH"});const row=currentServer.members.find(x=>x.user.id===Number(targetId));if(row)row.role=role;renderMembers(currentServer.members);toast("Роль обновлена");}
@@ -282,8 +283,9 @@ function addMessage(item){
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b>'+esc(item.author?.display_name||"Участник")+'</b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+'<button data-delete="'+item.id+'">Удалить</button></div></div>';
   box.appendChild(el);
+  bindProfileLinks(el);
   renderMessageAttachments(item,el.querySelector(".msg-body"));
   el.querySelector('[data-react]').onclick=()=>reactToMessage(item.id);
   el.querySelector('[data-edit]')?.addEventListener('click',()=>editMessage(item));
@@ -348,9 +350,26 @@ async function runUserSearch(){
  const q=$("userSearch").value.trim();if(q.length<2){toast("Введи хотя бы 2 символа",true);return;}
  try{
   const users=await api("/api/users?q="+encodeURIComponent(q));
-  $("userResults").innerHTML=users.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-add-friend="'+u.id+'">＋ Друг</button><button class="secondary" data-open-dm="'+u.id+'">Написать</button></div>').join("")||'<p class="muted">Никого не нашли.</p>';
+  $("userResults").innerHTML=users.map(u=>'<div class="search-user"><div class="avatar">'+esc(initial(u.display_name))+'</div><div class="user-mini"><b>'+esc(u.display_name)+'</b><small>@'+esc(u.username)+'</small></div><button class="secondary" data-profile-user="'+u.id+'">Профиль</button><button class="secondary" data-add-friend="'+u.id+'">＋ Друг</button><button class="secondary" data-open-dm="'+u.id+'">Написать</button></div>').join("")||'<p class="muted">Никого не нашли.</p>';
+  bindProfileLinks($("userResults"));
   $("userResults").querySelectorAll("[data-open-dm]").forEach(b=>b.onclick=()=>{const target=users.find(u=>u.id===Number(b.dataset.openDm));if(target){addDMContact(target);closeModal();openDM(target.id);}});
   $("userResults").querySelectorAll("[data-add-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.addFriend+"/request",{method:"POST"});b.textContent="✓ Отправлено";b.disabled=true;}catch(e){toast(e.message,true);}});
+ }catch(e){toast(e.message,true);}
+}
+function bindProfileLinks(root){
+ root.querySelectorAll("[data-profile-user]").forEach(button=>button.onclick=()=>showUserProfile(Number(button.dataset.profileUser)));
+}
+async function showUserProfile(userId){
+ try{
+  const profile=await api("/api/users/"+userId+"/profile");
+  const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("ru-RU"):"—";
+  showModal("Профиль пользователя",'<div class="profile-banner" id="viewProfileBanner"></div><div style="display:flex;align-items:center;gap:12px;margin:12px 0"><div class="avatar" id="viewProfileAvatar">'+esc(initial(profile.display_name))+'</div><div><b>'+esc(profile.display_name)+'</b><div class="muted">@'+esc(profile.username)+'</div></div></div><p>'+esc(profile.bio||"Пользователь пока ничего не рассказал о себе.")+'</p><p class="muted">Статус: '+esc(profile.status||"Не указан")+' · В Discored с '+esc(joined)+'</p><div class="modal-actions"><button class="secondary" id="profileAddFriend">Добавить в друзья</button><button class="primary" id="profileSendMessage">Написать</button></div>');
+  setAvatar($("viewProfileAvatar"),profile);
+  if(profile.banner_url){
+   fetchAttachmentBlob({url:profile.banner_url}).then(blob=>{const url=URL.createObjectURL(blob);const img=document.createElement("img");img.className="profile-preview";img.alt="Баннер профиля";img.src=url;$("viewProfileBanner")?.replaceChildren(img);}).catch(()=>{});
+  }
+  $("profileAddFriend").onclick=async()=>{try{await api("/api/friends/"+userId+"/request",{method:"POST"});toast("Заявка отправлена");}catch(e){toast(e.message,true);}};
+  $("profileSendMessage").onclick=()=>{addDMContact(profile);closeModal();openDM(userId);};
  }catch(e){toast(e.message,true);}
 }
 async function openFriends(){
