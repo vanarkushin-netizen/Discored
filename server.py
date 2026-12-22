@@ -910,7 +910,12 @@ def delete_server(community_id: int, db: Session = Depends(get_db), user: User =
     db.query(ServerModerationAction).filter(ServerModerationAction.community_id == community_id).delete(synchronize_session=False)
     db.query(ServerBan).filter(ServerBan.community_id == community_id).delete(synchronize_session=False)
     db.query(Membership).filter(Membership.community_id == community_id).delete(synchronize_session=False)
-    db.query(CommunitySettings).filter(CommunitySettings.community_id == community_id).delete(synchronize_session=False)
+    server_settings = db.get(CommunitySettings, community_id)
+    if server_settings:
+        server_image_ids = [value for value in (server_settings.icon_attachment_id, server_settings.banner_attachment_id) if value]
+        if server_image_ids:
+            db.query(Attachment).filter(Attachment.id.in_(server_image_ids)).delete(synchronize_session=False)
+        db.delete(server_settings)
     db.delete(community)
     db.commit()
     return {"ok": True, "deleted_server_id": community_id}
