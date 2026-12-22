@@ -891,6 +891,21 @@ function showModal(title,content,wide=false){
  $("modalTitle").textContent=title;$("modalBody").innerHTML=content;
  $("modal").classList.toggle("modal-wide",!!wide);$("modalBg").classList.remove("hidden");
 }
+function showSettingsScreen(title,navTitle,navContent,content){
+ $("settingsScreenTitle").textContent=title;
+ $("settingsNavTitle").textContent=navTitle;
+ $("settingsNav").innerHTML=navContent;
+ $("settingsContent").innerHTML=content;
+ $("settingsAccountName").textContent=me?.display_name||"Пользователь";
+ $("settingsAccountTag").textContent=me?"@"+me.username:"";
+ if(me)setAvatar($("settingsAccountAvatar"),me);
+ $("settingsScreen").classList.remove("hidden");
+ document.body.classList.add("settings-open");
+}
+function closeSettingsScreen(){
+ $("settingsScreen").classList.add("hidden");
+ document.body.classList.remove("settings-open");
+}
 function closeModal(){$("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide");}
 $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("modalBg"))closeModal();};
 
@@ -924,8 +939,9 @@ async function openServerSettings(tab="overview"){
 }
 function renderServerSettingsTab(tab){
  serverSettingsTab=tab;const data=serverSettingsCache;if(!data)return;
- const tabs=[["overview","Обзор"],["channels","Каналы"],["members","Участники"],["invites","Приглашения"]];
- const nav=tabs.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join("");
+ const tabs=[["overview","⌂  Обзор"],["channels","#  Каналы"],["members","♙  Участники"],["invites","♧  Приглашения"]];
+ if(currentServer?.server?.role==="owner")tabs.push(["danger","Опасная зона"]);
+ const nav=tabs.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="danger"?" danger-nav":"")+'">'+label+'</button>').join("");
  let body="";
  if(tab==="overview"){
   body='<h2>Обзор сервера</h2><p class="muted">Название, описание и основные правила твоего сервера.</p><div class="settings-banner-preview" id="serverBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер сервера</span></div><div class="settings-grid"><div class="settings-field"><label>Название сервера</label><input id="serverSettingName" maxlength="80" value="'+esc(data.name)+'"></div><div class="settings-field"><label>Иконка сервера</label><div class="settings-inline"><div class="avatar" id="serverSettingIcon">S</div><input id="serverSettingIconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></div></div><div class="settings-field"><label>Описание</label><textarea id="serverSettingDescription" maxlength="300">'+esc(data.description||"")+'</textarea></div><div class="settings-field"><label>Баннер сервера</label><input id="serverSettingBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="settings-grid"><div class="settings-field"><label>Минимальный возраст аккаунта для вступления</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">10 минут</option><option value="medium">1 час</option><option value="high">24 часа</option></select><small class="muted">Проверяется возраст аккаунта Discored. Подтверждение почты или телефона пока не подключено.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select></div></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox" '+(data.allow_member_invites?"checked":"")+'> Участники могут создавать приглашения (для администраторов это не меняет права)</label><div class="settings-save-row"><button class="primary" id="saveServerOverview">Сохранить изменения</button></div>';
@@ -944,9 +960,12 @@ function renderServerSettingsTab(tab){
  }else if(tab==="invites"){
   const link=location.origin+"/?invite="+encodeURIComponent(data.invite_code);
   body='<h2>Приглашения</h2><p class="muted">Поделись ссылкой, чтобы люди могли присоединиться к серверу.</p><div class="settings-field"><label>Постоянная ссылка-приглашение</label><input id="serverInviteLink" readonly value="'+esc(link)+'"></div><div class="settings-card-actions"><button class="primary" id="copyServerInvite">Скопировать ссылку</button><button class="secondary" id="rotateServerInvite">Создать новую ссылку</button></div><p class="muted" style="margin-top:16px">При создании новой ссылки предыдущая перестанет работать.</p>';
+ }else if(tab==="danger"){
+  if(currentServer?.server?.role!=="owner"){toast("Опасная зона доступна только владельцу сервера",true);return;}
+  body='<h2>Опасная зона</h2><p class="muted">Здесь находятся необратимые действия. Перед подтверждением внимательно проверь название сервера.</p><div class="danger-settings-card"><h3>Удалить сервер</h3><p>Удалятся каналы, категории, сообщения, вложения, приглашения и настройки этого сервера. Это действие нельзя отменить.</p><button class="danger-solid" id="deleteServerDangerButton">Удалить сервер</button></div>';
  }
- showModal("Настройки сервера",'<div class="settings-layout"><nav class="settings-nav"><div class="settings-nav-title">НАСТРОЙКИ СЕРВЕРА</div>'+nav+'</nav><section class="settings-content">'+body+'</section></div>',true);
- $("modalBody").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
+ showSettingsScreen("Настройки сервера","НАСТРОЙКИ СЕРВЕРА",nav,'<section class="settings-content">'+body+'</section>');
+ $("settingsNav").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
  if(tab==="overview"){
   $("serverVerification").value=data.verification_level||"none";$("serverNotifications").value=data.default_notifications||"all";
   setServerIcon($("serverSettingIcon"),{name:data.name,icon_url:data.icon_url});
@@ -962,28 +981,28 @@ function renderServerSettingsTab(tab){
     const iconFile=$("serverSettingIconFile").files[0],bannerFile=$("serverSettingBannerFile").files[0];
     if(iconFile)await uploadImage("/api/servers/"+data.id+"/icon",iconFile);
     if(bannerFile)await uploadImage("/api/servers/"+data.id+"/banner",bannerFile);
-    await loadServers();closeModal();await openServer(data.id);toast("Настройки сервера сохранены");
+    await loadServers();closeSettingsScreen();await openServer(data.id);toast("Настройки сервера сохранены");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
-  $("modalBody").querySelectorAll("[data-rename-category]").forEach(button=>button.onclick=()=>{
+  $("settingsContent").querySelectorAll("[data-rename-category]").forEach(button=>button.onclick=()=>{
    const categoryId=Number(button.dataset.renameCategory),category=currentServer.categories.find(item=>item.id===categoryId);
    showModal("Переименовать категорию",'<form id="renameCategoryForm"><div class="settings-field"><label>Название категории</label><input id="renameCategoryInput" value="'+esc(category.name)+'" maxlength="80" required></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Сохранить</button></div></form>');
    $("renameCategoryForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/servers/"+data.id+"/categories/"+categoryId,{method:"PATCH",body:JSON.stringify({name:$("renameCategoryInput").value.trim()})});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}};
   });
-  $("modalBody").querySelectorAll("[data-delete-category]").forEach(button=>button.onclick=async()=>{
+  $("settingsContent").querySelectorAll("[data-delete-category]").forEach(button=>button.onclick=async()=>{
    if(!confirm("Удалить категорию? Каналы останутся на сервере."))return;
    try{await api("/api/servers/"+data.id+"/categories/"+button.dataset.deleteCategory,{method:"DELETE"});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}
   });
-  $("modalBody").querySelectorAll("[data-edit-channel]").forEach(button=>button.onclick=()=>{const id=Number(button.dataset.editChannel);closeModal();openChannelSettings(id);});
+  $("settingsContent").querySelectorAll("[data-edit-channel]").forEach(button=>button.onclick=()=>{const id=Number(button.dataset.editChannel);closeModal();openChannelSettings(id);});
  }else if(tab==="members"){
-  $("modalBody").querySelectorAll("[data-settings-role]").forEach(control=>control.onchange=async()=>{
+  $("settingsContent").querySelectorAll("[data-settings-role]").forEach(control=>control.onchange=async()=>{
    try{await api("/api/servers/"+data.id+"/members/"+control.dataset.settingsRole+"?role="+encodeURIComponent(control.value),{method:"PATCH"});await openServer(data.id);await openServerSettings("members");toast("Роль изменена");}
    catch(e){toast(e.message,true);await openServerSettings("members");}
   });
-  $("modalBody").querySelectorAll("[data-settings-kick]").forEach(button=>button.onclick=async()=>{
+  $("settingsContent").querySelectorAll("[data-settings-kick]").forEach(button=>button.onclick=async()=>{
    if(!confirm("Исключить участника с сервера?"))return;
    try{await api("/api/servers/"+data.id+"/members/"+button.dataset.settingsKick,{method:"DELETE"});await openServer(data.id);await openServerSettings("members");}
    catch(e){toast(e.message,true);}
@@ -993,6 +1012,22 @@ function renderServerSettingsTab(tab){
   $("rotateServerInvite").onclick=async()=>{
    if(!confirm("Старая ссылка перестанет работать. Создать новую?"))return;
    try{await api("/api/servers/"+data.id+"/invite/rotate",{method:"POST"});await openServerSettings("invites");toast("Создана новая ссылка");}catch(e){toast(e.message,true);}
+  };
+ } }else if(tab==="danger"){
+  $("deleteServerDangerButton").onclick=async()=>{
+   const serverName=currentServer?.server?.name;
+   if(!serverName)return;
+   showModal("Удалить сервер?",'<div class="confirm-warning">'+svgIcon("shield",19)+' <span>Все сообщения, каналы, участники и файлы этого сервера будут удалены. Это действие необратимо.</span></div><form id="deleteServerConfirmForm"><p class="muted">Для подтверждения введи точное название сервера:</p><input class="confirm-action-input" id="deleteServerConfirmName" autocomplete="off" placeholder="'+esc(serverName)+'"><div class="form-error" id="deleteServerConfirmError"></div><div class="settings-save-row"><button type="button" class="secondary" id="cancelDeleteServer">Отмена</button><button class="danger-solid" id="confirmDeleteServer" type="submit" disabled>Удалить сервер</button></div></form>');
+   $("deleteServerConfirmName").oninput=()=>{$("confirmDeleteServer").disabled=$("deleteServerConfirmName").value!==serverName;};
+   $("cancelDeleteServer").onclick=closeModal;
+   $("deleteServerConfirmForm").onsubmit=async event=>{
+    event.preventDefault();if($("deleteServerConfirmName").value!==serverName)return;
+    const button=$("confirmDeleteServer");button.disabled=true;
+    try{
+     await api("/api/servers/"+currentServer.server.id,{method:"DELETE"});
+     closeModal();closeSettingsScreen();closeSocket();await loadServers();showWelcome();toast("Сервер удалён");
+    }catch(e){$("deleteServerConfirmError").textContent=e.message;button.disabled=false;}
+   };
   };
  }
 }
@@ -1014,8 +1049,8 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
   const created=me.created_at?new Date(me.created_at).toLocaleDateString("ru-RU"):"—";
   body='<h2>Учётная запись</h2><p class="muted">Основная информация твоего аккаунта Discored.</p><div class="settings-card"><div class="settings-list-row"><div class="grow">Имя пользователя<small>@'+esc(me.username)+'</small></div></div><div class="settings-list-row"><div class="grow">Дата регистрации<small>'+esc(created)+'</small></div></div></div><div class="settings-divider"></div><h3>Изменить пароль</h3><form id="changePasswordForm"><div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></div><div class="settings-field"><label>Новый пароль</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="settings-field"><label>Повтори новый пароль</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="form-error" id="passwordError"></div><div class="settings-save-row"><button class="primary" type="submit">Обновить пароль</button></div></form>';
  }
- showModal("Настройки пользователя",'<div class="settings-layout"><nav class="settings-nav"><div class="settings-nav-title">НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ</div>'+nav.map(([id,label])=>'<button data-user-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join("")+'</nav><section class="settings-content">'+body+'</section></div>',true);
- $("modalBody").querySelectorAll("[data-user-settings-tab]").forEach(button=>button.onclick=()=>renderProfileSettingsTab(button.dataset.userSettingsTab,bannerUrl));
+ showSettingsScreen("Настройки пользователя","НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ",nav.map(([id,label])=>'<button data-user-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join(""),'<section class="settings-content">'+body+'</section>');
+ $("settingsNav").querySelectorAll("[data-user-settings-tab]").forEach(button=>button.onclick=()=>renderProfileSettingsTab(button.dataset.userSettingsTab,bannerUrl));
  if(tab==="profile"){
   setAvatar($("profileSettingsAvatar"),me);loadProtectedImage(bannerUrl,$("profileBannerPreview"));
   $("saveProfileSettings").onclick=async()=>{
@@ -1029,7 +1064,7 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
     if(avatarFile)me=await uploadImage("/api/me/avatar",avatarFile);
     if(bannerFile)await uploadImage("/api/me/banner",bannerFile);
     $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);
-    closeModal();toast("Профиль обновлён");
+    closeSettingsScreen();toast("Профиль обновлён");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
  }else if(tab==="appearance"){
@@ -1039,14 +1074,14 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
     userSettings=await api("/api/me/settings",{method:"PUT",body:JSON.stringify({
      theme:$("userTheme").value,compact_mode:$("userCompact").checked,reduce_motion:$("userReduceMotion").checked
     })});
-    applyUserSettings();closeModal();toast("Внешний вид сохранён");
+    applyUserSettings();closeSettingsScreen();toast("Внешний вид сохранён");
    }catch(e){toast(e.message,true);}
   };
  }else{
   $("changePasswordForm").onsubmit=async event=>{
    event.preventDefault();const password=$("newPassword").value;
    if(password!==$("repeatPassword").value){$("passwordError").textContent="Новые пароли не совпадают.";return;}
-   try{await api("/api/me/password",{method:"PUT",body:JSON.stringify({current_password:$("currentPassword").value,new_password:password})});closeModal();toast("Пароль изменён");}
+   try{await api("/api/me/password",{method:"PUT",body:JSON.stringify({current_password:$("currentPassword").value,new_password:password})});closeSettingsScreen();toast("Пароль изменён");}
    catch(e){$("passwordError").textContent=e.message;}
   };
  }
