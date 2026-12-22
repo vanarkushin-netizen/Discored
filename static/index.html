@@ -194,7 +194,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .settings-screen-account b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .settings-screen-account small{font-size:10px;color:#949ba4;margin-top:3px}
 .settings-screen-main{overflow:auto;min-width:0;background:#313338}
-.settings-screen-main-inner{width:min(900px,100%);padding:42px clamp(22px,5vw,68px) 70px;margin:0 auto}
+.settings-screen-main-inner{width:min(1000px,100%);padding:42px clamp(22px,5vw,68px) 70px;margin:0 auto}
+.settings-screen-heading{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#949ba4;font-weight:800;margin:0 0 22px}
 .settings-screen-main-inner>.settings-content{max-width:760px}
 .settings-screen-main-inner h2{font-size:20px;margin:0 0 8px;font-weight:750}
 .settings-screen-main-inner h3{font-size:15px;margin:22px 0 9px}
@@ -319,7 +320,10 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <div class="settings-screen-account"><div class="avatar" id="settingsAccountAvatar">D</div><div><b id="settingsAccountName">Пользователь</b><small id="settingsAccountTag">@user</small></div></div>
   </aside>
   <main class="settings-screen-main">
-   <div class="settings-screen-main-inner" id="settingsContent"></div>
+   <div class="settings-screen-main-inner">
+    <div class="settings-screen-heading" id="settingsScreenTitle">Настройки</div>
+    <div id="settingsContent"></div>
+   </div>
   </main>
   <div class="settings-screen-close">
    <button id="settingsScreenClose" title="Закрыть настройки">×</button>
@@ -1448,9 +1452,15 @@ $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButt
 $("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;
 $("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape")$("globalSearch").value="";};
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
+$("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
- if(event.key==="Escape"&&!$("modalBg").classList.contains("hidden"))closeModal();
+ if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
+ if(event.key==="Escape"){
+  if(!$("modalBg").classList.contains("hidden"))closeModal();
+  else if(!$("settingsScreen").classList.contains("hidden"))closeSettingsScreen();
+  else $("contextMenu")?.classList.add("hidden");
+ }
 });
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
