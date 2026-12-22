@@ -124,7 +124,7 @@ $("authForm").onsubmit=async e=>{
  }catch(err){$("authError").textContent=err.message;}finally{$("authSubmit").disabled=false;}
 };
 $("logoutButton").onclick=logout;
-function logout(){if(socket)socket.close();token="";me=null;localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");}
+function logout(){if(socket)socket.close();if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");}
 async function boot(){
  if(!token){$("auth").classList.remove("hidden");$("app").classList.add("hidden");setAuthMode("login");return;}
  try{me=await api("/api/me");await enterApp();}catch(e){logout();}
@@ -132,7 +132,7 @@ async function boot(){
 async function enterApp(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
  $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);
- await loadServers();renderDMList();showWelcome();
+ await loadServers();renderDMList();showWelcome();startPresence();
 }
 function setAvatar(el, person){
  const version=String((Number(el.dataset.avatarVersion)||0)+1);el.dataset.avatarVersion=version;
@@ -379,6 +379,22 @@ async function showUserProfile(userId){
  }catch(e){toast(e.message,true);}
 }
 let friendsData={friends:[],incoming:[],outgoing:[]},onlineFriends=[],friendsTab="online",friendsSearch="";
+async function sendPresenceHeartbeat(){
+ try{await api("/api/presence/heartbeat");}catch{}
+}
+async function refreshOnlineFriends(){
+ try{
+  onlineFriends=await api("/api/presence/friends");
+  if($("membersPanel")?.classList.contains("friends-active-panel")){
+   renderFriendsPage();renderActiveFriends();
+  }
+ }catch{}
+}
+function startPresence(){
+ if(window.presenceTimer)clearInterval(window.presenceTimer);
+ sendPresenceHeartbeat();
+ window.presenceTimer=setInterval(async()=>{await sendPresenceHeartbeat();await refreshOnlineFriends();},25000);
+}
 async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
  currentServer=null;currentChannel=null;currentDm=null;friendsTab=tab;
