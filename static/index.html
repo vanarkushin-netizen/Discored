@@ -491,6 +491,160 @@ function showModal(title,content,wide=false){
 function closeModal(){$("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide");}
 $("modalClose").onclick=closeModal;$("modalBg").onclick=e=>{if(e.target===$("modalBg"))closeModal();};
 
+function showServerMenu(){
+ if(!currentServer)return;
+ const owner=["owner","admin"].includes(currentServer.server.role);
+ showModal(currentServer.server.name,'<div class="settings-card-actions" style="flex-direction:column"><button class="secondary" id="serverMenuInvite">'+svgIcon("invite",17)+' Пригласить людей</button>'+(owner?'<button class="secondary" id="serverMenuSettings">'+svgIcon("settings",17)+' Настройки сервера</button><button class="secondary" id="serverMenuChannel">'+svgIcon("plus",17)+' Создать канал</button><button class="secondary" id="serverMenuCategory">＋ Создать категорию</button>':'')+'<button class="secondary" id="serverMenuCopy">Скопировать ссылку-приглашение</button></div>');
+ $("serverMenuInvite").onclick=()=>inviteCurrentServer();
+ $("serverMenuSettings")?.addEventListener("click",()=>openServerSettings("overview"));
+ $("serverMenuChannel")?.addEventListener("click",()=>createChannelPrompt());
+ $("serverMenuCategory")?.addEventListener("click",()=>createCategoryPrompt());
+ $("serverMenuCopy").onclick=()=>inviteCurrentServer();
+}
+async function loadProtectedImage(url,element){
+ if(!url||!element)return;
+ try{
+  const blob=await fetchAttachmentBlob({url});
+  const objectUrl=URL.createObjectURL(blob);
+  const img=document.createElement("img");img.src=objectUrl;img.alt="Изображение";
+  element.replaceChildren(img);
+ }catch{}
+}
+async function openServerSettings(tab="overview"){
+ if(!currentServer)return;
+ try{
+  serverSettingsCache=await api("/api/servers/"+currentServer.server.id+"/settings");
+  serverSettingsTab=tab;renderServerSettingsTab(tab);
+ }catch(e){toast(e.message,true);}
+}
+function renderServerSettingsTab(tab){
+ serverSettingsTab=tab;const data=serverSettingsCache;if(!data)return;
+ const tabs=[["overview","Обзор"],["channels","Каналы"],["members","Участники"],["invites","Приглашения"]];
+ const nav=tabs.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join("");
+ let body="";
+ if(tab==="overview"){
+  body='<h2>Обзор сервера</h2><p class="muted">Название, описание и основные правила твоего сервера.</p><div class="settings-banner-preview" id="serverBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер сервера</span></div><div class="settings-grid"><div class="settings-field"><label>Название сервера</label><input id="serverSettingName" maxlength="80" value="'+esc(data.name)+'"></div><div class="settings-field"><label>Иконка сервера</label><div class="settings-inline"><div class="avatar" id="serverSettingIcon">S</div><input id="serverSettingIconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></div></div><div class="settings-field"><label>Описание</label><textarea id="serverSettingDescription" maxlength="300">'+esc(data.description||"")+'</textarea></div><div class="settings-field"><label>Баннер сервера</label><input id="serverSettingBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="settings-grid"><div class="settings-field"><label>Уровень проверки</label><select id="serverVerification"><option value="none">Нет</option><option value="low">Низкий</option><option value="medium">Средний</option><option value="high">Высокий</option></select></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select></div></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox" '+(data.allow_member_invites?"checked":"")+'> Участники могут создавать приглашения (для администраторов это не меняет права)</label><div class="settings-save-row"><button class="primary" id="saveServerOverview">Сохранить изменения</button></div>';
+ }else if(tab==="channels"){
+  const categories=currentServer.categories||[],channels=currentServer.channels||[];
+  body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
+ }else if(tab==="members"){
+  const actor=currentServer.server.role;
+  body='<h2>Участники сервера</h2><p class="muted">Управляй ролями и проверяй состав сообщества. Владелец сервера может назначать администраторов и модераторов.</p><div class="settings-card"><div class="settings-card-title">Участников: '+currentServer.members.length+'</div></div>'+currentServer.members.map(row=>{
+   const controllable=actor==="owner"&&row.role!=="owner"&&row.user.id!==me.id;
+   const role=controllable?'<select class="role-select" data-settings-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':'<span class="muted">'+(row.role==="owner"?"Владелец":row.role==="admin"?"Администратор":row.role==="moderator"?"Модератор":"Участник")+'</span>';
+   const canKick=["owner","admin","moderator"].includes(actor)&&row.role!=="owner"&&row.user.id!==me.id;
+   return '<div class="settings-list-row"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="grow"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+'</small></div>'+role+(canKick?'<button class="danger" data-settings-kick="'+row.user.id+'">Исключить</button>':'')+'</div>';
+  }).join("");
+ }else if(tab==="invites"){
+  const link=location.origin+"/?invite="+encodeURIComponent(data.invite_code);
+  body='<h2>Приглашения</h2><p class="muted">Поделись ссылкой, чтобы люди могли присоединиться к серверу.</p><div class="settings-field"><label>Постоянная ссылка-приглашение</label><input id="serverInviteLink" readonly value="'+esc(link)+'"></div><div class="settings-card-actions"><button class="primary" id="copyServerInvite">Скопировать ссылку</button><button class="secondary" id="rotateServerInvite">Создать новую ссылку</button></div><p class="muted" style="margin-top:16px">При создании новой ссылки предыдущая перестанет работать.</p>';
+ }
+ showModal("Настройки сервера",'<div class="settings-layout"><nav class="settings-nav"><div class="settings-nav-title">НАСТРОЙКИ СЕРВЕРА</div>'+nav+'</nav><section class="settings-content">'+body+'</section></div>',true);
+ $("modalBody").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
+ if(tab==="overview"){
+  $("serverVerification").value=data.verification_level||"none";$("serverNotifications").value=data.default_notifications||"all";
+  setServerIcon($("serverSettingIcon"),{name:data.name,icon_url:data.icon_url});
+  loadProtectedImage(data.banner_url,$("serverBannerPreview"));
+  $("saveServerOverview").onclick=async()=>{
+   const button=$("saveServerOverview");button.disabled=true;
+   try{
+    await api("/api/servers/"+data.id+"/settings",{method:"PATCH",body:JSON.stringify({
+     name:$("serverSettingName").value.trim(),description:$("serverSettingDescription").value.trim(),
+     verification_level:$("serverVerification").value,default_notifications:$("serverNotifications").value,
+     allow_member_invites:$("serverAllowInvites").checked
+    })});
+    const iconFile=$("serverSettingIconFile").files[0],bannerFile=$("serverSettingBannerFile").files[0];
+    if(iconFile)await uploadImage("/api/servers/"+data.id+"/icon",iconFile);
+    if(bannerFile)await uploadImage("/api/servers/"+data.id+"/banner",bannerFile);
+    await loadServers();closeModal();await openServer(data.id);toast("Настройки сервера сохранены");
+   }catch(e){toast(e.message,true);button.disabled=false;}
+  };
+ }else if(tab==="channels"){
+  $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
+  $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
+  $("modalBody").querySelectorAll("[data-rename-category]").forEach(button=>button.onclick=()=>{
+   const categoryId=Number(button.dataset.renameCategory),category=currentServer.categories.find(item=>item.id===categoryId);
+   showModal("Переименовать категорию",'<form id="renameCategoryForm"><div class="settings-field"><label>Название категории</label><input id="renameCategoryInput" value="'+esc(category.name)+'" maxlength="80" required></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Сохранить</button></div></form>');
+   $("renameCategoryForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/servers/"+data.id+"/categories/"+categoryId,{method:"PATCH",body:JSON.stringify({name:$("renameCategoryInput").value.trim()})});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}};
+  });
+  $("modalBody").querySelectorAll("[data-delete-category]").forEach(button=>button.onclick=async()=>{
+   if(!confirm("Удалить категорию? Каналы останутся на сервере."))return;
+   try{await api("/api/servers/"+data.id+"/categories/"+button.dataset.deleteCategory,{method:"DELETE"});await openServer(data.id);await openServerSettings("channels");}catch(e){toast(e.message,true);}
+  });
+  $("modalBody").querySelectorAll("[data-edit-channel]").forEach(button=>button.onclick=()=>{const id=Number(button.dataset.editChannel);closeModal();openChannelSettings(id);});
+ }else if(tab==="members"){
+  $("modalBody").querySelectorAll("[data-settings-role]").forEach(control=>control.onchange=async()=>{
+   try{await api("/api/servers/"+data.id+"/members/"+control.dataset.settingsRole+"?role="+encodeURIComponent(control.value),{method:"PATCH"});await openServer(data.id);await openServerSettings("members");toast("Роль изменена");}
+   catch(e){toast(e.message,true);await openServerSettings("members");}
+  });
+  $("modalBody").querySelectorAll("[data-settings-kick]").forEach(button=>button.onclick=async()=>{
+   if(!confirm("Исключить участника с сервера?"))return;
+   try{await api("/api/servers/"+data.id+"/members/"+button.dataset.settingsKick,{method:"DELETE"});await openServer(data.id);await openServerSettings("members");}
+   catch(e){toast(e.message,true);}
+  });
+ }else if(tab==="invites"){
+  $("copyServerInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("serverInviteLink").value);toast("Ссылка скопирована");}catch{toast("Не удалось скопировать ссылку",true);}};
+  $("rotateServerInvite").onclick=async()=>{
+   if(!confirm("Старая ссылка перестанет работать. Создать новую?"))return;
+   try{await api("/api/servers/"+data.id+"/invite/rotate",{method:"POST"});await openServerSettings("invites");toast("Создана новая ссылка");}catch(e){toast(e.message,true);}
+  };
+ }
+}
+async function openProfileSettings(tab="profile"){
+ try{
+  const [banner,prefs]=await Promise.all([api("/api/me/banner"),api("/api/me/settings")]);
+  userSettings=prefs;applyUserSettings();userSettingsTab=tab;renderProfileSettingsTab(tab,banner.url);
+ }catch(e){toast(e.message,true);}
+}
+function renderProfileSettingsTab(tab,bannerUrl=null){
+ userSettingsTab=tab;
+ const nav=[["profile","Мой профиль"],["appearance","Внешний вид"],["account","Учётная запись"]];
+ let body="";
+ if(tab==="profile"){
+  body='<h2>Мой профиль</h2><p class="muted">Так тебя будут видеть другие участники Discored.</p><div class="settings-banner-preview" id="profileBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер профиля</span></div><div class="settings-avatar-row"><div class="avatar" id="profileSettingsAvatar">D</div><div><b>'+esc(me.display_name)+'</b><div class="muted">@'+esc(me.username)+'</div></div></div><div class="settings-field"><label>Отображаемое имя</label><input id="profileSettingsName" maxlength="40" value="'+esc(me.display_name)+'"></div><div class="settings-field"><label>Описание</label><textarea id="profileSettingsBio" maxlength="240">'+esc(me.bio||"")+'</textarea></div><div class="settings-field"><label>Статус</label><input id="profileSettingsStatus" maxlength="80" value="'+esc(me.status||"В сети")+'"></div><div class="settings-grid"><div class="settings-field"><label>Загрузить аватар</label><input id="profileSettingsAvatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="settings-field"><label>Загрузить баннер</label><input id="profileSettingsBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></div><div class="settings-field"><label>Или указать ссылку на аватар</label><input id="profileSettingsAvatarUrl" maxlength="500" value="'+esc(me.avatar_url||"")+'" placeholder="https://..."></div><div class="settings-save-row"><button class="primary" id="saveProfileSettings">Сохранить профиль</button></div>';
+ }else if(tab==="appearance"){
+  body='<h2>Внешний вид</h2><p class="muted">Настрой Discored под себя. Тема сохраняется в аккаунте.</p><div class="settings-field"><label>Цветовая тема</label><select id="userTheme"><option value="dark">Тёмная</option><option value="midnight">Полночь</option><option value="light">Светлая</option></select></div><div class="settings-card"><label class="settings-inline"><input id="userCompact" type="checkbox" '+(userSettings.compact_mode?"checked":"")+'> Компактное отображение сообщений и каналов</label></div><div class="settings-card"><label class="settings-inline"><input id="userReduceMotion" type="checkbox" '+(userSettings.reduce_motion?"checked":"")+'> Уменьшить анимации</label></div><div class="settings-save-row"><button class="primary" id="saveAppearance">Сохранить внешний вид</button></div>';
+ }else{
+  const created=me.created_at?new Date(me.created_at).toLocaleDateString("ru-RU"):"—";
+  body='<h2>Учётная запись</h2><p class="muted">Основная информация твоего аккаунта Discored.</p><div class="settings-card"><div class="settings-list-row"><div class="grow">Имя пользователя<small>@'+esc(me.username)+'</small></div></div><div class="settings-list-row"><div class="grow">Дата регистрации<small>'+esc(created)+'</small></div></div></div><div class="settings-divider"></div><h3>Изменить пароль</h3><form id="changePasswordForm"><div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></div><div class="settings-field"><label>Новый пароль</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="settings-field"><label>Повтори новый пароль</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="form-error" id="passwordError"></div><div class="settings-save-row"><button class="primary" type="submit">Обновить пароль</button></div></form>';
+ }
+ showModal("Настройки пользователя",'<div class="settings-layout"><nav class="settings-nav"><div class="settings-nav-title">НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ</div>'+nav.map(([id,label])=>'<button data-user-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join("")+'</nav><section class="settings-content">'+body+'</section></div>',true);
+ $("modalBody").querySelectorAll("[data-user-settings-tab]").forEach(button=>button.onclick=()=>renderProfileSettingsTab(button.dataset.userSettingsTab,bannerUrl));
+ if(tab==="profile"){
+  setAvatar($("profileSettingsAvatar"),me);loadProtectedImage(bannerUrl,$("profileBannerPreview"));
+  $("saveProfileSettings").onclick=async()=>{
+   const button=$("saveProfileSettings");button.disabled=true;
+   try{
+    me=await api("/api/me",{method:"PUT",body:JSON.stringify({
+     display_name:$("profileSettingsName").value.trim(),bio:$("profileSettingsBio").value.trim(),
+     status:$("profileSettingsStatus").value.trim(),avatar_url:$("profileSettingsAvatarUrl").value.trim()||null
+    })});
+    const avatarFile=$("profileSettingsAvatarFile").files[0],bannerFile=$("profileSettingsBannerFile").files[0];
+    if(avatarFile)me=await uploadImage("/api/me/avatar",avatarFile);
+    if(bannerFile)await uploadImage("/api/me/banner",bannerFile);
+    $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);
+    closeModal();toast("Профиль обновлён");
+   }catch(e){toast(e.message,true);button.disabled=false;}
+  };
+ }else if(tab==="appearance"){
+  $("userTheme").value=userSettings.theme||"dark";
+  $("saveAppearance").onclick=async()=>{
+   try{
+    userSettings=await api("/api/me/settings",{method:"PUT",body:JSON.stringify({
+     theme:$("userTheme").value,compact_mode:$("userCompact").checked,reduce_motion:$("userReduceMotion").checked
+    })});
+    applyUserSettings();closeModal();toast("Внешний вид сохранён");
+   }catch(e){toast(e.message,true);}
+  };
+ }else{
+  $("changePasswordForm").onsubmit=async event=>{
+   event.preventDefault();const password=$("newPassword").value;
+   if(password!==$("repeatPassword").value){$("passwordError").textContent="Новые пароли не совпадают.";return;}
+   try{await api("/api/me/password",{method:"PUT",body:JSON.stringify({current_password:$("currentPassword").value,new_password:password})});closeModal();toast("Пароль изменён");}
+   catch(e){$("passwordError").textContent=e.message;}
+  };
+ }
+}
 async function findUsers(){
  showModal("Найти пользователя",'<p class="muted">Ищи по имени пользователя или отображаемому имени.</p><div class="field"><input id="userSearch" placeholder="Например, alex"></div><button class="primary" id="userSearchBtn">Найти</button><div class="search-results" id="userResults"></div>');
  $("userSearchBtn").onclick=runUserSearch;$("userSearch").onkeydown=e=>{if(e.key==="Enter")runUserSearch();};$("userSearch").focus();
