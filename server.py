@@ -1392,6 +1392,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
 async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id or not db.get(User, other_user_id):
         raise HTTPException(status_code=404, detail="Получатель не найден")
+    if blocked_either_way(db, user.id, other_user_id):
+        raise HTTPException(status_code=403, detail="Нельзя отправлять файлы из-за блокировки")
     data, content_type = await read_verified_upload(file, image_only=False)
     item = Attachment(
         owner_id=user.id, purpose="dm", filename=safe_filename(file.filename),
@@ -1491,8 +1493,11 @@ def poll_payload(db: Session, poll: Poll, user_id: int) -> dict:
         counts[vote.option_id] = counts.get(vote.option_id, 0) + 1
         if vote.user_id == user_id:
             mine.append(vote.option_id)
-    expiry = poll.expires_at.isoformat() if poll.expires_at else None
-    ended = bool(poll.expires_at and poll.expires_at <= datetime.now(timezone.utc))
+    expiry_value = poll.expires_at
+    if expiry_value and expiry_value.tzinfo is None:
+        expiry_value = expiry_value.replace(tzinfo=timezone.utc)
+    expiry = expiry_value.isoformat() if expiry_value else None
+    ended = bool(expiry_value and expiry_value <= datetime.now(timezone.utc))
     return {
         "id": poll.id, "message_id": poll.message_id, "question": poll.question,
         "multiple_choice": poll.multiple_choice, "expires_at": expiry, "ended": ended,
@@ -1721,7 +1726,7 @@ def update_message_thread(thread_id: int, archived: bool = Query(...), db: Sessi
 
 
 @app.post("/api/channels/{channel_id}/polls")
-def create_channel_poll(channel_id: int, body: PollBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+async def create_channel_poll(channel_id: int, body: PollBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
@@ -1775,7 +1780,10 @@ def vote_in_poll(poll_id: int, body: PollVoteBody, db: Session = Depends(get_db)
         raise HTTPException(status_code=404, detail="Опрос не найден")
     channel = db.get(Channel, poll.channel_id)
     membership_for(db, channel.community_id, user.id)
-    if poll.expires_at and poll.expires_at <= datetime.now(timezone.utc):
+    poll_expiry = poll.expires_at
+    if poll_expiry and poll_expiry.tzinfo is None:
+        poll_expiry = poll_expiry.replace(tzinfo=timezone.utc)
+    if poll_expiry and poll_expiry <= datetime.now(timezone.utc):
         raise HTTPException(status_code=403, detail="Опрос уже завершён")
     selected = list(set(body.option_ids))
     valid = db.scalars(select(PollOption.id).where(
