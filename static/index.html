@@ -237,7 +237,11 @@ function svgIcon(name,size=18){
   invite:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   compass:'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1Z"/>',
-  mic:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',
+  inbox:'<path d="M4 4h16v13h-5l-3 3-3-3H4z"/><path d="M4 12h4l2 3h4l2-3h4"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.3-2.3 1.4-2.3 3"/><path d="M12 17h.01"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+  close:'<path d="m18 6-12 12M6 6l12 12"/>',
+  c:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-.8.2l-.2.1-2.9-1.7.1-.2A1.7 1.7 0 0 0 7 15.4v-.2l-1.7-2.9.2-.1a1.7 1.7 0 0 0 .9-1.5 1.7 1.7 0 0 0-.2-.8l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 .8-.2l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3.4Z"/>'
  };
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.chat)+'</svg>';
@@ -779,6 +783,29 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
   };
  }
 }
+async function runGlobalSearch(){
+ const input=$("globalSearch"),query=input.value.trim();
+ if(query.length<2){toast("Для поиска введи хотя бы 2 символа",true);input.focus();return;}
+ const params=new URLSearchParams({q:query});
+ if(currentServer?.server?.id)params.set("community_id",String(currentServer.server.id));
+ const sourceServer=currentServer?.server?.name||"все твои серверы";
+ showModal("Поиск по сообщениям",'<p class="muted">Ищем «'+esc(query)+'» в '+esc(sourceServer)+'.</p><div class="search-results" id="globalSearchResults"><p class="muted">Поиск…</p></div>',true);
+ try{
+  const results=await api("/api/search/messages?"+params.toString());
+  const root=$("globalSearchResults");if(!root)return;
+  if(!results.length){root.innerHTML='<div class="friends-empty"><strong>Ничего не найдено</strong>Попробуй изменить запрос или поискать в другом сервере.</div>';return;}
+  root.innerHTML=results.map(item=>'<button class="global-search-result" data-result-server="'+item.server_id+'" data-result-channel="'+item.channel_id+'"><div class="global-result-meta"><b>'+esc(item.author.display_name)+'</b><span>'+esc(item.server_name)+' / #'+esc(item.channel_name)+'</span><time>'+formatTime(item.created_at)+'</time></div><div class="global-result-text">'+esc(item.content)+'</div></button>').join("");
+  root.querySelectorAll("[data-result-server]").forEach(button=>button.onclick=async()=>{
+   const serverId=Number(button.dataset.resultServer),channelId=Number(button.dataset.resultChannel);
+   closeModal();await openServer(serverId);
+   const channel=currentServer?.channels.find(item=>item.id===channelId);
+   if(channel)await openChannel(channel);
+  });
+ }catch(e){const root=$("globalSearchResults");if(root)root.innerHTML='<div class="friends-empty">'+esc(e.message)+'</div>';toast(e.message,true);}
+}
+function openHelp(){
+ showModal("Помощь по Discored",'<div class="help-content"><div class="settings-card"><b>Навигация</b><p class="muted">Слева находятся серверы. Рядом — каналы или список личных чатов. Справа в сервере показываются его участники.</p></div><div class="settings-card"><b>Поиск</b><p class="muted">Поле сверху ищет сообщения только в тех серверах, где ты состоишь. На странице сервера поиск ограничивается этим сервером.</p></div><div class="settings-card"><b>Полезные клавиши</b><div class="help-shortcut"><kbd>Enter</kbd><span>Отправить сообщение или выполнить поиск</span></div><div class="help-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd><span>Новая строка в сообщении</span></div><div class="help-shortcut"><kbd>Esc</kbd><span>Закрыть окно</span></div></div><p class="muted">Голосовые и видеозвонки пока находятся в разработке.</p></div>');
+}
 async function findUsers(){
  showModal("Найти пользователя",'<p class="muted">Ищи по имени пользователя или отображаемому имени.</p><div class="field"><input id="userSearch" placeholder="Например, alex"></div><button class="primary" id="userSearchBtn">Найти</button><div class="search-results" id="userResults"></div>');
  $("userSearchBtn").onclick=runUserSearch;$("userSearch").onkeydown=e=>{if(e.key==="Enter")runUserSearch();};$("userSearch").focus();
@@ -979,7 +1006,10 @@ function initializeIcons(){
  $("inviteButton").innerHTML=svgIcon("invite",18);
  $("membersButton").innerHTML=svgIcon("users",18);
  $("settingsButton").innerHTML=svgIcon("settings",18);
+ $("inboxButton").innerHTML=svgIcon("inbox",18);
+ $("helpButton").innerHTML=svgIcon("help",18);
  $("mobileMenu").innerHTML=svgIcon("more",20);
+ $("topSearchIcon").innerHTML=svgIcon("search",15);
 }
 initializeIcons();
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
@@ -988,7 +1018,13 @@ $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends(
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
+$("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;
+$("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape")$("globalSearch").value="";};
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
+document.addEventListener("keydown",event=>{
+ if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
+ if(event.key==="Escape"&&!$("modalBg").classList.contains("hidden"))closeModal();
+});
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
 async function processInvite(){const invite=params.get("invite");if(!invite||!token)return;try{const r=await api("/api/servers/join/"+encodeURIComponent(invite),{method:"POST"});history.replaceState({},"",location.pathname);await loadServers();await openServer(r.server_id);toast("Ты вступил на сервер!");}catch(e){toast(e.message,true);}}
