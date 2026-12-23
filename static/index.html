@@ -243,6 +243,48 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
  .settings-screen .settings-grid{grid-template-columns:1fr}
 }
 .msg-tools{opacity:0;transition:opacity .12s ease}.msg:hover .msg-tools,.msg:focus-within .msg-tools{opacity:1}
+/* Channel list and Discord-like channel settings */
+.channel-group{margin:12px 0 7px}
+.channel-group-head{display:flex;align-items:center;gap:4px;padding:0 6px 4px 8px;min-height:23px}
+.category-collapse{display:flex;align-items:center;gap:5px;flex:1;min-width:0;text-align:left;background:transparent;border:0;padding:2px 0;color:#949ba4;font-size:10px;font-weight:800;letter-spacing:.55px}
+.category-collapse:hover{color:#dbdee1}
+.category-collapse .category-caret{font-size:11px;transition:transform .12s}
+.category-collapse.collapsed .category-caret{transform:rotate(-90deg)}
+.category-collapse .group-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.category-head-action{width:24px;height:23px;border:0;border-radius:4px;background:transparent;color:#949ba4;padding:2px;opacity:0}
+.channel-group-head:hover .category-head-action,.category-head-action:focus-visible{opacity:1}
+.category-head-action:hover{background:#404249;color:#fff}
+.channel-row{position:relative;min-height:34px;padding:4px 7px 4px 10px;gap:7px;cursor:pointer}
+.channel-row .channel-name{font-size:13px;font-weight:550}
+.channel-row .channel-mute{font-size:10px;color:#949ba4}
+.channel-row .channel-gear{width:22px;height:22px;display:grid;place-items:center;opacity:0;border:0;border-radius:4px;background:transparent;color:#949ba4;margin-left:2px}
+.channel-row:hover .channel-gear,.channel-row:focus-within .channel-gear{opacity:1}
+.channel-row .channel-gear:hover{background:#404249;color:#fff}
+.channel-row.active .channel-gear{color:#dbdee1}
+.channel-row.drag-over{outline:1px dashed #5865f2;background:#5865f222}
+.channel-group-list.drag-over{background:#5865f211;border-radius:5px;min-height:16px}
+.channel-settings-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #3f4147;padding:0 0 12px;margin:12px 0 20px}
+.channel-settings-tabs button{border:0;border-radius:4px;background:transparent;color:#b5bac1;padding:8px 11px;font-size:12px}
+.channel-settings-tabs button:hover{background:#404249;color:#fff}
+.channel-settings-tabs button.active{background:#404249;color:#fff}
+.channel-permission-subject{width:min(360px,100%);background:#1e1f22;border:1px solid #1e1f22;border-radius:4px;padding:10px;color:#dbdee1}
+.channel-permission-row{display:grid;grid-template-columns:minmax(0,1fr) 155px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #3f4147}
+.channel-permission-row b{display:block;font-size:12px}.channel-permission-row small{display:block;color:#949ba4;font-size:10px;line-height:1.4;margin-top:3px}
+.channel-permission-row select{width:100%;background:#1e1f22;border:1px solid #1e1f22;color:#dbdee1;border-radius:4px;padding:8px}
+.channel-permission-notice{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;border-radius:5px;background:#1e1f22;padding:12px;margin:12px 0;color:#b5bac1;font-size:11px}
+.channel-permission-private{display:flex;align-items:center;justify-content:space-between;gap:15px;background:#2b2d31;border:1px solid #3f4147;border-radius:5px;padding:14px;margin:14px 0}
+.channel-permission-private b{font-size:13px}.channel-permission-private p{margin:4px 0 0;color:#949ba4;font-size:11px;line-height:1.45}
+.channel-toggle{position:relative;width:38px;height:22px;border-radius:14px;background:#4e5058;border:0;flex:0 0 auto}
+.channel-toggle:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.channel-toggle.on{background:#248046}.channel-toggle.on:after{transform:translateX(16px)}
+.channel-invite-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid #3f4147;padding:12px 0}
+.channel-invite-row>div:first-child{min-width:0;flex:1}
+.channel-invite-row b,.channel-invite-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.channel-invite-row small{color:#949ba4;font-size:10px;margin-top:3px}
+.channel-type-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;border-radius:4px;background:#1e1f22;color:#b5bac1;font-size:11px}
+.channel-setting-danger{background:#2b2023;border:1px solid #8e343b;padding:16px;border-radius:5px;margin:15px 0}
+.channel-setting-danger h3{margin:0 0 7px;color:#ff7378}.channel-setting-danger p{font-size:11px;color:#c6a9ab;line-height:1.5}
+.category-settings-note{border-radius:5px;background:#1e1f22;padding:12px;color:#949ba4;font-size:11px;line-height:1.5;margin:12px 0}
 </style>
 </head>
 <body>
@@ -471,35 +513,93 @@ async function loadServers(){
   ]);
  });
 }
+let draggedChannelId=null;
 function renderServerChannels(){
  if(!currentServer)return;
  const categories=currentServer.categories||[],channels=currentServer.channels||[];
+ const canManage=["owner","admin"].includes(currentServer.server.role);
  const output=[];
- const renderChannel=channel=>'<div class="channel-row" data-channel="'+channel.id+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span><span class="unread-dot hidden" data-unread-channel="'+channel.id+'"></span><button class="channel-menu" data-channel-menu="'+channel.id+'" title="Настройки канала">'+svgIcon("more",15)+'</button></div>';
+ const renderChannel=channel=>'<div class="channel-row '+(currentChannel?.id===channel.id?"active":"")+'" data-channel="'+channel.id+'" draggable="'+(canManage?"true":"false")+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span>'+(channel.muted?'<span class="channel-mute" title="Уведомления отключены">◌</span>':"")+'<span class="unread-dot hidden" data-unread-channel="'+channel.id+'"></span>'+(canManage?'<button class="channel-gear" data-channel-menu="'+channel.id+'" title="Изменить канал">'+svgIcon("settings",14)+'</button>':"")+'</div>';
  for(const category of categories){
   const items=channels.filter(channel=>channel.category_id===category.id);
-  output.push('<section class="channel-group"><button class="channel-group-head" data-toggle-category="'+category.id+'"><span>⌄</span><span class="group-title">'+esc(category.name)+'</span><span class="group-add" data-add-category-channel="'+category.id+'" title="Создать канал">＋</span></button><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
+  output.push('<section class="channel-group" data-channel-group="'+category.id+'"><div class="channel-group-head"><button class="category-collapse" data-toggle-category="'+category.id+'"><span class="category-caret">⌄</span><span class="group-title">'+esc(category.name)+'</span></button>'+(canManage?'<button class="category-head-action" data-add-category-channel="'+category.id+'" title="Создать канал">'+svgIcon("plus",14)+'</button><button class="category-head-action" data-category-menu="'+category.id+'" title="Настройки категории">'+svgIcon("more",15)+'</button>':'')+'</div><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
  }
  const loose=channels.filter(channel=>!channel.category_id);
- if(loose.length||!categories.length)output.push('<section class="channel-group"><button class="channel-group-head"><span>⌄</span><span class="group-title">КАНАЛЫ</span><span class="group-add" id="addLooseChannel" title="Создать канал">＋</span></button><div class="channel-group-list">'+loose.map(renderChannel).join("")+'</div></section>');
+ if(loose.length||!categories.length)output.push('<section class="channel-group" data-channel-group="none"><div class="channel-group-head"><button class="category-collapse"><span class="category-caret">⌄</span><span class="group-title">КАНАЛЫ</span></button>'+(canManage?'<button class="category-head-action" id="addLooseChannel" title="Создать канал">'+svgIcon("plus",14)+'</button>':"")+'</div><div class="channel-group-list" data-category-content="none">'+loose.map(renderChannel).join("")+'</div></section>');
  $("sideList").innerHTML=output.join("");
- $("sideList").querySelectorAll("[data-channel]").forEach(button=>{
-  const channel=currentServer.channels.find(item=>item.id===Number(button.dataset.channel));
-  button.onclick=event=>{if(event.target.closest("[data-channel-menu]"))return;if(channel)openChannel(channel);};
-  button.oncontextmenu=event=>{if(!channel)return;const canManage=["owner","admin"].includes(currentServer?.server?.role);showContextMenu(event,[
-   {id:"open",label:"Открыть канал",icon:svgIcon(channel.type==="voice"?"voice":"hash",15),action:()=>openChannel(channel)},
-   ...(canManage?[{id:"settings",label:"Настроить канал",icon:svgIcon("settings",15),action:()=>openChannelSettings(channel.id)},{separator:true},{id:"delete",label:"Удалить канал",danger:true,action:()=>deleteChannelWithDialog(channel.id)}]:[])
-  ]);};
+ $("sideList").querySelectorAll("[data-channel]").forEach(row=>{
+  const channel=currentServer.channels.find(item=>item.id===Number(row.dataset.channel));
+  row.onclick=event=>{if(event.target.closest("button"))return;if(channel)openChannel(channel);};
+  row.oncontextmenu=event=>{
+   if(!channel)return;
+   const canManageNow=["owner","admin"].includes(currentServer?.server?.role);
+   showContextMenu(event,[
+    {id:"open",label:"Открыть канал",icon:svgIcon(channel.type==="voice"?"voice":"hash",15),action:()=>openChannel(channel)},
+    {id:"read",label:"Отметить как прочитанное",action:async()=>{try{await api("/api/channels/"+channel.id+"/read",{method:"POST"});await refreshUnreadBadges();toast("Канал отмечен прочитанным");}catch(e){toast(e.message,true);}}},
+    {id:"mute",label:channel.muted?"Включить уведомления":"Отключить уведомления",action:async()=>{try{const muted=!channel.muted;await api("/api/channels/"+channel.id+"/mute?muted="+muted,{method:"POST"});channel.muted=muted;renderServerChannels();toast(muted?"Уведомления отключены":"Уведомления включены");}catch(e){toast(e.message,true);}}},
+    {id:"copy",label:"Копировать ссылку на канал",action:async()=>{const link=location.origin+"/?server="+currentServer.server.id+"&channel="+channel.id;try{await navigator.clipboard.writeText(link);toast("Ссылка скопирована");}catch{toast("Не удалось скопировать ссылку",true);}}},
+    ...(canManageNow?[{separator:true},{id:"settings",label:"Изменить канал",icon:svgIcon("settings",15),action:()=>openChannelSettings(channel.id,"overview")},{id:"invite",label:"Приглашения канала",action:()=>openChannelSettings(channel.id,"invites")},{id:"clone",label:"Клонировать канал",action:()=>cloneChannelPrompt(channel.id)},{separator:true},{id:"delete",label:"Удалить канал",danger:true,action:()=>openChannelSettings(channel.id,"delete")}]:[])
+   ]);
+  };
+  row.ondragstart=event=>{if(!canManage)return;draggedChannelId=channel.id;event.dataTransfer?.setData("text/plain",String(channel.id));if(event.dataTransfer)event.dataTransfer.effectAllowed="move";};
+  row.ondragover=event=>{if(draggedChannelId&&draggedChannelId!==channel.id){event.preventDefault();row.classList.add("drag-over");}};
+  row.ondragleave=()=>row.classList.remove("drag-over");
+  row.ondrop=async event=>{
+   event.preventDefault();row.classList.remove("drag-over");
+   const movingId=Number(event.dataTransfer?.getData("text/plain")||draggedChannelId);draggedChannelId=null;
+   const moving=currentServer.channels.find(item=>item.id===movingId);if(!moving||moving.id===channel.id)return;
+   const targetCategory=channel.category_id??null;
+   const siblings=currentServer.channels.filter(item=>(item.category_id??null)===targetCategory&&item.id!==movingId);
+   const targetIndex=siblings.findIndex(item=>item.id===channel.id);
+   try{await api("/api/channels/"+movingId+"/position",{method:"PATCH",body:JSON.stringify({category_id:targetCategory,position:Math.max(0,targetIndex)})});await openServer(currentServer.server.id);}
+   catch(e){toast(e.message,true);}
+  };
  });
- $("sideList").querySelectorAll("[data-toggle-category]").forEach(button=>button.onclick=event=>{
-  if(event.target.closest("[data-add-category-channel]"))return;
-  const id=Number(button.dataset.toggleCategory),content=$("sideList").querySelector('[data-category-content="'+id+'"]');
-  if(content)content.classList.toggle("hidden");
+ $("sideList").querySelectorAll("[data-toggle-category]").forEach(button=>button.onclick=()=>{
+  const id=button.dataset.toggleCategory,content=$("sideList").querySelector('[data-category-content="'+id+'"]');
+  if(content){content.classList.toggle("hidden");button.classList.toggle("collapsed",content.classList.contains("hidden"));}
  });
  $("sideList").querySelectorAll("[data-add-category-channel]").forEach(button=>button.onclick=event=>{event.stopPropagation();createChannelPrompt(Number(button.dataset.addCategoryChannel));});
  $("addLooseChannel")?.addEventListener("click",()=>createChannelPrompt(null));
- $("sideList").querySelectorAll("[data-channel-menu]").forEach(button=>button.onclick=event=>{event.stopPropagation();const id=Number(button.dataset.channelMenu);openChannelSettings(id);});
+ $("sideList").querySelectorAll("[data-channel-menu]").forEach(button=>button.onclick=event=>{event.stopPropagation();openChannelSettings(Number(button.dataset.channelMenu),"overview");});
+ $("sideList").querySelectorAll("[data-category-menu]").forEach(button=>{
+  button.onclick=event=>{event.stopPropagation();const categoryId=Number(button.dataset.categoryMenu);openCategorySettings(categoryId,"overview");};
+  button.oncontextmenu=event=>{event.preventDefault();event.stopPropagation();showCategoryContextMenu(event,Number(button.dataset.categoryMenu));};
+ });
+ $("sideList").querySelectorAll("[data-category-group]").forEach(group=>group.ondragover=event=>{if(draggedChannelId){event.preventDefault();group.querySelector(".channel-group-list")?.classList.add("drag-over");}});
+ $("sideList").querySelectorAll("[data-category-group]").forEach(group=>group.ondrop=async event=>{
+  if(!draggedChannelId)return;event.preventDefault();const movingId=Number(event.dataTransfer?.getData("text/plain")||draggedChannelId);draggedChannelId=null;
+  const raw=group.dataset.categoryGroup,categoryId=raw==="none"?null:Number(raw);
+  const position=currentServer.channels.filter(item=>(item.category_id??null)===categoryId&&item.id!==movingId).length;
+  try{await api("/api/channels/"+movingId+"/position",{method:"PATCH",body:JSON.stringify({category_id:categoryId,position})});await openServer(currentServer.server.id);}
+  catch(e){toast(e.message,true);}
+ });
+ refreshUnreadBadges();
 }
+function showCategoryContextMenu(event,categoryId){
+ const category=currentServer?.categories.find(item=>item.id===categoryId);if(!category)return;
+ const canManage=["owner","admin"].includes(currentServer.server.role);
+ showContextMenu(event,[
+  {id:"edit",label:"Изменить категорию",icon:svgIcon("settings",15),action:()=>openCategorySettings(categoryId,"overview")},
+  {id:"create",label:"Создать канал",icon:svgIcon("plus",15),action:()=>createChannelPrompt(categoryId)},
+  {id:"collapse",label:"Свернуть категорию",action:()=>{const content=$("sideList").querySelector('[data-category-content="'+categoryId+'"]');content?.classList.toggle("hidden");}},
+  ...(canManage?[{separator:true},{id:"delete",label:"Удалить категорию",danger:true,action:()=>deleteCategoryWithDialog(categoryId)}]:[])
+ ]);
+}
+async function deleteCategoryWithDialog(categoryId){
+ const category=currentServer?.categories.find(item=>item.id===categoryId);if(!category)return;
+ const serverId=currentServer.server.id;
+ const ok=await confirmAction("Удалить категорию?",'Каналы останутся на сервере и будут перемещены из категории «'+category.name+'».',"Удалить категорию",category.name);
+ if(!ok)return;
+ try{await api("/api/servers/"+serverId+"/categories/"+categoryId,{method:"DELETE"});await openServer(serverId);toast("Категория удалена");}
+ catch(e){toast(e.message,true);}
+}
+async function cloneChannelPrompt(channelId){
+ const channel=currentServer?.channels.find(item=>item.id===channelId);if(!channel)return;
+ showModal("Клонировать канал",'<form id="cloneChannelForm"><p class="muted">Будут скопированы настройки и права доступа. История сообщений останется в исходном канале.</p><div class="settings-field"><label>Название нового канала</label><input id="cloneChannelName" maxlength="80" required value="'+esc(channel.name+"-копия")+'"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Создать копию</button></div></form>');
+ $("cloneChannelForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/channels/"+channelId+"/clone",{method:"POST",body:JSON.stringify({name:$("cloneChannelName").value.trim()})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал клонирован");}catch(e){toast(e.message,true);}};
+}
+
 function showWelcome(){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;
  $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
