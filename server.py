@@ -4785,6 +4785,87 @@ async def execute_server_webhook(
     return payload
 
 
+@app.get("/api/servers/{community_id}/insights")
+def server_insights(
+    community_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Статистика доступна владельцу и администраторам сервера")
+    now = datetime.now(timezone.utc)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = today_start - timedelta(days=6)
+    day_start_24h = now - timedelta(hours=24)
+
+    member_count = db.scalar(
+        select(func.count(Membership.id)).where(Membership.community_id == community_id)
+    ) or 0
+    new_members_7d = db.scalar(
+        select(func.count(Membership.id)).where(
+            Membership.community_id == community_id,
+            Membership.joined_at >= week_start,
+        )
+    ) or 0
+    messages_24h = db.scalar(
+        select(func.count(Message.id))
+        .join(Channel, Channel.id == Message.channel_id)
+        .where(Channel.community_id == community_id, Message.created_at >= day_start_24h)
+    ) or 0
+    messages_7d = db.scalar(
+        select(func.count(Message.id))
+        .join(Channel, Channel.id == Message.channel_id)
+        .where(Channel.community_id == community_id, Message.created_at >= week_start)
+    ) or 0
+    active_users_7d = db.scalar(
+        select(func.count(func.distinct(Message.author_id)))
+        .join(Channel, Channel.id == Message.channel_id)
+        .where(Channel.community_id == community_id, Message.created_at >= week_start)
+    ) or 0
+
+    daily_messages = []
+    for offset in range(6, -1, -1):
+        day_start = today_start - timedelta(days=offset)
+        day_end = day_start + timedelta(days=1)
+        count = db.scalar(
+            select(func.count(Message.id))
+            .join(Channel, Channel.id == Message.channel_id)
+            .where(
+                Channel.community_id == community_id,
+                Message.created_at >= day_start,
+                Message.created_at < day_end,
+            )
+        ) or 0
+        daily_messages.append({"date": day_start.date().isoformat(), "count": int(count)})
+
+    channel_rows = db.execute(
+        select(Channel.name, func.count(Message.id).label("message_count"))
+        .outerjoin(Message, Message.channel_id == Channel.id)
+        .where(
+            Channel.community_id == community_id,
+            or_(Message.id.is_(None), Message.created_at >= week_start),
+        )
+        .group_by(Channel.id, Channel.name)
+        .order_by(desc(func.count(Message.id)))
+        .limit(5)
+    ).all()
+
+    return {
+        "as_of": now.isoformat(),
+        "members": int(member_count),
+        "new_members_7d": int(new_members_7d),
+        "messages_24h": int(messages_24h),
+        "messages_7d": int(messages_7d),
+        "active_users_7d": int(active_users_7d),
+        "daily_messages": daily_messages,
+        "top_channels": [
+            {"name": name, "messages_7d": int(message_count)}
+            for name, message_count in channel_rows
+        ],
+    }
+
+
 @app.get("/api/servers/{community_id}/events")
 def list_server_events(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     membership_for(db, community_id, user.id)
