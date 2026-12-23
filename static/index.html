@@ -546,6 +546,8 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
  .main-head strong{max-width:31vw}
  .top-search{width:34px;min-width:34px;margin:0 2px 0 auto;padding:0 8px}
  .top-search input,.top-search kbd{display:none}
+ .top-search.search-expanded{position:absolute;left:72px;right:8px;z-index:20;width:auto;background:#1e1f22}
+ .top-search.search-expanded input{display:block}
  .top-search:focus-within{position:absolute;left:72px;right:8px;z-index:20;width:auto;background:#1e1f22}
  .top-search:focus-within input{display:block}
  .main-head .head-btn{width:29px;min-width:29px;height:29px}
@@ -942,7 +944,7 @@ async function openServer(id){
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
-  $("sideActions").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
+  $("sideActions").style.display="none";$("dmSearchWrap").style.display="none";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Создать канал";
   $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
   $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();refreshUnreadBadges();
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
@@ -1025,6 +1027,7 @@ async function openChannel(ch){
  $("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChannelMessage(e);}};
  let lastTypingAt=0;
  $("messageInput").oninput=()=>{
+  const composer=$("messageInput");composer.style.height="auto";composer.style.height=Math.min(composer.scrollHeight,150)+"px";
   const now=Date.now();
   if(socket&&socket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){
    socket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;
@@ -3092,7 +3095,7 @@ async function openDMGroup(groupId){
   $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение в '+esc(group.name)+'"></textarea><button class="file-btn" id="groupEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDMGroup;$("groupEmojiButton").onclick=()=>openEmojiPicker("messageInput");
   $("messageInput").onkeydown=event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendDMGroup(event);}};
-  let lastTypingAt=0;$("messageInput").oninput=()=>{const now=Date.now();if(dmGroupSocket&&dmGroupSocket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){dmGroupSocket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;}};
+  let lastTypingAt=0;$("messageInput").oninput=()=>{const composer=$("messageInput");composer.style.height="auto";composer.style.height=Math.min(composer.scrollHeight,150)+"px";const now=Date.now();if(dmGroupSocket&&dmGroupSocket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){dmGroupSocket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;}};
   const messages=await api("/api/dm-groups/"+groupId+"/messages");
   if(currentDMGroup?.id!==groupId)return;
   $("messages").innerHTML="";messages.forEach(addDMGroupMessage);scrollMessages();
@@ -3160,6 +3163,7 @@ async function openDM(id){
   $("dmFileInput").onchange=uploadAndSendDMAttachments;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
   let lastDmTypingAt=0;
   $("messageInput").oninput=()=>{
+   const composer=$("messageInput");composer.style.height="auto";composer.style.height=Math.min(composer.scrollHeight,150)+"px";
    const now=Date.now();
    if(dmSocket&&dmSocket.readyState===WebSocket.OPEN&&now-lastDmTypingAt>1800){dmSocket.send(JSON.stringify({type:"typing"}));lastDmTypingAt=now;}
   };
@@ -3220,7 +3224,7 @@ async function sendDM(event){
  event?.preventDefault();
  if(!currentDm||!me||Number(currentDm.id)===Number(me.id)){toast("Нельзя отправить сообщение самому себе",true);return;}
  const input=$("messageInput"),content=input.value.trim();if(!content)return;
- try{const item=await api("/api/dms/"+currentDm.id,{method:"POST",body:JSON.stringify({content})});input.value="";addDMMessage(item);scrollMessages();}
+ try{const item=await api("/api/dms/"+currentDm.id,{method:"POST",body:JSON.stringify({content})});input.value="";input.style.height="auto";addDMMessage(item);scrollMessages();}
  catch(e){toast(e.message,true);}
 }
 async function uploadProfileFile(path,file){
@@ -3287,7 +3291,9 @@ $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButt
 $("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;$("toolsButton").onclick=openToolsCenter;
 $("createGroupDMButton").onclick=createDMGroupPrompt;
 $("quickSwitcherButton").onclick=openQuickSwitcher;
-$("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape")$("globalSearch").value="";};
+$("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape"){$("globalSearch").value="";$("topSearchWrap").classList.remove("search-expanded");}};
+$("topSearchWrap").onclick=event=>{if(window.innerWidth<=520&&!event.target.matches("input")){$("topSearchWrap").classList.add("search-expanded");$("globalSearch").focus();}};
+$("globalSearch").onblur=()=>{if(window.innerWidth<=520)setTimeout(()=>{if(!$("topSearchWrap").contains(document.activeElement))$("topSearchWrap").classList.remove("search-expanded");},100);};
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
