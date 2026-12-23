@@ -305,6 +305,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .onboarding-rules{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#e5e6ef;background:#171820;border:1px solid #ffffff12;border-radius:10px;padding:14px;max-height:250px;overflow:auto}.onboarding-preview{text-align:left}.onboarding-preview>h2{text-align:center;margin:10px 0}.onboarding-preview>.muted{text-align:center;line-height:1.55}.onboarding-server-mark{width:64px;height:64px;display:grid;place-items:center;margin:0 auto 8px;border-radius:20px;background:linear-gradient(145deg,#8992ff,#515fdb);font-size:27px;font-weight:900}.onboarding-accept{margin:15px 0;padding:12px;background:#ffffff08;border-radius:9px}
 
 .voice-room{flex:1;display:grid;place-items:center;padding:25px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#6572f525,transparent 58%)}.voice-room-card{width:min(650px,100%);text-align:center;background:#20212a;border:1px solid #ffffff12;border-radius:22px;padding:34px;box-shadow:0 20px 70px #0003}.voice-room-mark{width:76px;height:76px;border-radius:24px;display:grid;place-items:center;margin:0 auto 15px;background:#6875f526;color:#aab2ff;font-size:36px}.voice-room-kicker{font-size:10px;font-weight:900;letter-spacing:1.6px;color:#aab2ff}.voice-room-card h1{font-size:27px;margin:9px 0}.voice-room-card>p{line-height:1.55}.voice-participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:24px 0}.voice-member{display:flex;align-items:center;gap:10px;padding:11px;background:#ffffff08;border:1px solid #ffffff10;border-radius:11px;text-align:left}.voice-member-avatar{width:34px;height:34px;display:grid;place-items:center;background:#5966d9;border-radius:50%;font-weight:900}.voice-member-name{font-weight:800;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.voice-member-state{color:var(--muted);font-size:10px}.voice-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:18px 0}.voice-room-note{font-size:11px;color:var(--muted);max-width:470px;margin:20px auto 0}.voice-audio-dock{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+
+.msg-text a{color:#aab2ff;text-decoration:underline;text-underline-offset:2px}.msg-text a:hover{color:#c4caff}.message-inline-code{background:#171820;padding:2px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}.message-code{overflow:auto;background:#171820;border:1px solid #ffffff12;border-radius:8px;padding:12px;margin:9px 0;color:#e5e6f0}.message-code code{font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}.message-quote{margin:7px 0;padding:4px 10px;border-left:3px solid #777fda;color:#c4c5d0;background:#ffffff05}.message-heading{font-size:1.08em}.message-list-item{display:block;padding-left:9px}.message-spoiler{background:#666;color:transparent;border-radius:4px;padding:0 4px;cursor:pointer;user-select:none}.message-spoiler.revealed{background:#454653;color:inherit}
 </style>
 </head>
 <body>
@@ -861,7 +863,7 @@ function connectSocket(channelId){
  if(!token)return;
  const proto=location.protocol==="https:"?"wss:":"ws:";
  socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channelId+"?token="+encodeURIComponent(token));
- socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node)node.textContent=packet.message.content;}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch(error){}};
+ socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node){node.innerHTML=renderMessageContent(packet.message.content);bindMessageSpoilers(node);}}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch(error){}};
  socket.onclose=()=>{};
 }
 async function fetchAttachmentBlob(item){
@@ -934,14 +936,41 @@ async function sendChannelMessage(event){
  try{const item=await api("/api/channels/"+currentChannel.id+"/messages",{method:"POST",body:JSON.stringify({content})});addMessage(item);scrollMessages();}
  catch(e){input.value=content;toast(e.message,true);}
 }
+function renderMessageContent(value){
+ const held=[];
+ const keep=html=>{const key="\uE000"+held.length+"\uE001";held.push(html);return key;};
+ let safe=esc(value);
+ safe=safe.replace(/```(?:([a-z0-9_+#.-]+)[ \t]*\n)?([\s\S]*?)```/gi,(_,language,code)=>keep('<pre class="message-code"><code>'+code+'</code></pre>'));
+ safe=safe.replace(/`([^`\n]+)`/g,(_,code)=>keep('<code class="message-inline-code">'+code+'</code>'));
+ safe=safe.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,label,url)=>keep('<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'));
+ safe=safe.replace(/(https?:\/\/[^\s<]+)/g,match=>{
+  let url=match,tail="";
+  while(/[),.!?]$/.test(url)){tail=url.slice(-1)+tail;url=url.slice(0,-1);}
+  return keep('<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+url+'</a>'+tail);
+ });
+ safe=safe.replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>");
+ safe=safe.replace(/__([^_\n]+)__/g,"<u>$1</u>");
+ safe=safe.replace(/~~([^~\n]+)~~/g,"<del>$1</del>");
+ safe=safe.replace(/\|\|([^|\n]+)\|\|/g,'<span class="message-spoiler" data-message-spoiler>$1</span>');
+ safe=safe.replace(/\*([^*\n]+)\*/g,"<em>$1</em>");
+ safe=safe.replace(/^&gt;[ \t]?(.+)$/gm,'<blockquote class="message-quote">$1</blockquote>');
+ safe=safe.replace(/^#{1,3}[ \t]+(.+)$/gm,'<strong class="message-heading">$1</strong>');
+ safe=safe.replace(/^[*-][ \t]+(.+)$/gm,'<span class="message-list-item">• $1</span>');
+ safe=safe.replace(/\n/g,"<br>");
+ return safe.replace(/\uE000(\d+)\uE001/g,(_,index)=>held[Number(index)]||"");
+}
+function bindMessageSpoilers(root){
+ root?.querySelectorAll("[data-message-spoiler]").forEach(node=>node.onclick=()=>node.classList.toggle("revealed"));
+}
 function addMessage(item){
  if(!item||messagesSeen.has(item.id)||!$("messages"))return;
  messagesSeen.add(item.id);
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">'+(currentChannel?.type==="forum"?"Обсуждение":"Ветка")+'</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">'+(currentChannel?.type==="forum"?"Обсуждение":"Ветка")+'</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
   box.appendChild(el);
+  bindMessageSpoilers(el);
   el.oncontextmenu=event=>showContextMenu(event,[
    {id:"react",label:"Добавить реакцию",icon:svgIcon("smile",15),action:()=>reactToMessage(item.id)},
    {id:"thread",label:"Открыть ветку",icon:svgIcon("chat",15),action:()=>openMessageThread(item.id)},
@@ -2212,8 +2241,8 @@ async function openDM(id){
 function addDMMessage(item){
  const box=$("messages");if(!box||box.querySelector('[data-dm="'+item.id+'"]'))return;
  const el=document.createElement("article");el.className="msg";el.dataset.dm=item.id;
- el.innerHTML='<div class="avatar">'+esc(initial(item.sender?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.sender?.id+'">'+esc(item.sender?.display_name||"Пользователь")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+esc(item.content)+'</div></div>';
- box.appendChild(el);bindProfileLinks(el);renderMessageAttachments(item,el.querySelector(".msg-body"));
+ el.innerHTML='<div class="avatar">'+esc(initial(item.sender?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.sender?.id+'">'+esc(item.sender?.display_name||"Пользователь")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div></div>';
+ box.appendChild(el);bindMessageSpoilers(el);bindProfileLinks(el);renderMessageAttachments(item,el.querySelector(".msg-body"));
 }
 async function uploadAndSendDMAttachments(){
  const picker=$("dmFileInput"),files=Array.from(picker.files||[]);if(!files.length||!currentDm)return;
