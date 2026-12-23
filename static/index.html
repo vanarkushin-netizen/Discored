@@ -1275,12 +1275,41 @@ async function openServerSettings(tab="overview"){
 }
 function renderServerSettingsTab(tab){
  serverSettingsTab=tab;const data=serverSettingsCache;if(!data)return;
- const tabs=[["overview","⌂  Обзор"],["channels","#  Каналы"],["members","♙  Участники"],["invites","♧  Приглашения"]];
- if(currentServer?.server?.role==="owner")tabs.push(["danger","Опасная зона"]);
- const nav=tabs.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="danger"?" danger-nav":"")+'">'+label+'</button>').join("");
+ const actor=currentServer?.server?.role||data.role||"member";
+ const groups=[
+  {title:"СЕРВЕР",items:[["overview","✦  Обзор"],["roles","♙  Роли"],["channels","#  Каналы"],["members","♟  Участники"],["invites","♧  Приглашения"]]},
+  {title:"МОДЕРАЦИЯ",items:[["safety","🛡  Безопасность"],["audit","☷  Журнал модерации"]]},
+  {title:"ПРИЛОЖЕНИЯ",items:[["integrations","▧  Интеграции"],["emojis","☺  Эмодзи"],["stickers","▣  Стикеры"],["community","◇  Сообщество"]]}
+ ];
+ if(["owner","admin"].includes(actor))groups[1].items.push(["bans","⊘  Бан-лист"]);
+ const canSeeAudit=["owner","admin","moderator"].includes(actor);
+ if(!canSeeAudit)groups[1].items=groups[1].items.filter(item=>item[0]!=="audit");
+ if(actor==="owner")groups.push({title:"УПРАВЛЕНИЕ",items:[["danger","Удалить сервер"]]});
+ const nav=groups.map(group=>'<div class="settings-screen-nav-title">'+group.title+'</div>'+group.items.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="danger"?" danger-nav":"")+'">'+label+'</button>').join("")).join("");
  let body="";
  if(tab==="overview"){
-  body='<h2>Обзор сервера</h2><p class="muted">Название, описание и основные правила твоего сервера.</p><div class="settings-banner-preview" id="serverBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер сервера</span></div><div class="settings-grid"><div class="settings-field"><label>Название сервера</label><input id="serverSettingName" maxlength="80" value="'+esc(data.name)+'"></div><div class="settings-field"><label>Иконка сервера</label><div class="settings-inline"><div class="avatar" id="serverSettingIcon">S</div><input id="serverSettingIconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><button class="secondary" type="button" id="removeServerIcon" '+(data.icon_url?"":"disabled")+'>Удалить иконку</button></div></div><div class="settings-field"><label>Описание</label><textarea id="serverSettingDescription" maxlength="300">'+esc(data.description||"")+'</textarea></div><div class="settings-field"><label>Баннер сервера</label><input id="serverSettingBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><button class="secondary" type="button" id="removeServerBanner" '+(data.banner_url?"":"disabled")+'>Удалить баннер</button></div><div class="settings-grid"><div class="settings-field"><label>Минимальный возраст аккаунта для вступления</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">10 минут</option><option value="medium">1 час</option><option value="high">24 часа</option></select><small class="muted">Проверяется возраст аккаунта Discored. Подтверждение почты или телефона пока не подключено.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select></div></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox" '+(data.allow_member_invites?"checked":"")+'> Участники могут создавать приглашения (для администраторов это не меняет права)</label><div class="settings-save-row"><button class="primary" id="saveServerOverview">Сохранить изменения</button></div>';
+  body='<h2>Обзор сервера</h2><p class="muted">Название, описание и основные правила твоего сервера.</p><div class="settings-banner-preview" id="serverBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер сервера</span></div><div class="settings-grid"><div class="settings-field"><label>Название сервера</label><input id="serverSettingName" maxlength="80" value="'+esc(data.name)+'"></div><div class="settings-field"><label>Иконка сервера</label><div class="settings-inline"><div class="avatar" id="serverSettingIcon">S</div><input id="serverSettingIconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><button class="secondary" type="button" id="removeServerIcon" '+(data.icon_url?"":"disabled")+'>Удалить иконку</button></div></div><div class="settings-field"><label>Описание</label><textarea id="serverSettingDescription" maxlength="300">'+esc(data.description||"")+'</textarea></div><div class="settings-field"><label>Баннер сервера</label><input id="serverSettingBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><button class="secondary" type="button" id="removeServerBanner" '+(data.banner_url?"":"disabled")+'>Удалить баннер</button></div><div class="settings-save-row"><button class="primary" id="saveServerOverview">Сохранить изменения</button></div>';
+ }else if(tab==="roles"){
+  const roleInfo=[
+   {key:"owner",name:"Владелец",desc:"Полный контроль над сервером, включая удаление и управление владельцем.",color:"#f0b232"},
+   {key:"admin",name:"Администратор",desc:"Управление сервером, каналами, участниками и настройками.",color:"#e879f9"},
+   {key:"moderator",name:"Модератор",desc:"Модерация участников и помощь в поддержании порядка.",color:"#56a7ff"},
+   {key:"member",name:"Участник",desc:"Обычный доступ к каналам и общению на сервере.",color:"#b5bac1"}
+  ];
+  body='<h2>Роли</h2><p class="muted">Роли определяют, какие действия доступны участникам сервера. Сейчас в Discored доступны системные роли; создание собственных ролей и тонкая настройка прав ещё не подключены.</p><div class="settings-card"><div class="settings-card-head"><b>Роли сервера</b><span class="muted">'+currentServer.members.length+' участников</span></div>'+roleInfo.map(role=>{const count=currentServer.members.filter(row=>row.role===role.key).length;return '<div class="settings-list-row"><span style="width:10px;height:10px;border-radius:50%;background:'+role.color+'"></span><div class="grow"><b>'+role.name+'</b><small>'+role.desc+'</small></div><b>'+count+'</b></div>';}).join("")+'</div><div class="settings-card"><b>Управление назначением ролей</b><p class="muted">Владелец может менять системные роли участников в разделе «Участники».</p><button class="primary" id="openMembersFromRoles">Открыть участников</button></div>';
+ }else if(tab==="safety"){
+  body='<h2>Настройки безопасности</h2><p class="muted">Контролируй требования к новым аккаунтам и права участников на создание приглашений.</p><div class="settings-card"><div class="settings-field"><label>Уровень проверки аккаунта</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">Низкий — аккаунт старше 10 минут</option><option value="medium">Средний — аккаунт старше 1 часа</option><option value="high">Высокий — аккаунт старше 24 часов</option></select><small class="muted">Проверяется возраст аккаунта Discored. Проверка электронной почты и телефона пока не подключена.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select><small class="muted">Значение по умолчанию для новых участников.</small></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox"> Участники могут создавать приглашения</label><div class="settings-save-row"><button class="primary" id="saveServerSafety">Сохранить изменения</button></div></div><div class="settings-card"><b>Защита сообщества</b><p class="muted">Автоматическое обнаружение рейдов, фильтр нежелательных сообщений и проверка правил пока не реализованы. Этот экран не включает фиктивные переключатели.</p></div>';
+ }else if(tab==="bans"){
+  body='<h2>Бан-лист</h2><p class="muted">Пользователи, которым запрещён доступ к этому серверу. Снять блокировку можно здесь.</p><div id="serverBansList"><div class="settings-card muted">Загрузка списка блокировок…</div></div>';
+ }else if(tab==="audit"){
+  body='<h2>Журнал модерации</h2><p class="muted">Последние действия модераторов: предупреждения, тайм-ауты, исключения, блокировки и снятие блокировок. Это не полный журнал всех изменений сервера.</p><div id="serverAuditList"><div class="settings-card muted">Загрузка журнала…</div></div>';
+ }else if(tab==="integrations"){
+  body='<h2>Интеграции</h2><p class="muted">Боты, вебхуки и подключения внешних сервисов.</p><div class="settings-card"><h3>Пока нет подключённых интеграций</h3><p class="muted">Discored пока не поддерживает подключение Discord-ботов, вебхуков и внешних приложений. Поэтому здесь нет кнопок, которые выглядели бы рабочими, но ничего не делали.</p></div>';
+ }else if(tab==="emojis"||tab==="stickers"){
+  const label=tab==="emojis"?"эмодзи":"стикеры";
+  body='<h2>'+(tab==="emojis"?"Эмодзи":"Стикеры")+'</h2><p class="muted">Персонализация сервера.</p><div class="settings-card"><h3>Загрузка '+label+' пока недоступна</h3><p class="muted">В Discored ещё нет хранилища пользовательских '+label+' и пикера для их использования в сообщениях.</p></div>';
+ }else if(tab==="community"){
+  body='<h2>Настройки сообщества</h2><p class="muted">Инструменты для больших открытых сообществ.</p><div class="settings-card"><h3>Функции сообщества ещё не подключены</h3><p class="muted">Система Onboarding, экран приветствия, правила при вступлении и публичное обнаружение серверов пока отсутствуют. Обычные серверы и приглашения продолжают работать как раньше.</p></div>';
  }else if(tab==="channels"){
   const categories=currentServer.categories||[],channels=currentServer.channels||[];
   body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
@@ -1303,7 +1332,7 @@ function renderServerSettingsTab(tab){
  showSettingsScreen("Настройки сервера","НАСТРОЙКИ СЕРВЕРА",nav,'<section class="settings-content">'+body+'</section>');
  $("settingsNav").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
  if(tab==="overview"){
-  $("serverVerification").value=data.verification_level||"none";$("serverNotifications").value=data.default_notifications||"all";
+  
   setServerIcon($("serverSettingIcon"),{name:data.name,icon_url:data.icon_url});
   loadProtectedImage(data.banner_url,$("serverBannerPreview"));
   $("removeServerIcon").onclick=async()=>{
@@ -1321,8 +1350,8 @@ function renderServerSettingsTab(tab){
    try{
     await api("/api/servers/"+data.id+"/settings",{method:"PATCH",body:JSON.stringify({
      name:$("serverSettingName").value.trim(),description:$("serverSettingDescription").value.trim(),
-     verification_level:$("serverVerification").value,default_notifications:$("serverNotifications").value,
-     allow_member_invites:$("serverAllowInvites").checked
+     verification_level:data.verification_level||"none",default_notifications:data.default_notifications||"all",
+     allow_member_invites:!!data.allow_member_invites
     })});
     const iconFile=$("serverSettingIconFile").files[0],bannerFile=$("serverSettingBannerFile").files[0];
     if(iconFile)await uploadImage("/api/servers/"+data.id+"/icon",iconFile);
@@ -1330,6 +1359,51 @@ function renderServerSettingsTab(tab){
     await loadServers();closeSettingsScreen();await openServer(data.id);toast("Настройки сервера сохранены");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
+ }else if(tab==="roles"){
+  $("openMembersFromRoles").onclick=()=>renderServerSettingsTab("members");
+ }else if(tab==="safety"){
+  $("serverVerification").value=data.verification_level||"none";
+  $("serverNotifications").value=data.default_notifications||"all";
+  $("serverAllowInvites").checked=!!data.allow_member_invites;
+  $("saveServerSafety").onclick=async()=>{
+   const button=$("saveServerSafety");button.disabled=true;
+   try{
+    await api("/api/servers/"+data.id+"/settings",{method:"PATCH",body:JSON.stringify({
+     name:data.name,description:data.description||"",
+     verification_level:$("serverVerification").value,
+     default_notifications:$("serverNotifications").value,
+     allow_member_invites:$("serverAllowInvites").checked
+    })});
+    await openServer(data.id);await openServerSettings("safety");toast("Настройки безопасности сохранены");
+   }catch(e){toast(e.message,true);button.disabled=false;}
+  };
+ }else if(tab==="bans"){
+  (async()=>{
+   const list=$("serverBansList");if(!list)return;
+   try{
+    const rows=await api("/api/servers/"+data.id+"/bans");
+    if(!rows.length){list.innerHTML='<div class="settings-card muted">В бан-листе пока никого нет.</div>';return;}
+    list.innerHTML=rows.map(row=>'<div class="settings-list-row"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="grow"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+' · '+esc(row.reason||"Причина не указана")+'</small><small>Добавлен: '+new Date(row.created_at).toLocaleString()+(row.expires_at?' · До: '+new Date(row.expires_at).toLocaleString():' · Без срока')+'</small></div><button class="secondary" data-unban-user="'+row.user.id+'">Разблокировать</button></div>').join("");
+    list.querySelectorAll("[data-unban-user]").forEach(button=>button.onclick=async()=>{
+     const targetId=Number(button.dataset.unbanUser);
+     if(!await confirmAction("Снять блокировку?","Пользователь снова сможет присоединиться к серверу.","Разблокировать"))return;
+     try{await api("/api/servers/"+data.id+"/members/"+targetId+"/moderation",{method:"POST",body:JSON.stringify({action:"unban",reason:""})});await openServerSettings("bans");toast("Блокировка снята");}
+     catch(e){toast(e.message,true);}
+    });
+   }catch(e){list.innerHTML='<div class="settings-card muted">'+esc(e.message)+'</div>';}
+  })();
+ }else if(tab==="audit"){
+  (async()=>{
+   const list=$("serverAuditList");if(!list)return;
+   try{
+    const rows=await api("/api/servers/"+data.id+"/moderation");
+    const labels={warn:"Предупреждение",timeout:"Тайм-аут",kick:"Исключение",ban:"Блокировка",unban:"Снятие блокировки"};
+    if(!rows.length){list.innerHTML='<div class="settings-card muted">Действий модерации пока нет.</div>';return;}
+    list.innerHTML=rows.map(row=>'<div class="settings-list-row"><div class="grow"><b>'+esc(labels[row.action]||row.action)+' · '+esc(row.target?.display_name||"Пользователь")+'</b><small>Модератор: '+esc(row.actor?.display_name||"Неизвестно")+' · '+new Date(row.created_at).toLocaleString()+'</small><small>'+esc(row.reason||"Причина не указана")+(row.expires_at?' · До: '+new Date(row.expires_at).toLocaleString():'')+'</small></div></div>').join("");
+   }catch(e){list.innerHTML='<div class="settings-card muted">'+esc(e.message)+'</div>';}
+  })();
+ }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"||tab==="community"){
+  // informational pages only; these features are not connected in this build
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
