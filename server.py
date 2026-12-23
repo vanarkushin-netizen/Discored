@@ -722,7 +722,56 @@ SHOP_CATALOG = [
     ("plate_synth", "Synthwave", "Фиолетово-розовая неоновая табличка.", "nameplate", 650, "epic", "synth", False),
     ("nitro_frame", "Nitro: Премиум-контур", "Эксклюзивная рамка профиля для Nitro.", "profile_frame", 0, "legendary", "nitro", True),
     ("nitro_effect", "Nitro: Гиперпространство", "Особый эффект профиля для Nitro.", "profile_effect", 0, "legendary", "hyper", True),
-    ("nitro_plate", "Nitro: Импульс", "Премиальная табличка имени.", "nameplate", 0, "legendary", "impulse", True),
+    ("nitro_plate", "Nitro: Импульс", "Премиальная табличка имени.", "nameplate", 0, "legendary", "impulse", True),    ("avatar_blizzard", "Ледяной вихрь", "Холодные искры вокруг аватара.", "avatar_decoration", 780, "epic", "blizzard", False),
+    ("avatar_firefly", "Светлячки", "Мягкие светящиеся огоньки.", "avatar_decoration", 620, "rare", "firefly", False),
+    ("avatar_ruby", "Рубиновая корона", "Красные драгоценные акценты.", "avatar_decoration", 990, "legendary", "ruby", False),
+    ("avatar_cyber", "Кибер-импульс", "Неоновая кибернетическая окантовка.", "avatar_decoration", 850, "epic", "cyber", False),
+    ("frame_moonlight", "Лунный свет", "Серебристая рамка профиля.", "profile_frame", 880, "epic", "moonlight", False),
+    ("frame_sakura", "Сакура", "Розовая рамка с лепестками.", "profile_frame", 940, "epic", "sakura", False),
+    ("frame_starlight", "Звёздный свет", "Рамка с небесными искрами.", "profile_frame", 1050, "legendary", "starlight", False),
+    ("effect_wave", "Волна света", "Переливающийся эффект профиля.", "profile_effect", 740, "rare", "wave", False),
+    ("effect_sparks", "Искры", "Светящиеся частицы при просмотре профиля.", "profile_effect", 820, "epic", "sparks", False),
+    ("plate_holo", "Голография", "Переливающаяся табличка имени.", "nameplate", 760, "epic", "holo", False),
+    ("plate_pulse", "Пульс", "Тонкий неоновый акцент имени.", "nameplate", 520, "rare", "pulse", False),
+    ("orbs_celestial", "Celestial Halo", "Эксклюзивное небесное украшение за орбсы.", "avatar_decoration", 1350, "legendary", "celestial", False),
+    ("orbs_meteor", "Meteor Trail", "Эксклюзивный след метеора.", "profile_effect", 1550, "legendary", "meteor", False),
+    ("orbs_aurora", "Aurora Frame", "Эксклюзивная рамка сияния.", "profile_frame", 1450, "legendary", "aurora", False),
+]
+
+
+ORBS_EXCLUSIVE_SLUGS = {"orbs_celestial", "orbs_meteor", "orbs_aurora"}
+
+SHOP_STYLE_META = {
+    "aurora": {"color": "green", "theme": "nature"}, "ember": {"color": "red", "theme": "dark"},
+    "nebula": {"color": "purple", "theme": "space"}, "royal": {"color": "gold", "theme": "dark"},
+    "neon": {"color": "cyan", "theme": "cyber"}, "orbit": {"color": "blue", "theme": "space"},
+    "flora": {"color": "pink", "theme": "cute"}, "crystal": {"color": "blue", "theme": "fantasy"},
+    "stars": {"color": "purple", "theme": "space"}, "glitch": {"color": "pink", "theme": "cyber"},
+    "sakura": {"color": "pink", "theme": "anime"}, "comet": {"color": "blue", "theme": "space"},
+    "ice": {"color": "blue", "theme": "nature"}, "gold": {"color": "gold", "theme": "fantasy"},
+    "synth": {"color": "pink", "theme": "cyber"}, "hyper": {"color": "purple", "theme": "cyber"},
+    "impulse": {"color": "pink", "theme": "cyber"}, "blizzard": {"color": "blue", "theme": "nature"},
+    "firefly": {"color": "green", "theme": "nature"}, "ruby": {"color": "red", "theme": "fantasy"},
+    "cyber": {"color": "cyan", "theme": "cyber"}, "moonlight": {"color": "purple", "theme": "fantasy"},
+    "starlight": {"color": "purple", "theme": "space"}, "wave": {"color": "cyan", "theme": "nature"},
+    "sparks": {"color": "gold", "theme": "fantasy"}, "holo": {"color": "pink", "theme": "cyber"},
+    "pulse": {"color": "cyan", "theme": "cyber"}, "celestial": {"color": "purple", "theme": "space"},
+    "meteor": {"color": "orange", "theme": "space"},
+}
+
+SHOP_BUNDLES = [
+    {"slug": "nebula_bundle", "title": "Nebula Collection",
+     "description": "Космическое украшение аватара, рамка и эффект профиля.",
+     "items": ["avatar_orbit", "frame_nebula", "effect_stars"], "price": 1650,
+     "original_price": 2000, "theme": "space"},
+    {"slug": "sakura_bundle", "title": "Sakura Collection",
+     "description": "Цветочное оформление для всего профиля.",
+     "items": ["avatar_flora", "effect_sakura", "plate_synth"], "price": 1450,
+     "original_price": 1750, "theme": "anime"},
+    {"slug": "royal_bundle", "title": "Royal Collection",
+     "description": "Золотая рамка, украшение и табличка имени.",
+     "items": ["frame_royal", "avatar_crystal", "plate_gold"], "price": 1950,
+     "original_price": 2400, "theme": "fantasy"},
 ]
 
 
@@ -825,8 +874,23 @@ def store_snapshot(db: Session, user: User) -> dict:
             "slug": item.slug, "title": item.title, "description": item.description,
             "kind": item.kind, "price": item.price, "rarity": item.rarity,
             "style": item.style_key, "nitro_only": item.nitro_only,
+            "orbs_eligible": not item.nitro_only,
+            "orbs_exclusive": item.slug in ORBS_EXCLUSIVE_SLUGS,
+            "color": SHOP_STYLE_META.get(item.style_key, {}).get("color", "purple"),
+            "theme": SHOP_STYLE_META.get(item.style_key, {}).get("theme", "fantasy"),
+            "is_new": item.slug in {"avatar_blizzard", "avatar_firefly", "avatar_ruby", "avatar_cyber", "frame_moonlight", "frame_sakura", "frame_starlight", "effect_wave", "effect_sparks", "plate_holo", "plate_pulse"},
             "owned": item.slug in owned, "equipped": equipped.get(item.kind) == item.slug,
         } for item in items],
+        "bundles": [{
+            **bundle,
+            "owned_count": sum(1 for slug in bundle["items"] if slug in owned),
+            "owned": all(slug in owned for slug in bundle["items"]),
+            "partially_owned": any(slug in owned for slug in bundle["items"]) and not all(slug in owned for slug in bundle["items"]),
+            "items_info": [{
+                "slug": item.slug, "title": item.title, "kind": item.kind,
+                "style": item.style_key, "nitro_only": item.nitro_only,
+            } for slug in bundle["items"] if (item := db.get(CosmeticItem, slug)) is not None],
+        } for bundle in SHOP_BUNDLES],
         "transactions": [{
             "id": row.id, "amount": row.amount, "balance_after": row.balance_after,
             "kind": row.kind, "description": row.description,
