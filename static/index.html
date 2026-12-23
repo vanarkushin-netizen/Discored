@@ -1154,10 +1154,12 @@ function addMessage(item){
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
  const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">'+(currentChannel?.type==="forum"?"Обсуждение":"Ветка")+'</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
+  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'">↩ Ответить</button><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">'+(currentChannel?.type==="forum"?"Обсуждение":"Ветка")+'</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
   box.appendChild(el);
   bindMessageSpoilers(el);loadCustomAssetImages(el);
   el.oncontextmenu=event=>showContextMenu(event,[
+   {id:"reply",label:"Ответить цитатой",icon:"↩",action:()=>replyToMessage(item)},
+   {id:"copy",label:"Скопировать текст",icon:"▣",action:()=>copyText(item.content)},
    {id:"react",label:"Добавить реакцию",icon:svgIcon("smile",15),action:()=>reactToMessage(item.id)},
    {id:"thread",label:"Открыть ветку",icon:svgIcon("chat",15),action:()=>openMessageThread(item.id)},
    {id:"save",label:"Сохранить сообщение",icon:svgIcon("bookmark",15),action:()=>saveMessage(item.id)},
@@ -1167,9 +1169,10 @@ function addMessage(item){
   ]);
   bindProfileLinks(el);
   renderMessageAttachments(item,el.querySelector(".msg-body"));
+  el.querySelector('[data-reply]').onclick=()=>replyToMessage(item);
   el.querySelector('[data-react]').onclick=()=>reactToMessage(item.id);
   el.querySelector('[data-edit]')?.addEventListener('click',()=>editMessage(item));
-  el.querySelector('[data-delete]').onclick=()=>deleteMessage(item.id);
+  el.querySelector('[data-delete]')?.addEventListener('click',()=>deleteMessage(item.id));
   el.querySelector('[data-pin]').onclick=()=>pinMessage(item.id);
   el.querySelector('[data-save]').onclick=()=>saveMessage(item.id);
   el.querySelector('[data-thread]').onclick=()=>openMessageThread(item.id);
@@ -2409,6 +2412,14 @@ function quoteLastMessage(){
  if(!last){toast("В этой переписке пока нет сообщений",true);return;}
  insertComposerText("messageInput","> "+last.innerText.trim().split("\n").join("\n> ")+"\n");
  $("messageInput")?.focus();
+}
+function replyToMessage(item){
+ const name=item?.author?.display_name||"Участник";
+ const text=String(item?.content||"").trim();
+ if(!text){toast("В сообщении нет текста для цитаты",true);return;}
+ const quote="> "+name+":\n> "+text.split("\n").join("\n> ")+"\n\n";
+ if(!$("messageInput")){toast("Открой текстовый или личный чат",true);return;}
+ insertComposerText("messageInput",quote);$("messageInput").focus();
 }
 function copyLastMessage(){
  const last=document.querySelector("#messages .msg:last-child .msg-text");
