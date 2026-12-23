@@ -3784,8 +3784,29 @@ async function refreshNotificationBadge(){
   }else if(badge)badge.remove();
  }catch(error){}
 }
+function presenceStatusLabel(status){return ({online:"В сети",idle:"Не активен",dnd:"Не беспокоить",invisible:"Невидимый",offline:"Не в сети"})[status]||"Не в сети";}
+function syncPresenceUI(){
+ const status=presenceConnected?myPresenceStatus:"offline",button=$("selfStatusButton"),avatar=$("selfAvatar");
+ if(button){button.dataset.status=status;button.title="Статус: "+presenceStatusLabel(status);button.setAttribute("aria-label","Изменить статус. Сейчас: "+presenceStatusLabel(status));}
+ if(avatar){avatar.dataset.presenceStatus=status;avatar.title="Твой статус: "+presenceStatusLabel(status);}
+}
+function openPresenceStatusMenu(){
+ const options=[["online","В сети","Тебя видно как доступного"],["idle","Не активен","Показывает, что ты отошёл"],["dnd","Не беспокоить","Показывает, что ты занят"],["invisible","Невидимый","Для других ты будешь не в сети"]];
+ showModal("Статус",'<div class="presence-status-list">'+options.map(([id,label,hint])=>'<button type="button" class="presence-status-option '+(myPresenceStatus===id?"selected":"")+'" data-presence-status="'+id+'"><span class="presence-status-dot '+id+'"></span><span><b>'+label+'</b><small>'+hint+'</small></span><span class="presence-status-check">'+(myPresenceStatus===id?"✓":"")+'</span></button>').join("")+'</div>');
+ $("modalBody").querySelectorAll("[data-presence-status]").forEach(button=>button.onclick=()=>setPresenceStatus(button.dataset.presenceStatus));
+}
+async function setPresenceStatus(status){
+ try{
+  const result=await api("/api/presence/status",{method:"PATCH",body:JSON.stringify({status})});
+  myPresenceStatus=result.presence_status||status;presenceConnected=true;syncPresenceUI();closeModal();
+  await refreshOnlineFriends();toast("Статус изменён: "+presenceStatusLabel(myPresenceStatus));
+ }catch(error){toast(error.message,true);}
+}
 async function sendPresenceHeartbeat(){
- try{await api("/api/presence/heartbeat");}catch(error){}
+ try{
+  const result=await api("/api/presence/heartbeat");presenceConnected=true;
+  myPresenceStatus=result.presence_status||myPresenceStatus;syncPresenceUI();return result;
+ }catch(error){presenceConnected=false;syncPresenceUI();console.warn("Discored presence heartbeat failed:",error);return null;}
 }
 async function refreshOnlineFriends(){
  try{
@@ -3804,9 +3825,16 @@ async function refreshOnlineFriends(){
 }
 function startPresence(){
  if(window.presenceTimer)clearInterval(window.presenceTimer);
- sendPresenceHeartbeat();
- refreshNotificationBadge();
- window.presenceTimer=setInterval(async()=>{await sendPresenceHeartbeat();await refreshOnlineFriends();await refreshNotificationBadge();},25000);
+ sendPresenceHeartbeat();refreshOnlineFriends();refreshNotificationBadge();
+ if(!window.discoredPresenceEventsBound){
+  const refreshVisiblePresence=()=>{if(token&&document.visibilityState==="visible"){sendPresenceHeartbeat();refreshOnlineFriends();}};
+  document.addEventListener("visibilitychange",refreshVisiblePresence);
+  window.addEventListener("focus",refreshVisiblePresence);
+  window.addEventListener("pageshow",refreshVisiblePresence);
+  window.addEventListener("online",refreshVisiblePresence);
+  window.discoredPresenceEventsBound=true;
+ }
+ window.presenceTimer=setInterval(async()=>{await sendPresenceHeartbeat();await refreshOnlineFriends();await refreshNotificationBadge();},20000);
 }
 async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
