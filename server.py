@@ -1754,8 +1754,12 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
             User.username.in_(mentioned_names),
             User.id != user.id,
         )).all()
+        muted_user_ids = set(db.scalars(select(ChannelMute.user_id).where(
+            ChannelMute.channel_id == channel_id, ChannelMute.muted.is_(True)
+        )).all())
         for mentioned in mentioned_users:
-            notify_user(db, mentioned.id, "mention", "Тебя упомянули", content[:180], f"/?server={channel.community_id}&channel={channel_id}&message={message.id}")
+            if mentioned.id not in muted_user_ids:
+                notify_user(db, mentioned.id, "mention", "Тебя упомянули", content[:180], f"/?server={channel.community_id}&channel={channel_id}&message={message.id}")
         if mentioned_users:
             db.commit()
     payload = message_payload(message, user, db)
@@ -1922,6 +1926,19 @@ def permission_override_payload(db: Session, model, resource_field, resource_id:
     return [{"target_type": row.target_type, "target_id": row.target_id, "permission": row.permission, "effect": row.effect} for row in rows]
 
 
+def validate_permission_target(db: Session, community_id: int, body: ChannelPermissionBody):
+    if body.target_type != "user":
+        return
+    try:
+        target_id = int(body.target_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Некорректный ID участника")
+    if target_id <= 0 or not db.scalar(select(Membership.id).where(
+        Membership.community_id == community_id, Membership.user_id == target_id
+    )):
+        raise HTTPException(status_code=404, detail="Участник не найден на сервере")
+
+
 def upsert_permission_override(db: Session, model, resource_field, resource_id: int, body: ChannelPermissionBody):
     if body.permission not in CHANNEL_PERMISSION_LABELS:
         raise HTTPException(status_code=400, detail="Неизвестное право доступа")
@@ -1958,7 +1975,7 @@ def get_channel_permissions(channel_id: int, db: Session = Depends(get_db), user
     return {
         "channel_id": channel_id, "category_id": category_id,
         "is_private": channel_is_private(db, channel_id),
-        "synced": bool(category_id and not db.scalar(select(ChannelPermissionOverride.id).where(ChannelPermissionOverride.channel_id == channel_id))),
+        "synced": bool(category_id and not channel_is_private(db, channel_id) and not db.scalar(select(ChannelPermissionOverride.id).where(ChannelPermissionOverride.channel_id == channel_id))),
         "overrides": permission_override_payload(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id),
         "permissions": CHANNEL_PERMISSION_LABELS,
         "roles": [{"id": role, "name": name} for role, name in (
@@ -1981,12 +1998,7 @@ def update_channel_permission(channel_id: int, body: ChannelPermissionBody, db: 
     membership = require_channel_manager(db, channel, user)
     if not can_manage(membership) and not channel_permission_allowed(db, channel, membership, user.id, "manage_permissions"):
         raise HTTPException(status_code=403, detail="Недостаточно прав для изменения разрешений")
-    if body.target_type == "user":
-        target_id = int(body.target_id)
-        if not db.scalar(select(Membership.id).where(
-            Membership.community_id == channel.community_id, Membership.user_id == target_id
-        )):
-            raise HTTPException(status_code=404, detail="Участник не найден на сервере")
+    validate_permission_target(db, channel.community_id, body)
     upsert_permission_override(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id, body)
     db.commit()
     return {"ok": True, "overrides": permission_override_payload(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id)}
@@ -2057,12 +2069,7 @@ def update_category_permission(category_id: int, body: ChannelPermissionBody, db
     membership = membership_for(db, category.community_id, user.id)
     if not can_manage(membership):
         raise HTTPException(status_code=403, detail="Управлять правами категории могут владелец и администраторы")
-    if body.target_type == "user":
-        target_id = int(body.target_id)
-        if not db.scalar(select(Membership.id).where(
-            Membership.community_id == category.community_id, Membership.user_id == target_id
-        )):
-            raise HTTPException(status_code=404, detail="Участник не найден на сервере")
+    validate_permission_target(db, category.community_id, body)
     upsert_permission_override(db, CategoryPermissionOverride, CategoryPermissionOverride.category_id, category_id, body)
     db.commit()
     return {"ok": True, "overrides": permission_override_payload(db, CategoryPermissionOverride, CategoryPermissionOverride.category_id, category_id)}
