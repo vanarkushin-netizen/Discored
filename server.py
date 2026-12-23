@@ -165,6 +165,17 @@ class UserSettings(Base):
     reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class UserAccountSettings(Base):
+    __tablename__ = "discored_user_account_settings"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[Optional[str]] = mapped_column(String(254), unique=True, nullable=True, index=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    dm_privacy: Mapped[str] = mapped_column(String(24), default="friends_servers")
+    profile_visibility: Mapped[str] = mapped_column(String(24), default="friends_servers")
+    allow_friend_requests: Mapped[bool] = mapped_column(Boolean, default=True)
+    share_activity: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class CommunitySettings(Base):
     __tablename__ = "discored_community_settings"
     community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), primary_key=True)
@@ -576,6 +587,48 @@ def user_payload(user: User) -> dict:
     }
 
 
+def get_user_account_settings(db: Session, user_id: int) -> UserAccountSettings:
+    settings = db.get(UserAccountSettings, user_id)
+    if settings is None:
+        settings = UserAccountSettings(user_id=user_id)
+        db.add(settings)
+        db.flush()
+    return settings
+
+
+def are_users_friends(db: Session, first_user_id: int, second_user_id: int) -> bool:
+    if first_user_id == second_user_id:
+        return True
+    return bool(db.scalar(select(FriendRequest.id).where(
+        FriendRequest.status == "accepted",
+        or_(
+            (FriendRequest.sender_id == first_user_id) & (FriendRequest.recipient_id == second_user_id),
+            (FriendRequest.sender_id == second_user_id) & (FriendRequest.recipient_id == first_user_id),
+        ),
+    ).limit(1)))
+
+
+def share_server(db: Session, first_user_id: int, second_user_id: int) -> bool:
+    first_server_ids = select(Membership.community_id).where(Membership.user_id == first_user_id)
+    return bool(db.scalar(select(Membership.id).where(
+        Membership.user_id == second_user_id,
+        Membership.community_id.in_(first_server_ids),
+    ).limit(1)))
+
+
+def can_send_direct_message(db: Session, sender_id: int, recipient_id: int) -> bool:
+    if sender_id == recipient_id or blocked_either_way(db, sender_id, recipient_id):
+        return False
+    preferences = get_user_account_settings(db, recipient_id)
+    if preferences.dm_privacy == "everyone":
+        return True
+    if are_users_friends(db, sender_id, recipient_id):
+        return True
+    if preferences.dm_privacy == "friends_servers":
+        return share_server(db, sender_id, recipient_id)
+    return False
+
+
 def attachment_payload(item: Attachment) -> dict:
     return {
         "id": item.id, "filename": item.filename, "content_type": item.content_type,
@@ -806,14 +859,28 @@ def clean_channel_name(value: str) -> str:
 
 
 class RegisterBody(BaseModel):
-    username: str = Field(min_length=3, max_length=24, pattern=r"^[a-zA-Z0-9_]+$")
-    display_name: str = Field(min_length=1, max_length=40)
+    email: str = Field(min_length=6, max_length=254)
+    username: str = Field(min_length=2, max_length=24, pattern=r"^[a-zA-Z0-9._]+$")
+    display_name: str = Field(min_length=1, max_length=32)
     password: str = Field(min_length=8, max_length=128)
 
 
 class LoginBody(BaseModel):
-    login: str = Field(min_length=3, max_length=40)
+    login: str = Field(min_length=2, max_length=254)
     password: str = Field(min_length=8, max_length=128)
+
+
+class AccountUpdateBody(BaseModel):
+    email: str = Field(min_length=6, max_length=254)
+    username: str = Field(min_length=2, max_length=24, pattern=r"^[a-zA-Z0-9._]+$")
+    current_password: str = Field(min_length=8, max_length=128)
+
+
+class PrivacySettingsBody(BaseModel):
+    dm_privacy: str = Field(pattern=r"^(everyone|friends_servers|friends_only)$")
+    profile_visibility: str = Field(pattern=r"^(friends_servers|friends_only)$")
+    allow_friend_requests: bool = True
+    share_activity: bool = True
 
 
 class CommunityBody(BaseModel):
@@ -1098,17 +1165,26 @@ def health():
 
 @app.post("/api/auth/register")
 def register(body: RegisterBody, db: Session = Depends(get_db)):
-    username = body.username.lower()
+    username = body.username.strip().lower()
+    email = body.email.strip().lower()
+    if username.startswith(".") or username.endswith(".") or ".." in username:
+        raise HTTPException(status_code=422, detail="Имя пользователя не может начинаться/заканчиваться точкой или содержать две точки подряд")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}", email):
+        raise HTTPException(status_code=422, detail="Укажи корректный адрес электронной почты")
     if db.scalar(select(User.id).where(User.username == username)):
         raise HTTPException(status_code=409, detail="Это имя пользователя уже занято")
+    if db.scalar(select(UserAccountSettings.user_id).where(UserAccountSettings.email == email)):
+        raise HTTPException(status_code=409, detail="Этот адрес электронной почты уже используется")
     user = User(username=username, display_name=body.display_name.strip(), password_hash=hash_password(body.password))
     db.add(user)
     try:
+        db.flush()
+        db.add(UserAccountSettings(user_id=user.id, email=email, email_verified=False))
         db.commit()
         db.refresh(user)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Это имя пользователя уже занято")
+        raise HTTPException(status_code=409, detail="Имя пользователя или электронная почта уже заняты")
     return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user)}
 
 
@@ -1116,14 +1192,97 @@ def register(body: RegisterBody, db: Session = Depends(get_db)):
 def login(body: LoginBody, db: Session = Depends(get_db)):
     login_value = body.login.strip().lower()
     user = db.scalar(select(User).where(User.username == login_value))
+    if user is None and "@" in login_value:
+        account = db.scalar(select(UserAccountSettings).where(UserAccountSettings.email == login_value))
+        user = db.get(User, account.user_id) if account else None
     if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+        raise HTTPException(status_code=401, detail="Неверный логин/email или пароль")
     return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user)}
 
 
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
     return user_payload(user)
+
+
+@app.get("/api/me/account")
+def get_my_account(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    settings = get_user_account_settings(db, user.id)
+    db.commit()
+    return {
+        "username": user.username,
+        "email": settings.email,
+        "email_verified": settings.email_verified,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
+
+
+@app.put("/api/me/account")
+def update_my_account(body: AccountUpdateBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Текущий пароль указан неверно")
+    username = body.username.strip().lower()
+    email = body.email.strip().lower()
+    if username.startswith(".") or username.endswith(".") or ".." in username:
+        raise HTTPException(status_code=422, detail="Имя пользователя не может начинаться/заканчиваться точкой или содержать две точки подряд")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}", email):
+        raise HTTPException(status_code=422, detail="Укажи корректный адрес электронной почты")
+    duplicate_username = db.scalar(select(User.id).where(User.username == username, User.id != user.id))
+    duplicate_email = db.scalar(select(UserAccountSettings.user_id).where(
+        UserAccountSettings.email == email, UserAccountSettings.user_id != user.id
+    ))
+    if duplicate_username:
+        raise HTTPException(status_code=409, detail="Это имя пользователя уже занято")
+    if duplicate_email:
+        raise HTTPException(status_code=409, detail="Этот адрес электронной почты уже используется")
+    settings = get_user_account_settings(db, user.id)
+    changed_email = settings.email != email
+    user.username = username
+    settings.email = email
+    if changed_email:
+        settings.email_verified = False
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Имя пользователя или электронная почта уже заняты")
+    db.refresh(user)
+    return {
+        "user": user_payload(user),
+        "account": {
+            "username": user.username, "email": settings.email,
+            "email_verified": settings.email_verified,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+        },
+    }
+
+
+@app.get("/api/me/privacy")
+def get_my_privacy(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    settings = get_user_account_settings(db, user.id)
+    db.commit()
+    return {
+        "dm_privacy": settings.dm_privacy,
+        "profile_visibility": settings.profile_visibility,
+        "allow_friend_requests": settings.allow_friend_requests,
+        "share_activity": settings.share_activity,
+    }
+
+
+@app.put("/api/me/privacy")
+def update_my_privacy(body: PrivacySettingsBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    settings = get_user_account_settings(db, user.id)
+    settings.dm_privacy = body.dm_privacy
+    settings.profile_visibility = body.profile_visibility
+    settings.allow_friend_requests = body.allow_friend_requests
+    settings.share_activity = body.share_activity
+    db.commit()
+    return {
+        "dm_privacy": settings.dm_privacy,
+        "profile_visibility": settings.profile_visibility,
+        "allow_friend_requests": settings.allow_friend_requests,
+        "share_activity": settings.share_activity,
+    }
 
 
 @app.get("/api/me/banner")
@@ -1307,9 +1466,24 @@ def public_user_profile(target_user_id: int, db: Session = Depends(get_db), user
     target = db.get(User, target_user_id)
     if not target:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    preferences = get_user_account_settings(db, target.id)
+    is_friend = are_users_friends(db, user.id, target.id)
+    is_shared = share_server(db, user.id, target.id)
+    can_see_full_profile = (
+        user.id == target.id
+        or is_friend
+        or (preferences.profile_visibility == "friends_servers" and is_shared)
+    )
     payload = user_payload(target)
+    payload["profile_private"] = not can_see_full_profile
+    if not can_see_full_profile:
+        payload["bio"] = ""
+        payload["status"] = ""
+    if not preferences.share_activity:
+        payload["status"] = ""
     media = db.get(ProfileMedia, target.id)
-    payload["banner_url"] = f"/api/attachments/{media.banner_attachment_id}" if media and media.banner_attachment_id else None
+    payload["banner_url"] = f"/api/attachments/{media.banner_attachment_id}" if media and media.banner_attachment_id and can_see_full_profile else None
+    db.commit()
     return payload
 
 
@@ -2456,8 +2630,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
 async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id or not db.get(User, other_user_id):
         raise HTTPException(status_code=404, detail="Получатель не найден")
-    if blocked_either_way(db, user.id, other_user_id):
-        raise HTTPException(status_code=403, detail="Нельзя отправлять файлы из-за блокировки")
+    if not can_send_direct_message(db, user.id, other_user_id):
+        raise HTTPException(status_code=403, detail="Настройки конфиденциальности получателя не разрешают отправлять ему файлы")
     data, content_type = await read_verified_upload(file, image_only=False)
     item = Attachment(
         owner_id=user.id, purpose="dm", filename=safe_filename(file.filename),
@@ -2473,6 +2647,8 @@ async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...),
 
 @app.get("/api/dms/{other_user_id}")
 def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if other_user_id == user.id:
+        raise HTTPException(status_code=404, detail="Нельзя открыть личный чат с самим собой")
     other = db.get(User, other_user_id)
     if not other:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
@@ -2493,8 +2669,8 @@ def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depen
 def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id or not db.get(User, other_user_id):
         raise HTTPException(status_code=404, detail="Получатель не найден")
-    if blocked_either_way(db, user.id, other_user_id):
-        raise HTTPException(status_code=403, detail="Нельзя отправить сообщение: один из пользователей заблокировал другого")
+    if not can_send_direct_message(db, user.id, other_user_id):
+        raise HTTPException(status_code=403, detail="Настройки конфиденциальности получателя не разрешают новые личные сообщения")
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
@@ -3565,7 +3741,8 @@ def list_friends(db: Session = Depends(get_db), user: User = Depends(current_use
 def send_friend_request(target_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if target_user_id == user.id:
         raise HTTPException(status_code=400, detail="Нельзя добавить самого себя")
-    if not db.get(User, target_user_id):
+    target_user = db.get(User, target_user_id)
+    if not target_user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
     existing = db.scalar(select(FriendRequest).where(
         or_(
@@ -3581,6 +3758,8 @@ def send_friend_request(target_user_id: int, db: Session = Depends(get_db), user
             db.commit()
             return {"ok": True, "status": "accepted"}
         raise HTTPException(status_code=409, detail="Заявка уже отправлена")
+    if not get_user_account_settings(db, target_user_id).allow_friend_requests:
+        raise HTTPException(status_code=403, detail="Этот пользователь отключил новые заявки в друзья")
     db.add(FriendRequest(sender_id=user.id, recipient_id=target_user_id))
     notify_user(db, target_user_id, "friend_request", "Новая заявка в друзья", f"@{user.username} хочет добавить тебя в друзья", "")
     db.commit()
