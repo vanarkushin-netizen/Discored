@@ -515,7 +515,7 @@ $("authForm").onsubmit=async e=>{
  }catch(err){$("authError").textContent=err.message;}finally{$("authSubmit").disabled=false;}
 };
 $("logoutButton").onclick=logout;
-function logout(){if(socket)socket.close();if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");}
+function logout(){if(socket)socket.close();if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;accountInfo=null;privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");setAuthMode("login");}
 async function boot(){
  if(!token){$("auth").classList.remove("hidden");$("app").classList.add("hidden");setAuthMode("login");return;}
  try{me=await api("/api/me");await enterApp();}catch(e){logout();}
@@ -541,6 +541,10 @@ function setAvatar(el, person){
  }
 }
 function renderDMList(){
+ if(me){
+  const cleaned=dmContacts.filter(person=>Number(person.id)!==Number(me.id));
+  if(cleaned.length!==dmContacts.length){dmContacts=cleaned;localStorage.setItem("discored_dms",JSON.stringify(dmContacts));}
+ }
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+dmContacts.length+'</span>';
  $("sideList").innerHTML=dmContacts.map(u=>'<button class="channel-row dm-row" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("")||'<div class="members-empty">Здесь появятся твои личные чаты.</div>';
  dmContacts.forEach(person=>{const el=$("sideList").querySelector('[data-dm-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
@@ -2305,17 +2309,19 @@ function bindProfileLinks(root){
  root.querySelectorAll("[data-profile-user]").forEach(button=>button.onclick=()=>showUserProfile(Number(button.dataset.profileUser)));
 }
 async function showUserProfile(userId){
+ if(me&&Number(userId)===Number(me.id)){await openProfileSettings("profile");return;}
  try{
   const profile=await api("/api/users/"+userId+"/profile");
   const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("ru-RU"):"—";
-  showModal("Профиль пользователя",'<div class="profile-banner" id="viewProfileBanner"></div><div style="display:flex;align-items:center;gap:12px;margin:12px 0"><div class="avatar" id="viewProfileAvatar">'+esc(initial(profile.display_name))+'</div><div><b>'+esc(profile.display_name)+'</b><div class="muted">@'+esc(profile.username)+'</div></div></div><p>'+esc(profile.bio||"Пользователь пока ничего не рассказал о себе.")+'</p><p class="muted">Статус: '+esc(profile.status||"Не указан")+' · В Discored с '+esc(joined)+'</p><div class="modal-actions"><button class="secondary" id="profileAddFriend">Добавить в друзья</button><button class="secondary" id="profileBlockUser">Заблокировать</button><button class="primary" id="profileSendMessage">Написать</button></div>');
+  const profileDetails=profile.profile_private?'<div class="settings-card"><b>Профиль закрыт</b><p class="muted">Подробности профиля видны только друзьям или участникам общих серверов.</p></div>':'<p>'+esc(profile.bio||"Пользователь пока ничего не рассказал о себе.")+'</p><p class="muted">Статус: '+esc(profile.status||"Не указан")+'</p>';
+  showModal("Профиль пользователя",'<div class="profile-banner" id="viewProfileBanner"></div><div style="display:flex;align-items:center;gap:12px;margin:12px 0"><div class="avatar" id="viewProfileAvatar">'+esc(initial(profile.display_name))+'</div><div><b>'+esc(profile.display_name)+'</b><div class="muted">@'+esc(profile.username)+'</div></div></div>'+profileDetails+'<p class="muted">В Discored с '+esc(joined)+'</p><div class="modal-actions"><button class="secondary" id="profileAddFriend">Добавить в друзья</button><button class="secondary" id="profileBlockUser">Заблокировать</button><button class="primary" id="profileSendMessage">Написать</button></div>');
   setAvatar($("viewProfileAvatar"),profile);
   if(profile.banner_url){
    fetchAttachmentBlob({url:profile.banner_url}).then(blob=>{const url=URL.createObjectURL(blob);const img=document.createElement("img");img.className="profile-preview";img.alt="Баннер профиля";img.src=url;$("viewProfileBanner")?.replaceChildren(img);}).catch(()=>{});
   }
   $("profileAddFriend").onclick=async()=>{try{await api("/api/friends/"+userId+"/request",{method:"POST"});toast("Заявка отправлена");}catch(e){toast(e.message,true);}};
   $("profileBlockUser").onclick=async()=>{if(!await confirmAction("Заблокировать пользователя?","Он не сможет писать тебе в личные сообщения. Заявка в друзья также будет удалена.","Заблокировать"))return;try{await api("/api/users/"+userId+"/block",{method:"POST"});closeModal();toast("Пользователь заблокирован");}catch(e){toast(e.message,true);}};
-  $("profileSendMessage").onclick=()=>{addDMContact(profile);closeModal();openDM(userId);};
+  $("profileSendMessage").onclick=()=>{if(Number(userId)===Number(me?.id)){toast("Нельзя написать самому себе",true);return;}addDMContact(profile);closeModal();openDM(userId);};
  }catch(e){toast(e.message,true);}
 }
 let friendsData={friends:[],incoming:[],outgoing:[]},onlineFriends=[],friendsTab="online",friendsSearch="";
@@ -2426,8 +2432,13 @@ async function runFriendsSearch(){
  }catch(e){results.textContent=e.message;toast(e.message,true);}
 }
 
-function addDMContact(user){if(!dmContacts.some(u=>u.id===user.id)){dmContacts.unshift(user);localStorage.setItem("discored_dms",JSON.stringify(dmContacts));renderDMList();}}
+function addDMContact(user){
+ if(!me||!user||Number(user.id)===Number(me.id)){toast("Нельзя создать личный чат с самим собой",true);return false;}
+ if(!dmContacts.some(u=>Number(u.id)===Number(user.id))){dmContacts.unshift(user);localStorage.setItem("discored_dms",JSON.stringify(dmContacts));renderDMList();}
+ return true;
+}
 async function openDM(id){
+ if(!me||Number(id)===Number(me.id)){toast("Нельзя написать самому себе",true);return;}
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;
   let target=dmContacts.find(u=>u.id===id);
@@ -2453,7 +2464,8 @@ function addDMMessage(item){
  box.appendChild(el);bindMessageSpoilers(el);loadCustomAssetImages(el);bindProfileLinks(el);renderMessageAttachments(item,el.querySelector(".msg-body"));
 }
 async function uploadAndSendDMAttachments(){
- const picker=$("dmFileInput"),files=Array.from(picker.files||[]);if(!files.length||!currentDm)return;
+ if(!currentDm||!me||Number(currentDm.id)===Number(me.id)){toast("Нельзя отправить вложение самому себе",true);return;}
+ const picker=$("dmFileInput"),files=Array.from(picker.files||[]);if(!files.length)return;
  if(files.length>5){toast("За одно сообщение можно прикрепить не больше 5 файлов",true);picker.value="";return;}
  const otherId=currentDm.id,ids=[];
  try{
@@ -2494,7 +2506,9 @@ function openStickerPicker(inputId){
  $("modalBody").querySelectorAll("[data-server-sticker]").forEach(button=>button.onclick=()=>{insertComposerText(inputId,"[sticker:"+button.dataset.serverSticker+"]");closeModal();});
 }
 async function sendDM(event){
- event?.preventDefault();if(!currentDm)return;const input=$("messageInput"),content=input.value.trim();if(!content)return;
+ event?.preventDefault();
+ if(!currentDm||!me||Number(currentDm.id)===Number(me.id)){toast("Нельзя отправить сообщение самому себе",true);return;}
+ const input=$("messageInput"),content=input.value.trim();if(!content)return;
  try{const item=await api("/api/dms/"+currentDm.id,{method:"POST",body:JSON.stringify({content})});input.value="";addDMMessage(item);scrollMessages();}
  catch(e){toast(e.message,true);}
 }
