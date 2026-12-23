@@ -823,6 +823,149 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 @media(max-width:390px){.shop-content .shop-items-grid{grid-template-columns:1fr}.shop-art{height:155px}.nitro-benefit-grid{grid-template-columns:1fr}.shop-balance-pill{font-size:10px}.shop-daily-button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.shop-store-card,.shop-nav button{transition:none}}
 
+
+/* Discord Shop inspired storefront: horizontal tabs, featured banners and product grid */
+.modal.shop-modal{width:min(1220px,98vw);height:min(93vh,960px);max-height:95vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #3f4147;border-radius:10px;background:#232428}
+.modal.shop-modal .modal-head{display:none}
+.modal.shop-modal #modalBody{flex:1;min-height:0;height:100%;max-height:none;overflow:hidden;padding:0!important}
+.shop-layout{height:100%;min-height:0;display:block;background:#232428}
+.shop-sidebar{display:none!important}
+.shop-content{height:100%;min-width:0;min-height:0;overflow:auto;padding:0 28px 34px!important;background:#232428;scrollbar-color:#555 transparent}
+.shop-content-top{position:sticky;top:0;z-index:10;min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 -28px 18px;padding:0 28px;background:#232428;border-bottom:1px solid #393a40}
+.shop-content-top h1{font-size:0;margin:0}
+.shop-content-top p{display:none}
+.shop-top-actions{display:flex;align-items:center;gap:10px}
+.shop-balance-pill{background:#1e1f22;border:1px solid #3f4147;border-radius:6px;padding:7px 10px;font-size:11px}
+.shop-daily-button{font-size:10px;padding:7px 10px;border-radius:5px}
+.shop-discord-brand{display:flex;align-items:center;gap:9px;min-width:0}
+.shop-discord-logo{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#5865f2;color:#fff;font-size:18px;font-weight:950}
+.shop-discord-brand b{font-size:13px;white-space:nowrap}
+.shop-main-tabs{display:flex;align-items:center;gap:20px;height:65px;margin-left:28px;margin-right:auto}
+.shop-main-tabs button{height:65px;position:relative;padding:0 2px;border:0;background:transparent;color:#b5bac1;font-size:12px;font-weight:700;white-space:nowrap}
+.shop-main-tabs button:hover{color:#fff}
+.shop-main-tabs button.active{color:#fff}
+.shop-main-tabs button.active:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#5865f2}
+.shop-main-tabs button.orbs-tab{color:#c5b7ff}
+.shop-main-tabs button.orbs-tab.active:after{background:#a48bff}
+.shop-hero{position:relative;min-height:250px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(210px,.85fr);align-items:center;gap:12px;border:0;border-radius:8px;padding:28px 34px;background:radial-gradient(ellipse at 74% 14%,#d16bff66,transparent 35%),radial-gradient(ellipse at 98% 90%,#ff7bce44,transparent 42%),linear-gradient(112deg,#30235b,#512a83 46%,#292b54);margin:0 0 26px}
+.shop-hero:before{content:"";position:absolute;width:380px;height:380px;border:1px solid #ffffff25;border-radius:50%;right:10px;top:-210px;box-shadow:0 0 0 28px #ffffff08,0 0 0 60px #ffffff07,0 0 0 95px #ffffff05}
+.shop-hero:after{content:"✦  ✧  ✦";position:absolute;right:8%;top:24px;color:#ffffffbb;font-size:24px;letter-spacing:30px;text-shadow:0 0 25px #fff}
+.shop-hero-copy{position:relative;z-index:2;max-width:560px}
+.shop-eyebrow{display:inline-flex;align-items:center;gap:7px;color:#f5d6ff;font-size:9px;font-weight:950;letter-spacing:1.6px;margin-bottom:12px}
+.shop-eyebrow i{width:6px;height:6px;border-radius:50%;background:#ffbcfa;box-shadow:0 0 12px #fff}
+.shop-hero h2{font-size:34px;line-height:1.05;letter-spacing:-.9px;margin:0 0 10px;color:#fff;text-shadow:0 3px 25px #0005}
+.shop-hero p{color:#f0dff8;font-size:12px;line-height:1.65;max-width:430px;margin:0 0 17px}
+.shop-hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+.shop-hero-actions button{font-size:11px;border-radius:5px}
+.shop-hero-art{position:relative;z-index:2;min-height:180px;display:grid;place-items:center}
+.shop-hero-orbit{width:168px;height:168px;border-radius:50%;display:grid;place-items:center;border:2px solid #e7aeff99;box-shadow:0 0 0 17px #e9b5ff11,0 0 0 37px #e9b5ff0b,0 0 45px #d778ff88;transform:rotate(-13deg)}
+.shop-hero-avatar{width:103px;height:103px;border-radius:50%;display:grid;place-items:center;position:relative;background:linear-gradient(145deg,#8de8ff,#6a6ef1 55%,#ae70e7);font-size:42px;font-weight:950;color:#fff;box-shadow:0 0 0 8px #f4c1ff,0 0 31px #e78affbb;transform:rotate(13deg)}
+.shop-hero-avatar:after{content:"✦";position:absolute;right:-11px;top:-9px;color:#fff;font-size:31px;text-shadow:0 0 17px #fff}
+.shop-hero-name{position:absolute;bottom:5px;right:2px;background:#201c36e8;color:#fff;border:1px solid #ffffff30;border-radius:6px;padding:7px 12px;font-size:11px;font-weight:850;transform:rotate(4deg)}
+.shop-section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 13px}
+.shop-section-head h2{font-size:17px;margin:0;letter-spacing:-.2px}
+.shop-section-head p{font-size:10px;color:#aeb0bd;margin:5px 0 0}
+.shop-section-head small{color:#8f93a0;font-size:10px}
+.shop-content .shop-items-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:28px}
+.shop-store-card{min-width:0;overflow:hidden;border:1px solid #3d3f46;background:#1e1f22;border-radius:8px;display:flex;flex-direction:column;transition:border-color .15s,background .15s}
+.shop-store-card:hover{border-color:#666b83;background:#24252a;transform:none}
+.shop-store-open{width:100%;padding:0;border:0;background:transparent;text-align:inherit;color:inherit;cursor:pointer}
+.shop-art{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 35%,#65518a,#252638 63%,#1e1f22)}
+.shop-art:before{content:"";position:absolute;width:210px;height:210px;border:1px solid #ffffff1b;border-radius:50%;box-shadow:0 0 0 20px #ffffff05,0 0 0 43px #ffffff04}
+.shop-art:after{content:"✦";position:absolute;right:22px;top:17px;color:#fff9;font-size:20px;text-shadow:0 0 14px #fff}
+.shop-art-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:11px}
+.shop-demo-avatar{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#7784a6,#37415f);border:4px solid #ffffff28;color:white;font-size:30px;font-weight:900;position:relative;box-shadow:inset 0 0 0 18px #13172233}
+.shop-demo-name{font-size:11px;font-weight:850;color:#fff;padding:6px 13px;border-radius:6px;background:#ffffff16;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-art.kind-profile_frame .shop-demo-avatar{box-shadow:0 0 0 5px #a99bff,0 0 0 11px #a99bff44,0 0 31px #a99bffbb}
+.shop-art.kind-avatar_decoration .shop-demo-avatar{box-shadow:0 0 0 4px #72ddd6,0 0 0 8px #72ddd633,0 0 27px #72ddd699}
+.shop-art.kind-profile_effect .shop-art-inner{filter:drop-shadow(0 0 16px #b1a0ff)}
+.shop-art.kind-nameplate .shop-demo-name{background:linear-gradient(95deg,#8066cd,#37849d);box-shadow:0 4px 20px #8e6de855}
+.shop-art.style-aurora{background:radial-gradient(circle at 50% 25%,#3f8885,#283746 73%)}
+.shop-art.style-ember{background:radial-gradient(circle at 50% 25%,#a4543d,#332832 73%)}
+.shop-art.style-nebula,.shop-art.style-nitro,.shop-art.style-hyper{background:radial-gradient(circle at 50% 25%,#7960b5,#292b43 73%)}
+.shop-art.style-royal,.shop-art.style-gold{background:radial-gradient(circle at 50% 25%,#a18442,#302b32 73%)}
+.shop-art.style-neon{background:radial-gradient(circle at 50% 25%,#24757a,#26313c 73%)}
+.shop-art.style-orbit,.shop-art.style-stars,.shop-art.style-comet{background:radial-gradient(circle at 50% 25%,#525ca1,#292b43 73%)}
+.shop-art.style-flora,.shop-art.style-sakura{background:radial-gradient(circle at 50% 25%,#a15e91,#342a3d 73%)}
+.shop-art.style-crystal,.shop-art.style-ice{background:radial-gradient(circle at 50% 25%,#5289ad,#2b3443 73%)}
+.shop-art.style-glitch,.shop-art.style-synth,.shop-art.style-impulse{background:radial-gradient(circle at 50% 25%,#9c4a99,#302b45 73%)}
+.shop-store-info{padding:10px 11px 11px;display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.shop-store-title{font-size:12px;font-weight:850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-store-desc{font-size:10px;color:#b5bac1;line-height:1.45;min-height:29px}
+.shop-store-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#aeb0bd;font-size:9px;margin-top:auto;padding-top:5px}
+.shop-store-price{color:#e1dbff;font-size:11px;font-weight:850;white-space:nowrap}
+.shop-store-actions{display:flex;gap:7px;margin-top:8px}
+.shop-store-actions button{flex:1;min-width:0;padding:8px 6px;font-size:10px;border-radius:5px}
+.shop-rarity{border-radius:3px;padding:3px 6px;background:#ffffff0b;text-transform:uppercase;letter-spacing:.4px;font-size:8px}
+.shop-rarity.epic,.shop-rarity.legendary{color:#d8b8ff;background:#9861cb22}
+.shop-rarity.rare{color:#8ed6ff;background:#4f9bd022}
+.shop-toolbar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin:0 0 17px}
+.shop-categories{display:flex;gap:6px;flex-wrap:wrap}
+.shop-categories button{background:#2b2d31;border:1px solid #3f4147;color:#c2c5cc;border-radius:5px;padding:7px 10px;font-size:10px}
+.shop-categories button.active,.shop-categories button:hover{background:#454b75;border-color:#5865f2;color:#fff}
+.shop-search-sort{display:flex;align-items:center;gap:8px}
+.shop-search-sort input,.shop-search-sort select{background:#1e1f22;border:1px solid #3f4147;border-radius:5px;color:#dbdee1;padding:8px 10px;font-size:10px;outline:0;min-width:115px}
+.shop-empty{padding:35px 20px;text-align:center;border:1px dashed #ffffff22;border-radius:8px;color:#aeb0bd;background:#ffffff04}
+.shop-empty h3{color:#f2f3f5;margin:0 0 7px}
+.shop-detail-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(250px,.95fr);gap:24px;align-items:center;max-width:900px;margin:10px auto 0}
+.shop-detail-copy h2{font-size:25px;margin:9px 0 8px;letter-spacing:-.5px}
+.shop-detail-copy p{font-size:12px;line-height:1.65;color:#b5bac1;margin:0 0 17px}
+.shop-detail-price{font-size:22px;font-weight:900;color:#e4ddff;margin:15px 0}
+.shop-detail-kicker{font-size:9px;font-weight:900;letter-spacing:1px;color:#b8abff}
+.shop-detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.shop-detail-actions button{min-width:120px;border-radius:5px}
+.shop-detail-back{border:0;background:transparent;color:#b5bac1;padding:6px 0;font-size:11px;margin-bottom:12px}
+.shop-detail-back:hover{color:#fff}
+.shop-filter-count{font-size:10px;color:#8f93a0;margin-left:auto}
+.nitro-page{display:flex;flex-direction:column;gap:23px}
+.nitro-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(190px,.65fr);align-items:center;gap:12px;border:1px solid #aa91ff55;border-radius:9px;padding:27px 30px;min-height:225px;background:radial-gradient(ellipse at 80% 10%,#b28bff44,transparent 36%),linear-gradient(115deg,#40336a,#343449 60%,#282d42)}
+.nitro-hero h1{font-size:30px}
+.shop-content .shop-items-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:1050px){.shop-content .shop-items-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.shop-content{padding:0 18px 25px!important}.shop-content-top{margin:0 -18px 14px;padding:0 18px}.shop-main-tabs{margin-left:15px;gap:12px}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.modal.shop-modal{width:100%;height:100vh;max-height:100vh;border-radius:0}.shop-content{padding:0 12px 20px!important}.shop-content-top{margin:0 -12px 12px;padding:0 12px;min-height:58px;gap:8px;flex-wrap:wrap}.shop-discord-logo{display:none}.shop-discord-brand b{font-size:11px}.shop-main-tabs{height:58px;margin-left:0;gap:9px}.shop-main-tabs button{height:58px;font-size:10px}.shop-top-actions{gap:5px}.shop-balance-pill{font-size:9px;padding:6px}.shop-daily-button{display:none}.shop-hero{grid-template-columns:1fr;min-height:190px;padding:20px}.shop-hero h2{font-size:25px}.shop-hero-art{display:none}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shop-art{height:125px}.shop-store-info{padding:8px}.shop-store-title{font-size:10px}.shop-store-desc{font-size:9px;min-height:35px}.shop-store-actions{flex-direction:column}.shop-toolbar{align-items:flex-start}.shop-search-sort{width:100%}.shop-search-sort input{flex:1}.shop-search-sort select{min-width:100px}.shop-detail-grid{grid-template-columns:1fr;gap:17px}.shop-art-large{height:220px}.nitro-hero{grid-template-columns:1fr;padding:20px;min-height:0}.nitro-hero h1{font-size:24px}.nitro-hero-art{display:none}.nitro-plan-grid{grid-template-columns:1fr}.nitro-benefit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.shop-content .shop-items-grid{grid-template-columns:1fr}.shop-art{height:155px}.nitro-benefit-grid{grid-template-columns:1fr}.shop-main-tabs{gap:6px}.shop-main-tabs button{font-size:9px}}
+/* Owner admin panel */
+.modal.admin-modal{width:min(1050px,98vw);height:min(88vh,850px);max-height:95vh;padding:0;overflow:hidden;border:1px solid #454751;border-radius:10px;background:#2b2d31;display:flex;flex-direction:column}
+.modal.admin-modal .modal-head{display:flex;padding:14px 18px;margin:0;background:#232428;border-bottom:1px solid #41434b;flex:0 0 auto}
+.modal.admin-modal .modal-head h2{font-size:15px}
+.modal.admin-modal #modalBody{min-height:0;overflow:auto;flex:1;padding:0}
+.admin-shell{min-height:100%;display:grid;grid-template-columns:190px minmax(0,1fr)}
+.admin-sidebar{background:#232428;border-right:1px solid #41434b;padding:15px 10px;display:flex;flex-direction:column;gap:4px}
+.admin-label{font-size:9px;letter-spacing:1px;color:#858995;font-weight:900;padding:8px}
+.admin-nav{border:0;background:transparent;color:#b5bac1;text-align:left;padding:10px;border-radius:6px;font-size:11px}
+.admin-nav:hover,.admin-nav.active{background:#414451;color:#fff}
+.admin-main{min-width:0;padding:20px;overflow:auto}
+.admin-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:17px}
+.admin-heading h2{font-size:20px;margin:0}
+.admin-heading p{font-size:10px;color:#aeb0bd;margin:5px 0 0}
+.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:19px}
+.admin-stat{border:1px solid #41434b;border-radius:8px;background:#232428;padding:14px}
+.admin-stat small{display:block;color:#aeb0bd;font-size:9px}
+.admin-stat b{display:block;color:#fff;font-size:23px;margin-top:7px}
+.admin-panel-card{background:#232428;border:1px solid #41434b;border-radius:8px;padding:14px;margin:10px 0}
+.admin-panel-card h3{margin:0 0 10px;font-size:13px}
+.admin-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff10;min-width:0}
+.admin-row:last-child{border-bottom:0}
+.admin-row-main{flex:1;min-width:0}
+.admin-row-main b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-row-main small{display:block;color:#aeb0bd;font-size:9px;margin-top:4px}
+.admin-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.admin-row-actions button{font-size:9px;padding:7px 9px;border-radius:5px}
+.admin-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.admin-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.admin-field label{font-size:9px;color:#b5bac1}
+.admin-field input,.admin-field textarea,.admin-field select{width:100%;background:#1e1f22;border:1px solid #454751;border-radius:5px;color:#f2f3f5;padding:9px;font-size:10px;outline:none}
+.admin-field textarea{min-height:60px;resize:vertical}
+.admin-checks{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.admin-checks label{font-size:10px;color:#c4c6ce;display:flex;align-items:center;gap:6px}
+.admin-user-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:8px}
+.admin-user-controls input,.admin-user-controls select{max-width:105px;background:#1e1f22;border:1px solid #454751;border-radius:5px;padding:6px;color:#f2f3f5;font-size:9px}
+.admin-search{display:flex;gap:8px;margin-bottom:12px}
+.admin-search input{flex:1;min-width:0;background:#1e1f22;border:1px solid #454751;border-radius:5px;color:#fff;padding:9px;font-size:10px}
+.admin-note{padding:10px 12px;border-radius:6px;background:#5865f21a;color:#c9ceff;font-size:10px;line-height:1.5;margin:12px 0}
+@media(max-width:700px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #41434b;padding:7px}.admin-label{display:none}.admin-nav{white-space:nowrap;padding:8px}.admin-main{padding:13px}.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-form-grid{grid-template-columns:1fr}.admin-row{align-items:flex-start;flex-direction:column}.admin-row-actions{width:100%}}
+
 </style>
 </head>
 <body>
@@ -860,6 +1003,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
    <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
    <button class="side-action" id="shopButton"><span>✧</span>Магазин <span id="shopOrbsBadge" class="shop-orbs-badge">500 ◈</span></button>
+   <button class="side-action" id="adminPanelButton" hidden><span>⚙</span>Панель администратора</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
     <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
@@ -927,7 +1071,8 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null, dmSocket = null, dmGroupSocket = null;
-let storeData=null, storeTab="featured", storeBoostInfo=null, storeItemView=null;
+let storeData=null, storeTab="featured", storeBoostInfo=null, storeItemView=null, storeSearch="", storeSort="featured";
+let adminData=null, adminTab="overview";
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
@@ -1020,6 +1165,7 @@ function setAuthMode(mode){
 $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
 $("shopButton").onclick=()=>openShop("featured");
 $("shopToolbarButton").onclick=()=>openShop("featured");
+$("adminPanelButton").onclick=openAdminPanel;
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
  try{
@@ -1040,6 +1186,7 @@ async function boot(){
 async function enterApp(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
  $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);updateEconomyMini();
+ $("adminPanelButton").hidden=!me.is_discored_admin;
  await loadUserSettings();await loadServers();
  try{await loadDMGroups();}catch(error){dmGroups=[];}
  renderDMList();showWelcome();startPresence();
@@ -2109,7 +2256,7 @@ function closeSettingsScreen(){
 }
 function closeModal(){
  if(confirmResolver){const resolve=confirmResolver;confirmResolver=null;resolve(false);}
- $("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide","shop-modal");
+ $("modalBg").classList.add("hidden");$("modal").classList.remove("modal-wide","shop-modal","admin-modal");
 }
 function confirmAction(title,description,confirmLabel="Продолжить",requiredText=""){
  return new Promise(resolve=>{
@@ -3706,34 +3853,29 @@ async function renderShopItem(slug){
  storeItemView=slug;
  await renderShopContent();
 }
+
 async function renderShopContent(){
  if(!storeData)await reloadStore();
  const serverId=Number(currentServer?.server?.id||currentServer?.id||0);
  let boostInfo=null;
  if(storeTab==="boosts"&&serverId){try{boostInfo=await api("/api/servers/"+serverId+"/boosts");}catch(error){boostInfo={error:error.message};}}
  const nitro=storeData.nitro||{};
- const navItems=[
-  ["featured","⌂","Главная"],["avatar_decoration","◉","Украшения аватара"],
-  ["profile_effect","✧","Эффекты профиля"],["nameplate","▰","Таблички"],
-  ["profile_frame","▣","Рамки профиля"],["collection","▤","Моя коллекция"],
-  ["history","↻","История орбсов"],["boosts","⚡","Бусты серверов"],["nitro","✦","Nitro"]
- ];
- const nav=navItems.map(([id,icon,label])=>'<button type="button" data-shop-tab="'+id+'" class="'+(storeTab===id?'active ':'')+(id==="nitro"?'shop-nitro-nav':'')+'"><span>'+icon+'</span>'+label+'</button>').join("");
- const dailyButton='<button class="secondary shop-daily-button" id="claimDailyOrbs" '+(!storeData.daily_ready?'disabled':'')+'>'+(storeData.daily_ready?'Забрать +100 орбсов':'Награда получена')+'</button>';
- const top='<div class="shop-content-top"><div><h1>'+((storeTab==="nitro")?'Discored Nitro':storeItemView?'Предмет магазина':storeTab==="boosts"?'Бусты серверов':storeTab==="history"?'История орбсов':'Магазин')+'</h1><p>Украшения профиля, коллекции и возможности Discored.</p></div><div class="shop-top-actions"><div class="shop-balance-pill"><span>◈</span>'+Number(storeData.balance||0).toLocaleString("ru-RU")+' орбсов</div>'+dailyButton+'</div></div>';
+ const nav=[["featured","Featured"],["browse","Просмотр"],["orbs","Orbs Shop"],["collection","Моя коллекция"],["nitro","Nitro"]];
+ const tabs=nav.map(([id,label])=>'<button type="button" class="'+(storeTab===id?'active ':'')+(id==="orbs"?'orbs-tab':'')+'" data-shop-tab="'+id+'">'+label+'</button>').join("");
+ const dailyButton='<button class="secondary shop-daily-button" id="claimDailyOrbs" '+(!storeData.daily_ready?'disabled':'')+'>'+(storeData.daily_ready?'Забрать +100 ◈':'Награда получена')+'</button>';
+ const top='<div class="shop-content-top"><div class="shop-discord-brand"><div class="shop-discord-logo">D</div><b>Discored Shop</b></div><nav class="shop-main-tabs">'+tabs+'</nav><div class="shop-top-actions"><div class="shop-balance-pill"><span>◈</span> '+Number(storeData.balance||0).toLocaleString("ru-RU")+'</div>'+dailyButton+'</div></div>';
  let content="";
  if(storeItemView){
   const item=(storeData.items||[]).find(entry=>entry.slug===storeItemView);
   if(!item){storeItemView=null;return renderShopContent();}
-  content='<button class="shop-detail-back" id="shopDetailBack">← Назад в магазин</button><div class="shop-detail-grid"><div>'+shopItemPreview(item,true)+'</div><div class="shop-detail-copy"><div class="shop-detail-kicker">'+esc(cosmeticKindTitle(item.kind).toUpperCase())+' · '+esc(item.rarity.toUpperCase())+'</div><h2>'+esc(item.title)+'</h2><p>'+esc(item.description)+'</p><div class="shop-detail-price">'+(item.owned?(item.equipped?'Уже надето':'Уже в коллекции'):(item.nitro_only?'Эксклюзив Nitro':Number(item.price||0).toLocaleString("ru-RU")+' ◈'))+'</div><div class="shop-note">Купленные украшения навсегда остаются в твоей коллекции. Их можно менять в любое время.</div><div class="shop-detail-actions">'+shopItemAction(item,true)+'</div></div></div>';
+  content='<button class="shop-detail-back" id="shopDetailBack">← Назад в магазин</button><div class="shop-detail-grid"><div>'+shopItemPreview(item,true)+'</div><div class="shop-detail-copy"><div class="shop-detail-kicker">'+esc(cosmeticKindTitle(item.kind).toUpperCase())+' · '+esc(item.rarity.toUpperCase())+'</div><h2>'+esc(item.title)+'</h2><p>'+esc(item.description)+'</p><div class="shop-detail-price">'+(item.owned?(item.equipped?'Уже надето':'Уже в коллекции'):(item.nitro_only?'Эксклюзив Nitro':Number(item.price||0).toLocaleString("ru-RU")+' ◈'))+'</div><div class="shop-note">Предмет после покупки остаётся в коллекции. Его можно надевать и снимать в любое время.</div><div class="shop-detail-actions">'+shopItemAction(item,true)+'</div></div></div>';
  }else if(storeTab==="nitro"){
   const expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
   const activePlan=nitro.plan==="plus"?"Nitro":"Nitro Basic";
-  content='<div class="nitro-page"><section class="nitro-hero"><div class="nitro-hero-copy"><div class="nitro-kicker">✦ DISCОRED PREMIUM</div><h1>Больше возможностей. Больше тебя.</h1><p>Подчеркни свой стиль, открой эксклюзивные украшения и поддерживай любимые сообщества.</p></div><div class="nitro-hero-art"><div class="nitro-symbol">✦</div></div></section>'+
+  content='<div class="nitro-page"><section class="nitro-hero"><div class="nitro-hero-copy"><div class="nitro-kicker">✦ DISCORED PREMIUM</div><h1>Больше возможностей. Больше тебя.</h1><p>Подчеркни свой стиль, открой эксклюзивные украшения и поддерживай любимые сообщества.</p></div><div class="nitro-hero-art"><div class="nitro-symbol">✦</div></div></section>'+
   (nitro.active?'<div class="nitro-status">✦ Сейчас у тебя активен <b>'+esc(activePlan)+'</b>'+(expiry?' до '+esc(expiry):'')+'. Подписка Discored действует 30 дней.</div>':'')+
   '<section><h2 class="nitro-section-title">Преимущества подписки</h2><div class="nitro-benefit-grid"><article class="nitro-benefit"><div class="nitro-benefit-icon">✦</div><b>Значок Nitro</b><p>Специальный значок рядом с твоим именем и в профиле.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">◉</div><b>Премиум-оформление</b><p>Доступ к эксклюзивным рамкам, эффектам и табличкам.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">▣</div><b>Особые предметы</b><p>Украшения с пометкой Nitro в магазине Discored.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">⚡</div><b>Бусты серверов</b><p>В плане Nitro доступны два слота для поддержки серверов.</p></article></div></section>'+
-  '<section><h2 class="nitro-section-title">Выбери свой план</h2><div class="nitro-plan-grid"><article class="nitro-plan"><div class="nitro-plan-label">БАЗОВЫЙ ПЛАН</div><h3>Nitro Basic</h3><div class="nitro-plan-price">2 200 ◈ <small>/ 30 дней</small></div><ul><li>Значок Nitro Basic в профиле</li><li>Доступ к премиальным предметам</li><li>Эксклюзивные украшения Nitro</li><li>Коллекция косметики Discored</li></ul><button class="secondary" data-nitro-plan="basic">'+(nitro.active&&nitro.plan==="basic"?'Продлить Nitro Basic':'Выбрать Nitro Basic')+'</button></article><article class="nitro-plan featured"><div class="nitro-plan-label">ПОЛНЫЙ ПЛАН · БОЛЬШЕ ВОЗМОЖНОСТЕЙ</div><h3>Nitro</h3><div class="nitro-plan-price">3 800 ◈ <small>/ 30 дней</small></div><ul><li>Все возможности Nitro Basic</li><li>Два активных слота для бустов серверов</li><li>Особый значок Nitro в профиле</li><li>Доступ к премиальным украшениям</li><li>Поддержка любимых сообществ</li></ul><button class="primary" data-nitro-plan="plus">'+(nitro.active&&nitro.plan==="plus"?'Продлить Nitro':'Получить Nitro')+'</button></article></div></section>'+
-  '<div class="nitro-disclaimer">Подписка Discored оплачивается внутренними орбсами и действует 30 дней. Реальные платежи и автоматическое продление не подключены. При покупке другого плана текущий тариф заменяется.</div></div>';
+  '<section><h2 class="nitro-section-title">Выбери свой план</h2><div class="nitro-plan-grid"><article class="nitro-plan"><div class="nitro-plan-label">БАЗОВЫЙ ПЛАН</div><h3>Nitro Basic</h3><div class="nitro-plan-price">2 200 ◈ <small>/ 30 дней</small></div><ul><li>Значок Nitro Basic в профиле</li><li>Доступ к премиальным предметам</li><li>Эксклюзивные украшения Nitro</li><li>Коллекция косметики Discored</li></ul><button class="secondary" data-nitro-plan="basic">'+(nitro.active&&nitro.plan==="basic"?'Продлить Nitro Basic':'Выбрать Nitro Basic')+'</button></article><article class="nitro-plan featured"><div class="nitro-plan-label">ПОЛНЫЙ ПЛАН · БОЛЬШЕ ВОЗМОЖНОСТЕЙ</div><h3>Nitro</h3><div class="nitro-plan-price">3 800 ◈ <small>/ 30 дней</small></div><ul><li>Все возможности Nitro Basic</li><li>Два активных слота для бустов серверов</li><li>Особый значок Nitro в профиле</li><li>Доступ к премиальным украшениям</li><li>Поддержка любимых сообществ</li></ul><button class="primary" data-nitro-plan="plus">'+(nitro.active&&nitro.plan==="plus"?'Продлить Nitro':'Получить Nitro')+'</button></article></div></section><div class="nitro-disclaimer">Подписка Discored оплачивается внутренними орбсами и действует 30 дней. Реальные платежи и автоматическое продление не подключены.</div></div>';
  }else if(storeTab==="boosts"){
   if(!serverId)content='<div class="shop-empty"><h3>Сначала открой сервер</h3>Выбери сервер слева, затем вернись сюда, чтобы поддержать его бустом.</div>';
   else if(boostInfo?.error)content='<div class="shop-empty">'+esc(boostInfo.error)+'</div>';
@@ -3742,27 +3884,55 @@ async function renderShopContent(){
    const goal=level===0?2:level===1?7:level===2?14:14;
    const progress=level>=3?100:Math.min(100,Math.round(count/goal*100));
    const nitroAvailable=boostInfo?.nitro_plan==="plus"&&boostInfo.nitro_boosts_used<(boostInfo.nitro_boost_slots||0);
-   content='<div class="shop-section-head"><div><h2>Поддержка сообщества</h2><p>Бусты помогают серверу открывать новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-note" style="margin-top:12px">Уровень 1 — 2 буста · Уровень 2 — 7 бустов · Уровень 3 — 14 бустов.</div>'+(boostInfo.my_boost?'<div class="shop-note" style="margin-top:10px">Ты поддерживаешь этот сервер ('+(boostInfo.my_boost.source==="nitro"?"Nitro":"за орбсы")+'). Активен до '+esc(new Date(boostInfo.my_boost.expires_at).toLocaleDateString("ru-RU"))+'.</div><div class="shop-boost-actions"><button class="secondary" id="removeServerBoost">Убрать мой буст</button></div>':'<div class="shop-boost-actions">'+(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button></div>')+'</div>';
+   content='<div class="shop-section-head"><div><h2>Бусты серверов</h2><p>Поддерживай сообщества и открывай новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-note" style="margin-top:12px">Уровень 1 — 2 буста · Уровень 2 — 7 бустов · Уровень 3 — 14 бустов.</div>'+(boostInfo.my_boost?'<div class="shop-note" style="margin-top:10px">Ты поддерживаешь этот сервер ('+(boostInfo.my_boost.source==="nitro"?"Nitro":"за орбсы")+'). Активен до '+esc(new Date(boostInfo.my_boost.expires_at).toLocaleDateString("ru-RU"))+'.</div><div class="shop-boost-actions"><button class="secondary" id="removeServerBoost">Убрать мой буст</button></div>':'<div class="shop-boost-actions">'+(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button></div>')+'</div>';
    if(boostInfo.nitro_active)content+='<div class="shop-note" style="margin-top:12px">Nitro '+esc(boostInfo.nitro_plan==="plus"?"активен":"Basic активен")+'. Использовано слотов: '+boostInfo.nitro_boosts_used+' / '+boostInfo.nitro_boost_slots+'.</div>';
   }
  }else if(storeTab==="history"){
   const rows=storeData.transactions||[];
   content='<div class="shop-section-head"><div><h2>История орбсов</h2><p>Последние операции с балансом Discored.</p></div></div>'+(rows.length?'<div class="shop-history">'+rows.map(row=>'<div class="shop-history-row"><span>'+esc(row.description||"Операция")+'<br><span class="muted">'+(row.created_at?new Date(row.created_at).toLocaleString("ru-RU"):"")+'</span></span><b class="'+(row.amount>=0?"positive":"negative")+'">'+(row.amount>0?"+":"")+row.amount+' ◈</b></div>').join("")+'</div>':'<div class="shop-empty">Операций пока нет.</div>');
  }else{
-  let items=(storeData.items||[]);
-  let title="",sub="";
-  if(storeTab==="collection"){items=items.filter(item=>item.owned);title="Моя коллекция";sub="Все украшения, которые уже принадлежат тебе.";}
-  else if(storeTab==="featured"){items=items.filter(item=>!item.nitro_only).slice(0,6);title="Подборка для тебя";sub="Посмотри, что можно добавить к оформлению профиля.";}
-  else{items=items.filter(item=>item.kind===storeTab);title=cosmeticKindTitle(storeTab);sub="Выбирай оформление, смотри предпросмотр и собирай собственный стиль.";}
-  if(storeTab==="featured"){
-   content='<section class="shop-hero"><div class="shop-hero-copy"><div class="shop-eyebrow"><i></i> ТВОЙ ПРОФИЛЬ · ТВОИ ПРАВИЛА</div><h2>Покажи свой стиль.</h2><p>Открой новые украшения, добавь яркие детали к аватару и собери профиль, который будет узнаваемым.</p><div class="shop-hero-actions"><button class="primary" data-shop-tab="avatar_decoration">Смотреть украшения</button><button class="secondary" data-shop-tab="collection">Моя коллекция</button></div></div><div class="shop-hero-art"><div class="shop-hero-orbit"><div class="shop-hero-avatar">'+esc(initial(me?.display_name||"D"))+'</div></div><div class="shop-hero-name">'+esc(me?.display_name||"Discored User")+'</div></div></section>';
+  const allItems=(storeData.items||[]);
+  const categories=[["all","Все"],["avatar_decoration","Украшения аватара"],["profile_effect","Эффекты"],["nameplate","Таблички"],["profile_frame","Рамки"],["nitro","Nitro"]];
+  let items=allItems;
+  let cat="all";
+  if(storeTab==="collection")items=items.filter(item=>item.owned);
+  if(storeTab==="orbs")items=items.filter(item=>!item.nitro_only&&item.price>0);
+  if(storeTab==="browse"){
+   const filter=window.shopBrowseKind||"all";
+   cat=filter;
+   if(filter==="nitro")items=items.filter(item=>item.nitro_only);else if(filter!=="all")items=items.filter(item=>item.kind===filter);
+   if(storeSearch.trim()){
+    const q=storeSearch.trim().toLocaleLowerCase();
+    items=items.filter(item=>(item.title+" "+item.description+" "+item.kind).toLocaleLowerCase().includes(q));
+   }
+   if(storeSort==="price_up")items.sort((a,b)=>a.price-b.price);
+   else if(storeSort==="price_down")items.sort((a,b)=>b.price-a.price);
+   else if(storeSort==="name")items.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
+  }else if(storeTab==="featured"){
+   items=items.filter(item=>!item.nitro_only);
   }
-  content+='<div class="shop-section-head"><div><h2>'+title+'</h2><p>'+sub+'</p></div><small>'+items.length+' '+(items.length===1?'предмет':items.length<5?'предмета':'предметов')+'</small></div>'+shopItemsMarkup(items);
+  if(storeTab==="featured"){
+   const newItems=items.slice(0,3);
+   const more=items.slice(3,6);
+   content='<section class="shop-hero"><div class="shop-hero-copy"><div class="shop-eyebrow"><i></i> DISCORED SHOP · НОВАЯ КОЛЛЕКЦИЯ</div><h2>Вырази себя.</h2><p>Украшения для аватара, эффекты профиля и таблички, которые помогут сделать твой профиль узнаваемым.</p><div class="shop-hero-actions"><button class="primary" data-shop-tab="browse">Просмотреть всё</button><button class="secondary" data-shop-tab="orbs">Магазин орбсов</button></div></div><div class="shop-hero-art"><div class="shop-hero-orbit"><div class="shop-hero-avatar">'+esc(initial(me?.display_name||"D"))+'</div></div><div class="shop-hero-name">'+esc(me?.display_name||"Discored User")+'</div></div></section>'+
+   '<div class="shop-section-head"><div><h2>Рекомендуем</h2><p>Подборка предметов для твоего профиля.</p></div><small>'+newItems.length+' предмета</small></div>'+shopItemsMarkup(newItems)+
+   (more.length?'<div class="shop-section-head"><div><h2>Ещё для твоего профиля</h2><p>Открой другие украшения в магазине.</p></div><button class="link" data-shop-tab="browse">Показать всё</button></div>'+shopItemsMarkup(more):"");
+  }else{
+   const sectionTitle=storeTab==="collection"?"Моя коллекция":storeTab==="orbs"?"Orbs Shop — эксклюзивы за орбсы":"Просмотр магазина";
+   content='<div class="shop-section-head"><div><h2>'+sectionTitle+'</h2><p>'+(storeTab==="collection"?"Все приобретённые предметы, которые принадлежат тебе.":storeTab==="orbs"?"Выбирай украшения и покупай их за орбсы Discored.":"Найди украшение, эффект, рамку или табличку для своего профиля.")+'</p></div><small>'+items.length+' предметов</small></div>';
+   if(storeTab==="browse"){
+    content+='<div class="shop-toolbar"><div class="shop-categories">'+categories.map(([id,label])=>'<button type="button" class="'+(cat===id?'active':'')+'" data-shop-kind="'+id+'">'+label+'</button>').join("")+'</div><div class="shop-search-sort"><input type="search" id="shopSearch" value="'+esc(storeSearch)+'" placeholder="Поиск предметов"><select id="shopSort"><option value="featured" '+(storeSort==="featured"?"selected":"")+'>Сначала популярные</option><option value="price_up" '+(storeSort==="price_up"?"selected":"")+'>Сначала дешевле</option><option value="price_down" '+(storeSort==="price_down"?"selected":"")+'>Сначала дороже</option><option value="name" '+(storeSort==="name"?"selected":"")+'>По названию</option></select></div></div>';
+   }
+   content+=shopItemsMarkup(items);
+  }
  }
- $("modalBody").innerHTML='<div class="shop-layout"><aside class="shop-sidebar"><div class="shop-brand"><div class="shop-brand-mark">✦</div><div><b>Discored Shop</b><small>Твоя коллекция начинается здесь</small></div></div><div class="shop-nav-label">МАГАЗИН</div><nav class="shop-nav">'+nav+'</nav><div class="shop-sidebar-footer"><div class="shop-sidebar-balance"><div class="shop-sidebar-balance-icon">◈</div><div><b>'+Number(storeData.balance||0).toLocaleString("ru-RU")+' орбсов</b><small>Баланс аккаунта</small></div></div></div></aside><main class="shop-content">'+top+content+'</main></div>';
- $("modalBody").querySelectorAll("[data-shop-tab]").forEach(button=>button.onclick=()=>renderShopTab(button.dataset.shopTab));
+ $("modalBody").innerHTML='<div class="shop-layout"><main class="shop-content">'+top+content+'</main></div>';
+ $("modalBody").querySelectorAll("[data-shop-tab]").forEach(button=>button.onclick=()=>{storeSearch="";window.shopBrowseKind="all";renderShopTab(button.dataset.shopTab);});
  $("modalBody").querySelectorAll("[data-shop-preview]").forEach(button=>button.onclick=()=>renderShopItem(button.dataset.shopPreview));
  $("shopDetailBack")?.addEventListener("click",()=>renderShopTab(storeTab));
+ $("modalBody").querySelectorAll("[data-shop-kind]").forEach(button=>button.onclick=()=>{window.shopBrowseKind=button.dataset.shopKind;renderShopContent();});
+ $("shopSearch")?.addEventListener("input",event=>{const value=event.target.value;storeSearch=value;const pos=value.length;renderShopContent().then(()=>{const input=$("shopSearch");if(input){input.focus();input.setSelectionRange(pos,pos);}});});
+ $("shopSort")?.addEventListener("change",event=>{storeSort=event.target.value;renderShopContent();});
  $("claimDailyOrbs")?.addEventListener("click",async()=>{try{const result=await api("/api/shop/daily",{method:"POST"});toast("Получено "+result.reward+" орбсов");await reloadStore();await renderShopContent();}catch(error){toast(error.message,true);}});
  $("modalBody").querySelectorAll("[data-shop-buy]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/shop/items/"+encodeURIComponent(button.dataset.shopBuy)+"/purchase",{method:"POST"});toast("Предмет добавлен в коллекцию");await reloadStore();await renderShopContent();}catch(error){toast(error.message,true);button.disabled=false;}});
  $("modalBody").querySelectorAll("[data-shop-equip]").forEach(button=>button.onclick=async()=>{try{const item=storeData.items.find(entry=>entry.slug===button.dataset.shopEquip);await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:item.kind,item_slug:item.slug})});await refreshMyEconomyProfile();await reloadStore();toast("Украшение надето");await renderShopContent();}catch(error){toast(error.message,true);}});
@@ -3771,6 +3941,57 @@ async function renderShopContent(){
  $("modalBody").querySelectorAll("[data-nitro-plan]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/nitro/subscribe",{method:"POST",body:JSON.stringify({plan:button.dataset.nitroPlan})});await reloadStore();await refreshMyEconomyProfile();toast("Подписка Discored активирована");await renderShopTab("nitro");}catch(error){toast(error.message,true);button.disabled=false;}});
  $("modalBody").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:button.dataset.boostSource})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
  $("removeServerBoost")?.addEventListener("click",async()=>{try{await api("/api/servers/"+serverId+"/boosts/me",{method:"DELETE"});await renderShopTab("boosts");toast("Буст снят");}catch(error){toast(error.message,true);}});
+}
+async function openAdminPanel(){
+ try{
+  if(!me?.is_discored_admin)throw new Error("Нет доступа к панели администратора");
+  adminData=await api("/api/admin/overview");
+  adminTab="overview";
+  showModal("Discored · Администрирование",'<div id="adminRoot"></div>',true);
+  $("modal").classList.add("admin-modal");
+  await renderAdminPanel();
+ }catch(error){toast(error.message,true);}
+}
+async function renderAdminPanel(tab=adminTab,editSlug=null){
+ adminTab=tab;
+ if(!adminData)adminData=await api("/api/admin/overview");
+ const tabs=[["overview","Обзор"],["items","Магазин"],["users","Пользователи"]];
+ const nav=tabs.map(([id,label])=>'<button class="admin-nav '+(tab===id?'active':'')+'" data-admin-tab="'+id+'">'+label+'</button>').join("");
+ const stats=adminData.stats||{};
+ let body="";
+ if(tab==="overview"){
+  body='<div class="admin-heading"><div><h2>Панель управления</h2><p>Доступ разрешён владельцам Discored.</p></div><span class="shop-rarity legendary">OWNER</span></div><div class="admin-stats"><div class="admin-stat"><small>Пользователи</small><b>'+Number(stats.users||0)+'</b></div><div class="admin-stat"><small>Активные предметы</small><b>'+Number(stats.active_items||0)+'</b></div><div class="admin-stat"><small>Всего предметов</small><b>'+Number(stats.total_items||0)+'</b></div><div class="admin-stat"><small>Активные Nitro</small><b>'+Number(stats.active_nitro||0)+'</b></div></div><div class="admin-panel-card"><h3>Быстрые действия</h3><div class="admin-row-actions"><button class="primary" data-admin-tab="items">Управлять магазином</button><button class="secondary" data-admin-tab="users">Найти пользователя</button></div></div><div class="admin-note">Администраторы: пользователь с ID 1 и аккаунт @mrmanto. Проверка выполняется сервером на каждом административном запросе.</div>';
+ }else if(tab==="items"){
+  const item=editSlug?(adminData.items||[]).find(row=>row.slug===editSlug):null;
+  if(editSlug&&!item){body='<div class="shop-empty">Предмет не найден.</div>';}
+  else if(editSlug==="new"||item){
+   const data=item||{slug:"",title:"",description:"",kind:"avatar_decoration",price:500,rarity:"rare",style:"aurora",nitro_only:false,active:true};
+   body='<div class="admin-heading"><div><h2>'+(item?'Изменить предмет':'Новый предмет')+'</h2><p>Изменения сразу появятся в магазине Discored.</p></div><button class="secondary" id="adminItemsBack">← Назад</button></div><form id="adminItemForm"><div class="admin-form-grid"><div class="admin-field"><label>ID предмета '+(item?'(не меняется)':'')+'</label><input id="adminItemSlug" maxlength="48" value="'+esc(data.slug)+'" '+(item?'disabled':'')+' placeholder="avatar_star"></div><div class="admin-field"><label>Название</label><input id="adminItemTitle" maxlength="80" required value="'+esc(data.title)+'"></div><div class="admin-field"><label>Категория</label><select id="adminItemKind"><option value="avatar_decoration" '+(data.kind==="avatar_decoration"?"selected":"")+'>Украшение аватара</option><option value="profile_frame" '+(data.kind==="profile_frame"?"selected":"")+'>Рамка профиля</option><option value="profile_effect" '+(data.kind==="profile_effect"?"selected":"")+'>Эффект профиля</option><option value="nameplate" '+(data.kind==="nameplate"?"selected":"")+'>Табличка имени</option></select></div><div class="admin-field"><label>Цена в орбсах</label><input id="adminItemPrice" type="number" min="0" max="10000000" required value="'+Number(data.price||0)+'"></div><div class="admin-field"><label>Редкость</label><select id="adminItemRarity"><option value="common" '+(data.rarity==="common"?"selected":"")+'>Обычная</option><option value="rare" '+(data.rarity==="rare"?"selected":"")+'>Редкая</option><option value="epic" '+(data.rarity==="epic"?"selected":"")+'>Эпическая</option><option value="legendary" '+(data.rarity==="legendary"?"selected":"")+'>Легендарная</option></select></div><div class="admin-field"><label>CSS-стиль</label><input id="adminItemStyle" maxlength="24" required value="'+esc(data.style)+'" placeholder="aurora"></div></div><div class="admin-field" style="margin-top:10px"><label>Описание</label><textarea id="adminItemDescription" maxlength="220">'+esc(data.description)+'</textarea></div><div class="admin-checks"><label><input id="adminItemNitro" type="checkbox" '+(data.nitro_only?'checked':'')+'> Только для Nitro</label><label><input id="adminItemActive" type="checkbox" '+(data.active?'checked':'')+'> Показывать в магазине</label></div><div class="admin-row-actions" style="margin-top:15px"><button class="primary" type="submit">Сохранить предмет</button></div></form>';
+  }else{
+   const rows=(adminData.items||[]).map(row=>'<div class="admin-row"><div class="admin-row-main"><b>'+esc(row.title)+'</b><small>'+esc(row.slug)+' · '+esc(cosmeticKindTitle(row.kind))+' · '+Number(row.price).toLocaleString("ru-RU")+' ◈ · '+(row.active?'Активен':'Скрыт')+'</small></div><div class="admin-row-actions"><button class="secondary" data-admin-edit="'+esc(row.slug)+'">Изменить</button><button class="secondary" data-admin-toggle="'+esc(row.slug)+'" data-active="'+(row.active?'1':'0')+'">'+(row.active?'Скрыть':'Опубликовать')+'</button></div></div>').join("");
+   body='<div class="admin-heading"><div><h2>Магазин и предметы</h2><p>Создавай украшения и меняй каталог.</p></div><button class="primary" id="adminNewItem">＋ Добавить предмет</button></div><div class="admin-panel-card">'+(rows||'<div class="shop-empty">Нет предметов.</div>')+'</div>';
+  }
+ }else if(tab==="users"){
+  const users=adminData.users||[];
+  body='<div class="admin-heading"><div><h2>Пользователи</h2><p>Баланс орбсов и подписки Nitro.</p></div></div><form class="admin-search" id="adminUserSearch"><input id="adminUserQuery" placeholder="Поиск по ID, @нику или имени"><button class="primary" type="submit">Найти</button></form><div class="admin-panel-card" id="adminUsersList">'+users.map(adminUserRow).join("")+'</div>';
+ }
+ $("modalBody").innerHTML='<div class="admin-shell"><aside class="admin-sidebar"><div class="admin-label">DISCORED ADMIN</div>'+nav+'</aside><main class="admin-main">'+body+'</main></div>';
+ $("modalBody").querySelectorAll("[data-admin-tab]").forEach(button=>button.onclick=()=>renderAdminPanel(button.dataset.adminTab));
+ $("adminItemsBack")?.addEventListener("click",()=>renderAdminPanel("items"));
+ $("adminNewItem")?.addEventListener("click",()=>renderAdminPanel("items","new"));
+ $("modalBody").querySelectorAll("[data-admin-edit]").forEach(button=>button.onclick=()=>renderAdminPanel("items",button.dataset.adminEdit));
+ $("modalBody").querySelectorAll("[data-admin-toggle]").forEach(button=>button.onclick=async()=>{try{const slug=button.dataset.adminToggle;const item=adminData.items.find(row=>row.slug===slug);await api("/api/admin/items/"+encodeURIComponent(slug),{method:"PUT",body:JSON.stringify({...item,active:button.dataset.active!=="1"})});adminData=await api("/api/admin/overview");await renderAdminPanel("items");toast("Каталог обновлён");}catch(error){toast(error.message,true);}});
+ $("adminItemForm")?.addEventListener("submit",async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;const values={title:$("adminItemTitle").value,description:$("adminItemDescription").value,kind:$("adminItemKind").value,price:Number($("adminItemPrice").value),rarity:$("adminItemRarity").value,style:$("adminItemStyle").value,nitro_only:$("adminItemNitro").checked,active:$("adminItemActive").checked};try{if(editSlug){await api("/api/admin/items/"+encodeURIComponent(editSlug),{method:"PUT",body:JSON.stringify(values)});}else{values.slug=$("adminItemSlug").value;await api("/api/admin/items",{method:"POST",body:JSON.stringify(values)});}adminData=await api("/api/admin/overview");toast("Предмет сохранён");await renderAdminPanel("items");}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("adminUserSearch")?.addEventListener("submit",async event=>{event.preventDefault();const query=$("adminUserQuery").value.trim();try{const result=await api("/api/admin/users?query="+encodeURIComponent(query));$("adminUsersList").innerHTML=result.users.map(adminUserRow).join("")||'<div class="shop-empty">Пользователь не найден.</div>';bindAdminUserRows();}catch(error){toast(error.message,true);}});
+ bindAdminUserRows();
+}
+function adminUserRow(row){
+ const plan=row.nitro?.active?(row.nitro.plan==="plus"?"Nitro":"Nitro Basic"):"Нет Nitro";
+ return '<div class="admin-row"><div class="admin-row-main"><b>'+esc(row.display_name)+' · @'+esc(row.username)+'</b><small>ID '+row.id+' · '+Number(row.balance||0).toLocaleString("ru-RU")+' ◈ · '+plan+(row.nitro?.expires_at?' до '+new Date(row.nitro.expires_at).toLocaleDateString("ru-RU"):'')+'</small><div class="admin-user-controls"><input type="number" data-orbs-amount="'+row.id+'" placeholder="± орбсы"><input type="text" data-orbs-reason="'+row.id+'" placeholder="Причина"><button class="secondary" data-orbs-submit="'+row.id+'">Изменить баланс</button><select data-nitro-plan="'+row.id+'"><option value="basic">Nitro Basic</option><option value="plus">Nitro</option><option value="none">Снять Nitro</option></select><input type="number" min="1" max="365" value="30" data-nitro-days="'+row.id+'" style="max-width:55px"><button class="secondary" data-nitro-submit="'+row.id+'">Применить Nitro</button></div></div></div>';
+}
+function bindAdminUserRows(){
+ $("modalBody").querySelectorAll("[data-orbs-submit]").forEach(button=>button.onclick=async()=>{const id=button.dataset.orbsSubmit;const amount=Number($("[data-orbs-amount='"+id+"']").value);const reason=$("[data-orbs-reason='"+id+"']").value||"Изменение администратором";if(!Number.isInteger(amount)||!amount){toast("Укажи ненулевое целое число орбсов",true);return;}button.disabled=true;try{await api("/api/admin/users/"+id+"/orbs",{method:"POST",body:JSON.stringify({amount,reason})});toast("Баланс обновлён");const result=await api("/api/admin/users?query="+id);$("adminUsersList").innerHTML=result.users.map(adminUserRow).join("");bindAdminUserRows();}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("modalBody").querySelectorAll("[data-nitro-submit]").forEach(button=>button.onclick=async()=>{const id=button.dataset.nitroSubmit;const plan=$("[data-nitro-plan='"+id+"']").value;const days=Number($("[data-nitro-days='"+id+"']").value||30);button.disabled=true;try{await api("/api/admin/users/"+id+"/nitro",{method:"POST",body:JSON.stringify({plan,days})});toast(plan==="none"?"Nitro снят":"Nitro выдан на "+days+" дней");const result=await api("/api/admin/users?query="+id);$("adminUsersList").innerHTML=result.users.map(adminUserRow).join("");bindAdminUserRows();}catch(error){toast(error.message,true);button.disabled=false;}});
 }
 async function refreshMyEconomyProfile(){
  me=await api("/api/me");
