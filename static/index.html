@@ -1894,21 +1894,35 @@ function renderServerSettingsTab(tab){
 }
 async function openProfileSettings(tab="profile"){
  try{
-  const [banner,prefs]=await Promise.all([api("/api/me/banner"),api("/api/me/settings")]);
-  userSettings=prefs;applyUserSettings();userSettingsTab=tab;renderProfileSettingsTab(tab,banner.url);
+  const [banner,prefs,account,privacy]=await Promise.all([
+   api("/api/me/banner"),api("/api/me/settings"),api("/api/me/account"),api("/api/me/privacy")
+  ]);
+  userSettings=prefs;accountInfo=account;privacySettings=privacy;
+  applyUserSettings();userSettingsTab=tab;renderProfileSettingsTab(tab,banner.url);
  }catch(e){toast(e.message,true);}
 }
 function renderProfileSettingsTab(tab,bannerUrl=null){
  userSettingsTab=tab;
- const nav=[["profile","Мой профиль"],["appearance","Внешний вид"],["account","Учётная запись"]];
+ const nav=[
+  ["profile","Мой профиль"],
+  ["account","Учётная запись"],
+  ["privacy","Контент и общение"],
+  ["appearance","Внешний вид"],
+  ["security","Безопасность"]
+ ];
  let body="";
  if(tab==="profile"){
-  body='<h2>Мой профиль</h2><p class="muted">Так тебя будут видеть другие участники Discored.</p><div class="settings-banner-preview" id="profileBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер профиля</span></div><div class="settings-save-row" style="margin-top:0"><button type="button" class="secondary" id="removeProfileBanner" '+(bannerUrl?"":"disabled")+'>Удалить баннер</button></div><div class="settings-avatar-row"><div class="avatar" id="profileSettingsAvatar">D</div><div><b>'+esc(me.display_name)+'</b><div class="muted">@'+esc(me.username)+'</div><button type="button" class="secondary" id="removeProfileAvatar" '+(me.avatar_url?"":"disabled")+'>Удалить аватар</button></div></div><div class="settings-field"><label>Отображаемое имя</label><input id="profileSettingsName" maxlength="40" value="'+esc(me.display_name)+'"></div><div class="settings-field"><label>Описание</label><textarea id="profileSettingsBio" maxlength="240">'+esc(me.bio||"")+'</textarea></div><div class="settings-field"><label>Статус</label><input id="profileSettingsStatus" maxlength="80" value="'+esc(me.status||"В сети")+'"></div><div class="settings-grid"><div class="settings-field"><label>Загрузить аватар</label><input id="profileSettingsAvatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="settings-field"><label>Загрузить баннер</label><input id="profileSettingsBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></div><div class="settings-field"><label>Или указать ссылку на аватар</label><input id="profileSettingsAvatarUrl" maxlength="500" value="'+esc(me.avatar_url||"")+'" placeholder="https://..."></div><div class="settings-save-row"><button class="primary" id="saveProfileSettings">Сохранить профиль</button></div>';
+  body='<h2>Мой профиль</h2><p class="muted">Настрой имя, описание, статус, аватар и баннер. Эти данные видны в профиле в соответствии с настройками конфиденциальности.</p><div class="settings-banner-preview" id="profileBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер профиля</span></div><div class="settings-save-row" style="margin-top:0"><button type="button" class="secondary" id="removeProfileBanner" '+(bannerUrl?"":"disabled")+'>Удалить баннер</button></div><div class="settings-avatar-row"><div class="avatar" id="profileSettingsAvatar">D</div><div><b>'+esc(me.display_name)+'</b><div class="muted">@'+esc(me.username)+'</div><button type="button" class="secondary" id="removeProfileAvatar" '+(me.avatar_url?"":"disabled")+'>Удалить аватар</button></div></div><div class="settings-field"><label>Отображаемое имя</label><input id="profileSettingsName" maxlength="40" value="'+esc(me.display_name)+'"></div><div class="settings-field"><label>Описание</label><textarea id="profileSettingsBio" maxlength="240">'+esc(me.bio||"")+'</textarea></div><div class="settings-field"><label>Статус</label><input id="profileSettingsStatus" maxlength="80" value="'+esc(me.status||"В сети")+'"></div><div class="settings-grid"><div class="settings-field"><label>Загрузить аватар</label><input id="profileSettingsAvatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="settings-field"><label>Загрузить баннер</label><input id="profileSettingsBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></div><div class="settings-field"><label>Или указать ссылку на аватар</label><input id="profileSettingsAvatarUrl" maxlength="500" value="'+esc(me.avatar_url||"")+'" placeholder="https://..."></div><div class="settings-save-row"><button class="primary" id="saveProfileSettings">Сохранить профиль</button></div>';
+ }else if(tab==="account"){
+  const created=accountInfo?.created_at?new Date(accountInfo.created_at).toLocaleDateString("ru-RU"):"—";
+  body='<h2>Учётная запись</h2><p class="muted">Управляй основными данными аккаунта и способом входа в Discored.</p><form id="accountSettingsForm"><div class="settings-card"><div class="settings-field"><label>Имя пользователя</label><input id="accountUsername" minlength="2" maxlength="24" pattern="[A-Za-z0-9_][A-Za-z0-9._]{0,22}[A-Za-z0-9_]" value="'+esc(accountInfo?.username||me.username)+'" required><small class="muted">Уникальное имя для входа и поиска. 2–24 символа: латинские буквы, цифры, точка и подчёркивание.</small></div><div class="settings-field"><label>Электронная почта</label><input id="accountEmail" type="email" maxlength="254" value="'+esc(accountInfo?.email||"")+'" placeholder="name@example.com" required><small class="muted">'+(accountInfo?.email_verified?"Адрес подтверждён.":"Адрес пока не подтверждён.")+' Email можно использовать для входа. Отправка писем подтверждения в Discored пока не настроена.</small></div><div class="settings-field"><label>Подтверди изменения текущим паролем</label><input id="accountCurrentPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><div class="form-error" id="accountSettingsError"></div><div class="settings-save-row"><button class="primary" type="submit" id="saveAccountSettings">Сохранить учётную запись</button></div></div></form><div class="settings-card"><div class="settings-list-row"><div class="grow">ID аккаунта<small>'+me.id+'</small></div><button type="button" id="copyAccountId">Копировать</button></div><div class="settings-list-row"><div class="grow">Дата регистрации<small>'+esc(created)+'</small></div></div><div class="settings-list-row"><div class="grow">Текущий username<small>@'+esc(me.username)+'</small></div></div></div>';
+ }else if(tab==="privacy"){
+  const dmLabels={friends_servers:"Друзья и участники общих серверов",friends_only:"Только друзья",everyone:"Все пользователи"};
+  body='<h2>Контент и общение</h2><p class="muted">Решай, кто может писать тебе, видеть подробности профиля и отправлять заявки в друзья.</p><div class="settings-card"><h3>Личные сообщения</h3><div class="settings-field"><label>Кто может отправлять тебе личные сообщения</label><select id="privacyDmMode"><option value="friends_servers">Друзья и участники общих серверов</option><option value="friends_only">Только друзья</option><option value="everyone">Все пользователи</option></select><small class="muted">Настройка проверяется сервером при отправке текста и файлов. Уже существующая история чатов остаётся доступной.</small></div></div><div class="settings-card"><h3>Профиль</h3><div class="settings-field"><label>Кто видит полную информацию профиля</label><select id="privacyProfileMode"><option value="friends_servers">Друзья и участники общих серверов</option><option value="friends_only">Только друзья</option></select><small class="muted">При ограничении остаются видны аватар, имя и username. Описание, статус и баннер скрываются.</small></div><label class="settings-inline"><input id="privacyShareActivity" type="checkbox"> Показывать мой статус</label></div><div class="settings-card"><h3>Заявки в друзья</h3><label class="settings-inline"><input id="privacyFriendRequests" type="checkbox"> Разрешить новые заявки в друзья</label></div><div class="settings-save-row"><button class="primary" id="savePrivacySettings">Сохранить настройки конфиденциальности</button></div><div class="settings-divider"></div><h3>Заблокированные пользователи</h3><p class="muted">Заблокированные пользователи не смогут отправлять тебе личные сообщения.</p><div id="accountBlockedUsers"><div class="settings-card muted">Загрузка списка…</div></div>';
  }else if(tab==="appearance"){
   body='<h2>Внешний вид</h2><p class="muted">Настрой Discored под себя. Тема сохраняется в аккаунте.</p><div class="settings-field"><label>Цветовая тема</label><select id="userTheme"><option value="dark">Тёмная</option><option value="midnight">Полночь</option><option value="light">Светлая</option></select></div><div class="settings-card"><label class="settings-inline"><input id="userCompact" type="checkbox" '+(userSettings.compact_mode?"checked":"")+'> Компактное отображение сообщений и каналов</label></div><div class="settings-card"><label class="settings-inline"><input id="userReduceMotion" type="checkbox" '+(userSettings.reduce_motion?"checked":"")+'> Уменьшить анимации</label></div><div class="settings-save-row"><button class="primary" id="saveAppearance">Сохранить внешний вид</button></div>';
  }else{
-  const created=me.created_at?new Date(me.created_at).toLocaleDateString("ru-RU"):"—";
-  body='<h2>Учётная запись</h2><p class="muted">Основная информация твоего аккаунта Discored.</p><div class="settings-card"><div class="settings-list-row"><div class="grow">Имя пользователя<small>@'+esc(me.username)+'</small></div></div><div class="settings-list-row"><div class="grow">Дата регистрации<small>'+esc(created)+'</small></div></div></div><div class="settings-divider"></div><h3>Изменить пароль</h3><form id="changePasswordForm"><div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></div><div class="settings-field"><label>Новый пароль</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="settings-field"><label>Повтори новый пароль</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="form-error" id="passwordError"></div><div class="settings-save-row"><button class="primary" type="submit">Обновить пароль</button></div></form><div class="settings-divider"></div><div class="settings-card"><div class="settings-card-head"><div><b>Сеанс на этом устройстве</b><p class="muted">Заверши текущий вход в Discored.</p></div><button type="button" class="secondary" id="logoutFromSettings">Выйти</button></div></div>';
+  body='<h2>Безопасность</h2><p class="muted">Защити доступ к аккаунту и заверши сеанс, когда пользуешься общим устройством.</p><div class="settings-card"><h3>Изменить пароль</h3><form id="changePasswordForm"><div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></div><div class="settings-field"><label>Новый пароль</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="settings-field"><label>Повтори новый пароль</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="form-error" id="passwordError"></div><div class="settings-save-row"><button class="primary" type="submit">Обновить пароль</button></div></form></div><div class="settings-card"><div class="settings-card-head"><div><b>Сеанс на этом устройстве</b><p class="muted">Заверши текущий вход в Discored.</p></div><button type="button" class="secondary" id="logoutFromSettings">Выйти</button></div></div>';
  }
  showSettingsScreen("Настройки пользователя","НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ",nav.map(([id,label])=>'<button data-user-settings-tab="'+id+'" class="'+(id===tab?"active":"")+'">'+label+'</button>').join(""),'<section class="settings-content">'+body+'</section>');
  $("settingsNav").querySelectorAll("[data-user-settings-tab]").forEach(button=>button.onclick=()=>renderProfileSettingsTab(button.dataset.userSettingsTab,bannerUrl));
@@ -1938,6 +1952,54 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
     closeSettingsScreen();toast("Профиль обновлён");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
+ }else if(tab==="account"){
+  $("copyAccountId").onclick=async()=>{try{await navigator.clipboard.writeText(String(me.id));toast("ID скопирован");}catch(error){toast("Не удалось скопировать ID",true);}};
+  $("accountSettingsForm").onsubmit=async event=>{
+   event.preventDefault();const button=$("saveAccountSettings");button.disabled=true;
+   $("accountSettingsError").textContent="";
+   try{
+    const result=await api("/api/me/account",{method:"PUT",body:JSON.stringify({
+     email:$("accountEmail").value.trim(),username:$("accountUsername").value.trim(),
+     current_password:$("accountCurrentPassword").value
+    })});
+    me=result.user;accountInfo=result.account;
+    $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;
+    $("sideTitleButton").title="@"+me.username;
+    await renderDMList();
+    toast("Учётная запись обновлена");
+    renderProfileSettingsTab("account",bannerUrl);
+   }catch(error){$("accountSettingsError").textContent=error.message;button.disabled=false;}
+  };
+ }else if(tab==="privacy"){
+  $("privacyDmMode").value=privacySettings.dm_privacy||"friends_servers";
+  $("privacyProfileMode").value=privacySettings.profile_visibility||"friends_servers";
+  $("privacyFriendRequests").checked=!!privacySettings.allow_friend_requests;
+  $("privacyShareActivity").checked=!!privacySettings.share_activity;
+  $("savePrivacySettings").onclick=async()=>{
+   const button=$("savePrivacySettings");button.disabled=true;
+   try{
+    privacySettings=await api("/api/me/privacy",{method:"PUT",body:JSON.stringify({
+     dm_privacy:$("privacyDmMode").value,profile_visibility:$("privacyProfileMode").value,
+     allow_friend_requests:$("privacyFriendRequests").checked,share_activity:$("privacyShareActivity").checked
+    })});
+    toast("Настройки конфиденциальности сохранены");
+   }catch(error){toast(error.message,true);}
+   finally{button.disabled=false;}
+  };
+  (async()=>{
+   const root=$("accountBlockedUsers");
+   try{
+    const rows=await api("/api/me/blocks");
+    if(!rows.length){root.innerHTML='<div class="settings-card muted">Заблокированных пользователей нет.</div>';return;}
+    root.innerHTML=rows.map(person=>'<div class="settings-list-row"><div class="avatar" data-blocked-avatar="'+person.id+'">'+esc(initial(person.display_name))+'</div><div class="grow"><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></div><button class="secondary" data-unblock-account-user="'+person.id+'">Разблокировать</button></div>').join("");
+    rows.forEach(person=>{const el=root.querySelector('[data-blocked-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
+    root.querySelectorAll("[data-unblock-account-user]").forEach(button=>button.onclick=async()=>{
+     const id=Number(button.dataset.unblockAccountUser);
+     try{await api("/api/users/"+id+"/block",{method:"DELETE"});await openProfileSettings("privacy");toast("Пользователь разблокирован");}
+     catch(error){toast(error.message,true);}
+    });
+   }catch(error){root.innerHTML='<div class="settings-card muted">'+esc(error.message)+'</div>';}
+  })();
  }else if(tab==="appearance"){
   $("userTheme").value=userSettings.theme||"dark";
   $("saveAppearance").onclick=async()=>{
