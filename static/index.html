@@ -1083,6 +1083,10 @@ body.shop-open{overflow:hidden}
 @media(max-width:760px){.discord-shop-page{inset:0 0 0 58px}.ds-shop-header{height:98px;flex:0 0 98px;min-height:98px;flex-wrap:wrap;gap:0;padding:0 10px}.ds-shop-brand{min-width:auto;height:56px}.ds-shop-brand-mark{width:25px;height:25px}.ds-shop-brand b{font-size:11px}.ds-shop-tabs{order:3;flex:1 0 100%;height:40px;gap:18px}.ds-shop-tab{font-size:10px}.ds-shop-tools{margin-left:auto}.ds-shop-search{width:min(150px,33vw);height:30px}.ds-shop-orbs{height:30px;padding:0 7px;font-size:9px}.ds-shop-utility{display:none}.ds-shop-main{height:calc(100% - 98px);padding:14px 12px 25px}.ds-shop-banner{min-height:175px;padding:18px}.ds-shop-banner h1{font-size:22px}.ds-shop-banner-art{display:none}.ds-shop-grid,.ds-shop-grid.browse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ds-shop-art{height:135px}.ds-shop-browse-layout{grid-template-columns:1fr}.ds-shop-filters{position:static;order:-1}.ds-shop-filters.collapsed .ds-shop-filter-group{display:none}.ds-shop-mobile-filter{display:block;background:#404249;color:#fff;border:0;border-radius:4px;padding:7px 10px;font-size:10px}.ds-shop-detail{grid-template-columns:1fr;gap:16px}.ds-shop-detail .ds-shop-art{height:260px}.ds-shop-results-head{flex-wrap:wrap}.ds-shop-sort{margin-left:auto}}
 @media(max-width:390px){.ds-shop-grid,.ds-shop-grid.browse-grid{grid-template-columns:1fr}.ds-shop-art{height:170px}.ds-shop-search{width:110px}.ds-shop-brand b{display:none}}
 
+
+.webhook-mini-badge{display:inline-flex;align-items:center;margin-left:6px;padding:2px 5px;border-radius:4px;background:#5865f2;color:#fff;font-size:9px;font-weight:900;letter-spacing:.35px;vertical-align:2px}
+.discovery-browser{display:flex;flex-direction:column;gap:14px}.discovery-controls{display:grid;grid-template-columns:1fr 220px;gap:10px}.discovery-controls input,.discovery-controls select{width:100%;min-width:0;background:#171820;color:#fff;border:1px solid #444651;border-radius:9px;padding:12px}.discovery-results{display:grid;gap:10px;max-height:min(62vh,650px);overflow:auto;padding-right:3px}.discovery-card{display:flex;align-items:flex-start;gap:13px;padding:15px;background:#292a33;border:1px solid #3b3d49;border-radius:12px}.discovery-mark{width:48px;height:48px;flex:none;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#7784ff,#4f5bd5);font-weight:900;font-size:18px}.discovery-copy{min-width:0;flex:1}.discovery-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.discovery-title-row b{font-size:15px}.discovery-title-row>span{padding:3px 7px;border-radius:5px;background:#ffffff12;color:#b9bdca;font-size:11px}.discovery-copy p{margin:7px 0;color:#c1c2cc;line-height:1.45;overflow-wrap:anywhere}.discovery-meta{display:flex;gap:9px;flex-wrap:wrap;color:#a6a8b5;font-size:11px}.discovery-action{align-self:center;flex:none}.discovery-action button{white-space:nowrap}
+@media(max-width:620px){.discovery-controls{grid-template-columns:1fr}.discovery-card{gap:9px;padding:11px;flex-wrap:wrap}.discovery-mark{width:40px;height:40px;border-radius:13px}.discovery-action{width:100%;display:flex;justify-content:flex-end}.discovery-action button{padding:8px 13px}}
 </style>
 </head>
 <body>
@@ -1112,6 +1116,7 @@ body.shop-open{overflow:hidden}
   <div id="serverIcons" style="display:contents"></div>
   <button class="server-icon rail-add" id="createServerIcon" title="Создать сервер">+</button>
   <button class="server-icon" id="joinServerIcon" title="Вступить по приглашению">↗</button>
+  <button class="server-icon" id="discoverButton" title="Каталог открытых серверов">◎</button>
   <div class="rail-bottom"></div>
  </aside>
  <aside class="sidebar" id="sidebar">
@@ -1193,7 +1198,7 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let storeData=null, storeTab="featured", storeBoostInfo=null, storeItemView=null, storeSearch="", storeSort="featured";
 let shopFilters={kinds:[],colors:[],themes:[],orbsEligible:false,bundles:false};
 let adminData=null, adminTab="overview";
-let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
+let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false,voiceDeafened=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", channelSearchQuery = "", memberSearchQuery = "", messagesSeen = new Set(), confirmResolver = null;
@@ -1492,8 +1497,8 @@ function showWelcome(){
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
  $("sideTitleButton").onclick=findUsers;
  $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
- $("chatColumn").innerHTML='<div class="home-dashboard"><section class="home-hero"><div class="home-hero-copy"><div class="home-eyebrow"><span class="home-live-dot"></span> DISCОRED · ТВОЁ ПРОСТРАНСТВО</div><h1>Снова на связи, '+esc(me?.display_name||"друг")+'.</h1><p>Заходи в любимые сообщества, продолжай беседы и находи людей, с которыми интересно общаться.</p><div class="home-hero-actions"><button class="primary" id="welcomeCreate">'+svgIcon("plus",16)+' Создать сервер</button><button class="secondary" id="welcomeFind">'+svgIcon("users",16)+' Найти друзей</button></div></div><div class="home-hero-art"><div class="home-orbit home-orbit-one"></div><div class="home-orbit home-orbit-two"></div><div class="home-brand-emblem">D</div><span class="home-art-tag">DISCОRED</span></div></section><div class="home-section-heading"><div><h2>Быстрый старт</h2><p>Всё необходимое для начала общения.</p></div></div><div class="home-action-grid"><button class="home-action-card" id="welcomeJoin"><span class="home-action-icon violet">'+svgIcon("compass",20)+'</span><span><b>Найти сервер</b><small>Вступи в сообщество по приглашению</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeFriends"><span class="home-action-icon green">'+svgIcon("users",20)+'</span><span><b>Мои друзья</b><small>Посмотри, кто сейчас в сети</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeGroup"><span class="home-action-icon blue">'+svgIcon("chat",20)+'</span><span><b>Групповой чат</b><small>Собери друзей в одной беседе</small></span><span class="home-action-arrow">›</span></button></div><div class="home-tip"><span class="home-tip-icon">⌘</span><span><b>Подсказка</b><small>Нажми <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>, чтобы быстро перейти к серверу, каналу или чату.</small></span><button type="button" id="welcomeQuickSwitch">Открыть переход</button></div></div>';
- $("welcomeCreate").onclick=createServerPrompt;$("welcomeFind").onclick=findUsers;$("welcomeJoin").onclick=joinServerPrompt;$("welcomeFriends").onclick=()=>openFriends("online");$("welcomeGroup").onclick=createDMGroupPrompt;$("welcomeQuickSwitch").onclick=openQuickSwitcher;
+ $("chatColumn").innerHTML='<div class="home-dashboard"><section class="home-hero"><div class="home-hero-copy"><div class="home-eyebrow"><span class="home-live-dot"></span> DISCОRED · ТВОЁ ПРОСТРАНСТВО</div><h1>Снова на связи, '+esc(me?.display_name||"друг")+'.</h1><p>Заходи в любимые сообщества, продолжай беседы и находи людей, с которыми интересно общаться.</p><div class="home-hero-actions"><button class="primary" id="welcomeCreate">'+svgIcon("plus",16)+' Создать сервер</button><button class="secondary" id="welcomeFind">'+svgIcon("users",16)+' Найти друзей</button></div></div><div class="home-hero-art"><div class="home-orbit home-orbit-one"></div><div class="home-orbit home-orbit-two"></div><div class="home-brand-emblem">D</div><span class="home-art-tag">DISCОRED</span></div></section><div class="home-section-heading"><div><h2>Быстрый старт</h2><p>Всё необходимое для начала общения.</p></div></div><div class="home-action-grid"><button class="home-action-card" id="welcomeJoin"><span class="home-action-icon violet">'+svgIcon("compass",20)+'</span><span><b>Открыть каталог серверов</b><small>Найди открытые сообщества Discored</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeFriends"><span class="home-action-icon green">'+svgIcon("users",20)+'</span><span><b>Мои друзья</b><small>Посмотри, кто сейчас в сети</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeGroup"><span class="home-action-icon blue">'+svgIcon("chat",20)+'</span><span><b>Групповой чат</b><small>Собери друзей в одной беседе</small></span><span class="home-action-arrow">›</span></button></div><div class="home-tip"><span class="home-tip-icon">⌘</span><span><b>Подсказка</b><small>Нажми <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>, чтобы быстро перейти к серверу, каналу или чату.</small></span><button type="button" id="welcomeQuickSwitch">Открыть переход</button></div></div>';
+ $("welcomeCreate").onclick=createServerPrompt;$("welcomeFind").onclick=findUsers;$("welcomeJoin").onclick=openServerDiscovery;$("welcomeFriends").onclick=()=>openFriends("online");$("welcomeGroup").onclick=createDMGroupPrompt;$("welcomeQuickSwitch").onclick=openQuickSwitcher;
  $("headIcon").innerHTML=svgIcon("chat",20);$("headTitle").textContent="Личные сообщения";$("channelTopic").textContent="";
  $("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
@@ -1572,9 +1577,10 @@ async function openChannel(ch){
  api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
  api("/api/channels/"+ch.id+"/read",{method:"POST"}).then(refreshUnreadBadges).catch(()=>{});
  if(ch.type==="voice"){
-  $("chatColumn").innerHTML='<section class="voice-room"><div class="voice-room-card"><div class="voice-room-mark">◖</div><div class="voice-room-kicker">ГОЛОСОВОЙ КАНАЛ</div><h1>'+esc(ch.name)+'</h1><p class="muted" id="voiceRoomStatus">Ты пока не подключён. Микрофон включится только после нажатия кнопки.</p><div class="voice-participants" id="voiceParticipants"></div><div class="voice-video-grid" id="voiceVideoGrid"></div><div class="voice-controls"><button class="primary" id="voiceJoinButton">Подключиться</button><button class="secondary hidden" id="voiceMuteButton">Выключить микрофон</button><button class="secondary hidden" id="voiceCameraButton">Включить камеру</button><button class="secondary hidden" id="voiceScreenButton">Поделиться экраном</button><button class="danger hidden" id="voiceLeaveButton">Отключиться</button></div><p class="voice-room-note">Микрофон, камера и демонстрация экрана включаются только по твоему нажатию. Перед показом экрана закрой окна с личными данными. Для голосовой связи используется WebRTC; доступность зависит от сети и браузера.</p></div><div id="voiceAudioDock" class="voice-audio-dock"></div></section>';
+  $("chatColumn").innerHTML='<section class="voice-room"><div class="voice-room-card"><div class="voice-room-mark">◖</div><div class="voice-room-kicker">ГОЛОСОВОЙ КАНАЛ</div><h1>'+esc(ch.name)+'</h1><p class="muted" id="voiceRoomStatus">Ты пока не подключён. Микрофон включится только после нажатия кнопки.</p><div class="voice-participants" id="voiceParticipants"></div><div class="voice-video-grid" id="voiceVideoGrid"></div><div class="voice-controls"><button class="primary" id="voiceJoinButton">Подключиться</button><button class="secondary hidden" id="voiceMuteButton">Выключить микрофон</button><button class="secondary hidden" id="voiceDeafenButton">Отключить звук</button><button class="secondary hidden" id="voiceCameraButton">Включить камеру</button><button class="secondary hidden" id="voiceScreenButton">Поделиться экраном</button><button class="danger hidden" id="voiceLeaveButton">Отключиться</button></div><p class="voice-room-note">Микрофон, камера и демонстрация экрана включаются только по твоему нажатию. Перед показом экрана закрой окна с личными данными. Для голосовой связи используется WebRTC; доступность зависит от сети и браузера.</p></div><div id="voiceAudioDock" class="voice-audio-dock"></div></section>';
   $("voiceJoinButton").onclick=()=>joinVoiceChannel(ch);
   $("voiceMuteButton").onclick=toggleVoiceMute;
+  $("voiceDeafenButton").onclick=toggleVoiceDeafen;
   $("voiceCameraButton").onclick=toggleVoiceCamera;
   $("voiceScreenButton").onclick=toggleVoiceScreenShare;
   $("voiceLeaveButton").onclick=leaveVoiceRoom;
@@ -1629,10 +1635,12 @@ function renderVoiceParticipants(){
  if(status)status.textContent=voiceActive?"Ты подключён к голосовому каналу. Участники могут присоединяться.":"Ты пока не подключён. Микрофон включится только после нажатия кнопки.";
  $("voiceJoinButton")?.classList.toggle("hidden",voiceActive);
  $("voiceMuteButton")?.classList.toggle("hidden",!voiceActive);
+ $("voiceDeafenButton")?.classList.toggle("hidden",!voiceActive);
  $("voiceLeaveButton")?.classList.toggle("hidden",!voiceActive);
  $("voiceCameraButton")?.classList.toggle("hidden",!voiceActive);
  $("voiceScreenButton")?.classList.toggle("hidden",!voiceActive);
  if($("voiceMuteButton"))$("voiceMuteButton").textContent=voiceMuted?"Включить микрофон":"Выключить микрофон";
+ if($("voiceDeafenButton"))$("voiceDeafenButton").textContent=voiceDeafened?"Включить звук":"Отключить звук";
  if($("voiceCameraButton")){$("voiceCameraButton").textContent=voiceCameraStream?"Выключить камеру":"Включить камеру";$("voiceCameraButton").disabled=!!voiceScreenStream;}
  if($("voiceScreenButton"))$("voiceScreenButton").textContent=voiceScreenStream?"Остановить показ":"Поделиться экраном";
 }
@@ -1657,13 +1665,13 @@ async function ensureVoicePeer(remoteUserId,initiator=false){
    const grid=$("voiceVideoGrid");if(!grid)return;
    let tile=grid.querySelector('[data-voice-video="'+remoteUserId+'"]');
    if(!tile){tile=document.createElement("div");tile.className="voice-video-tile";tile.dataset.voiceVideo=String(remoteUserId);const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.className="voice-video";tile.appendChild(video);const label=document.createElement("span");label.className="voice-video-label";label.textContent=voicePeerNames.get(remoteUserId)||"Участник";tile.appendChild(label);grid.appendChild(tile);}
-   const video=tile.querySelector("video");video.srcObject=event.streams[0]||new MediaStream([event.track]);tile.hidden=!!event.track.muted;event.track.onunmute=()=>{tile.hidden=false;};event.track.onmute=()=>{tile.hidden=true;};video.play().catch(()=>{});
+   const video=tile.querySelector("video");video.srcObject=event.streams[0]||new MediaStream([event.track]);video.muted=voiceDeafened;tile.hidden=!!event.track.muted;event.track.onunmute=()=>{tile.hidden=false;};event.track.onmute=()=>{tile.hidden=true;};video.play().catch(()=>{});
    return;
   }
   const dock=$("voiceAudioDock");if(!dock)return;
   let audio=dock.querySelector('[data-voice-audio="'+remoteUserId+'"]');
   if(!audio){audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.dataset.voiceAudio=String(remoteUserId);dock.appendChild(audio);}
-  audio.srcObject=event.streams[0];
+  audio.srcObject=event.streams[0];audio.muted=voiceDeafened;
   audio.play().catch(()=>{const status=$("voiceRoomStatus");if(status)status.textContent="Звук заблокирован браузером. Нажми на страницу, чтобы разрешить воспроизведение.";});
  };
  pc.onconnectionstatechange=()=>{
@@ -1706,7 +1714,7 @@ async function joinVoiceChannel(channel){
  const joinButton=$("voiceJoinButton");if(joinButton)joinButton.disabled=true;
  try{
   voiceLocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
-  voiceActive=true;voiceMuted=false;
+  voiceActive=true;voiceMuted=false;voiceDeafened=false;
   const proto=location.protocol==="https:"?"wss:":"ws:";
   socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channel.id+"?token="+encodeURIComponent(token));
   socket.onopen=()=>socket.send(JSON.stringify({type:"voice_join"}));
@@ -1768,6 +1776,11 @@ function toggleVoiceMute(){
  voiceLocalStream.getAudioTracks().forEach(track=>{track.enabled=!voiceMuted;});
  renderVoiceParticipants();
 }
+function toggleVoiceDeafen(){
+ voiceDeafened=!voiceDeafened;
+ document.querySelectorAll("#voiceAudioDock audio,#voiceVideoGrid video").forEach(media=>{media.muted=voiceDeafened;});
+ renderVoiceParticipants();
+}
 async function toggleVoiceCamera(){
  if(!voiceActive)return;
  if(voiceScreenStream){toast("Сначала останови демонстрацию экрана",true);return;}
@@ -1794,7 +1807,7 @@ async function toggleVoiceScreenShare(){
 }
 function leaveVoiceRoom(){
  if(socket&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"voice_leave"}));}catch(error){}}
- voiceActive=false;
+ voiceActive=false;voiceDeafened=false;
  if(socket){socket.onclose=null;socket.close();socket=null;}
  stopVoiceMedia();renderVoiceParticipants();
 }
@@ -1963,8 +1976,9 @@ function addMessage(item){
  const own=item.author?.id===me?.id;
  const authorNameplate=item.author?.cosmetics?.nameplate?.style||"";
  const authorNitro=item.author?.nitro?.active?'<span class="nitro-profile-badge msg-nitro-badge">✦</span>':"";
+ const authorWebhook=item.author?.is_webhook?'<span class="webhook-mini-badge">WEBHOOK</span>':"";
  const authorName='<span class="msg-author-nameplate" data-nameplate="'+esc(authorNameplate)+'">'+esc(item.author?.display_name||"Участник")+'</span>';
- const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
+ const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+authorWebhook+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
  const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar msg-avatar">'+esc(initial(item.author?.display_name))+'</div>';
  el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
   box.appendChild(el);
@@ -2340,6 +2354,55 @@ async function renderCategorySettingsTab(categoryId,tab="overview",selectedKey="
  }
 }
 
+
+function discoveryCategoryLabel(value){
+ return ({community:"Общение",gaming:"Игры",creators:"Творчество",study:"Учёба",support:"Поддержка",other:"Другое"})[value]||"Сообщество";
+}
+async function refreshDiscoveryResults(){
+ const root=$("discoveryResults");if(!root)return;
+ const q=$("discoverySearch")?.value.trim()||"",category=$("discoveryCategoryFilter")?.value||"";
+ const params=new URLSearchParams();if(q)params.set("q",q);if(category)params.set("category",category);
+ root.innerHTML='<div class="friends-empty">Ищем открытые сообщества…</div>';
+ try{
+  const rows=await api("/api/discovery/servers?"+params.toString());
+  if(!root.isConnected)return;
+  if(!rows.length){root.innerHTML='<div class="friends-empty">Открытых серверов не найдено. Попробуй другую категорию или поисковый запрос.</div>';return;}
+  root.innerHTML=rows.map(item=>'<article class="discovery-card"><div class="discovery-mark">'+esc(initial(item.name))+'</div><div class="discovery-copy"><div class="discovery-title-row"><b>'+esc(item.name)+'</b><span>'+esc(discoveryCategoryLabel(item.category))+'</span></div><p>'+esc(item.description||"Описание пока не добавлено.")+'</p><div class="discovery-meta"><span>♟ '+Number(item.member_count||0).toLocaleString("ru-RU")+' участников</span><span>● '+Number(item.online_count||0).toLocaleString("ru-RU")+' в сети</span>'+(item.channels||[]).slice(0,3).map(ch=>'<span># '+esc(ch.name)+'</span>').join("")+'</div></div><div class="discovery-action">'+(item.is_member?'<button class="secondary" data-discovery-open="'+item.id+'">Открыть</button>':'<button class="primary" data-discovery-join="'+esc(item.invite_code)+'">Вступить</button>')+'</div></article>').join("");
+  root.querySelectorAll("[data-discovery-join]").forEach(button=>button.onclick=async()=>{
+   button.disabled=true;button.textContent="Подключаем…";
+   try{await joinDiscoveredServer(button.dataset.discoveryJoin);}
+   catch(error){toast(error.message,true);button.disabled=false;button.textContent="Вступить";}
+  });
+  root.querySelectorAll("[data-discovery-open]").forEach(button=>button.onclick=async()=>{
+   try{closeModal();await openServer(Number(button.dataset.discoveryOpen));}
+   catch(error){toast(error.message,true);}
+  });
+ }catch(error){if(root.isConnected)root.innerHTML='<div class="friends-empty">'+esc(error.message)+'</div>';}
+}
+async function joinDiscoveredServer(inviteCode){
+ const preview=await api("/api/invites/"+encodeURIComponent(inviteCode)+"/preview");
+ if(preview.welcome_screen_enabled||preview.require_rules_acceptance){
+  const rules=preview.server_rules_text?'<div class="settings-card"><h3>Правила сервера</h3><div class="onboarding-rules">'+esc(preview.server_rules_text).replace(/\n/g,"<br>")+'</div></div>':"";
+  const intro=preview.welcome_screen_enabled?'<p class="muted">'+esc(preview.welcome_screen_description||preview.server.description||"")+'</p>':"";
+  const acceptance=preview.require_rules_acceptance?'<label class="settings-inline onboarding-accept"><input id="discoveryAcceptRules" type="checkbox"> Я прочитал(а) и принимаю правила сервера</label>':"";
+  showModal((preview.welcome_screen_title||"Добро пожаловать!")+' · '+esc(preview.server.name),'<div class="onboarding-preview"><h2>'+esc(preview.server.name)+'</h2>'+intro+rules+acceptance+'<div class="settings-save-row"><button class="primary" id="discoveryAcceptJoin" '+(preview.require_rules_acceptance?"disabled":"")+'>Присоединиться</button></div></div>',true);
+  if(preview.require_rules_acceptance)$("discoveryAcceptRules").onchange=event=>$("discoveryAcceptJoin").disabled=!event.target.checked;
+  $("discoveryAcceptJoin").onclick=async()=>{
+   const button=$("discoveryAcceptJoin");button.disabled=true;
+   try{closeModal();await completeServerInviteJoin(inviteCode,!!preview.require_rules_acceptance);}
+   catch(error){toast(error.message,true);button.disabled=false;}
+  };
+  return;
+ }
+ await completeServerInviteJoin(inviteCode,false);
+}
+function openServerDiscovery(){
+ showModal("Каталог серверов Discored",'<div class="discovery-browser"><p class="muted">Открытые сообщества, которые владельцы разрешили показывать в каталоге.</p><div class="discovery-controls"><input id="discoverySearch" type="search" maxlength="60" placeholder="Поиск серверов…"><select id="discoveryCategoryFilter"><option value="">Все категории</option><option value="community">Общение</option><option value="gaming">Игры</option><option value="creators">Творчество</option><option value="study">Учёба</option><option value="support">Поддержка</option><option value="other">Другое</option></select></div><div id="discoveryResults" class="discovery-results"><div class="friends-empty">Загружаем каталог…</div></div></div>',true);
+ const search=$("discoverySearch"),filter=$("discoveryCategoryFilter");
+ search.oninput=()=>{clearTimeout(window.discoverySearchTimer);window.discoverySearchTimer=setTimeout(refreshDiscoveryResults,250);};
+ filter.onchange=refreshDiscoveryResults;
+ refreshDiscoveryResults();
+}
 function joinServerPrompt(){
  showModal("Вступить на сервер",'<form id="joinServerForm"><p class="muted">Вставь пригласительную ссылку или код, который тебе отправили.</p><div class="settings-field"><label>Ссылка или код приглашения</label><input id="inviteInput" placeholder="https://.../?invite= или код" required></div><div class="form-error" id="joinServerError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Присоединиться</button></div></form>');
  $("joinServerForm").onsubmit=async event=>{
@@ -2527,7 +2590,10 @@ function renderServerSettingsTab(tab){
  }else if(tab==="audit"){
   body='<h2>Журнал модерации</h2><p class="muted">Последние действия модераторов: предупреждения, тайм-ауты, исключения, блокировки и снятие блокировок. Это не полный журнал всех изменений сервера.</p><div id="serverAuditList"><div class="settings-card muted">Загрузка журнала…</div></div>';
  }else if(tab==="integrations"){
-  body='<h2>Интеграции</h2><p class="muted">Боты, вебхуки и подключения внешних сервисов.</p><div class="settings-card"><h3>Пока нет подключённых интеграций</h3><p class="muted">Discored пока не поддерживает подключение Discord-ботов, вебхуков и внешних приложений. Поэтому здесь нет кнопок, которые выглядели бы рабочими, но ничего не делали.</p></div>';
+  const canManageWebhooks=["owner","admin"].includes(actor);
+  const webhookChannels=(currentServer?.channels||[]).filter(ch=>ch.type==="text");
+  const webhookOptions=webhookChannels.map(ch=>'<option value="'+ch.id+'"># '+esc(ch.name)+'</option>').join("");
+  body='<h2>Интеграции и вебхуки</h2><p class="muted">Подключай внешние сервисы и автоматизации к текстовым каналам Discored. Вебхук принимает JSON-запросы и публикует сообщение в выбранный канал.</p>'+(canManageWebhooks?'<form id="createServerWebhook" class="settings-card"><h3>Создать вебхук</h3><div class="settings-field"><label>Название</label><input id="webhookName" maxlength="80" minlength="2" required value="Discored Bot"></div><div class="settings-field"><label>Канал для публикаций</label><select id="webhookChannel" required>'+webhookOptions+'</select></div><button class="primary" type="submit" '+(webhookChannels.length?"":"disabled")+'>＋ Создать вебхук</button><small class="muted">До 10 вебхуков на сервер. Секретная ссылка показывается только при создании и смене токена.</small></form>':'<p class="muted">Управлять вебхуками могут только владелец и администраторы сервера.</p>')+'<div class="settings-card"><div class="settings-card-head"><h3>Вебхуки сервера</h3><span class="muted">Автоматические сообщения</span></div><div id="serverWebhookList"><p class="muted">Загрузка вебхуков…</p></div></div><div class="settings-card"><h3>Формат запроса</h3><p class="muted">Отправляй POST-запрос на секретный URL с JSON-телом: <code>{"content":"Текст сообщения"}</code>. Храни URL в переменных окружения своего сервиса и не размещай его в публичном коде.</p></div>';
  }else if(tab==="emojis"||tab==="stickers"){
   const emojiMode=tab==="emojis",items=emojiMode?(currentServer?.emojis||[]):(currentServer?.stickers||[]);
   const canManageAssets=["owner","admin"].includes(actor);
@@ -2538,7 +2604,7 @@ function renderServerSettingsTab(tab){
  }else if(tab==="community"){
   const communityChannels=(currentServer?.channels||[]).filter(ch=>["text","forum"].includes(ch.type));
   const welcomeChannelOptions='<option value="0">Не отправлять приветствие в канал</option>'+communityChannels.map(ch=>'<option value="'+ch.id+'"># '+esc(ch.name)+'</option>').join("");
-  body='<h2>Сообщество и Onboarding</h2><p class="muted">Настрой экран вступления, приветствие и правила, которые участники должны принять перед входом.</p><div class="settings-card"><h3>Экран приветствия</h3><label class="settings-inline"><input id="onboardingScreenEnabled" type="checkbox"> Показывать экран приветствия по ссылке-приглашению</label><div class="settings-field"><label>Заголовок экрана</label><input id="onboardingScreenTitle" maxlength="80" placeholder="Добро пожаловать!"></div><div class="settings-field"><label>Описание</label><textarea id="onboardingScreenDescription" maxlength="500" placeholder="Расскажи, что ждёт участников на сервере"></textarea></div></div><div class="settings-card"><h3>Правила сервера</h3><label class="settings-inline"><input id="onboardingRequireRules" type="checkbox"> Требовать принятия правил перед вступлением</label><div class="settings-field"><label>Текст правил</label><textarea id="onboardingRulesText" maxlength="3000" rows="8" placeholder="1. Уважай участников.&#10;2. Не спамь.&#10;3. Соблюдай правила каналов."></textarea><small class="muted">При включённом обязательном принятии правил пользователь не сможет вступить, пока не подтвердит их.</small></div></div><div class="settings-card"><h3>Приветствие новых участников</h3><label class="settings-inline"><input id="onboardingWelcomeEnabled" type="checkbox"> Отправлять приветствие при вступлении</label><div class="settings-field"><label>Текст приветствия</label><textarea id="onboardingWelcomeMessage" maxlength="300" rows="3" placeholder="Добро пожаловать, {user}, на сервер {server}!"></textarea><small class="muted">Можно использовать {user} и {server}. Приветствие отправится пользователю в уведомления и в выбранный канал.</small></div><div class="settings-field"><label>Канал приветствий</label><select id="onboardingWelcomeChannel">'+welcomeChannelOptions+'</select></div></div><div class="settings-save-row"><button class="primary" id="saveCommunityOnboarding" '+(["owner","admin"].includes(actor)?"":"disabled")+'>Сохранить настройки сообщества</button></div>'+(!["owner","admin"].includes(actor)?'<p class="muted">Изменять настройки сообщества могут только владелец и администраторы.</p>':'');
+  body='<h2>Сообщество и Onboarding</h2><p class="muted">Настрой экран вступления, приветствие и правила, которые участники должны принять перед входом.</p><div class="settings-card"><h3>Экран приветствия</h3><label class="settings-inline"><input id="onboardingScreenEnabled" type="checkbox"> Показывать экран приветствия по ссылке-приглашению</label><div class="settings-field"><label>Заголовок экрана</label><input id="onboardingScreenTitle" maxlength="80" placeholder="Добро пожаловать!"></div><div class="settings-field"><label>Описание</label><textarea id="onboardingScreenDescription" maxlength="500" placeholder="Расскажи, что ждёт участников на сервере"></textarea></div></div><div class="settings-card"><h3>Правила сервера</h3><label class="settings-inline"><input id="onboardingRequireRules" type="checkbox"> Требовать принятия правил перед вступлением</label><div class="settings-field"><label>Текст правил</label><textarea id="onboardingRulesText" maxlength="3000" rows="8" placeholder="1. Уважай участников.&#10;2. Не спамь.&#10;3. Соблюдай правила каналов."></textarea><small class="muted">При включённом обязательном принятии правил пользователь не сможет вступить, пока не подтвердит их.</small></div></div><div class="settings-card"><h3>Приветствие новых участников</h3><label class="settings-inline"><input id="onboardingWelcomeEnabled" type="checkbox"> Отправлять приветствие при вступлении</label><div class="settings-field"><label>Текст приветствия</label><textarea id="onboardingWelcomeMessage" maxlength="300" rows="3" placeholder="Добро пожаловать, {user}, на сервер {server}!"></textarea><small class="muted">Можно использовать {user} и {server}. Приветствие отправится пользователю в уведомления и в выбранный канал.</small></div><div class="settings-field"><label>Канал приветствий</label><select id="onboardingWelcomeChannel">'+welcomeChannelOptions+'</select></div></div><div class="settings-card"><h3>Каталог серверов Discored</h3><label class="settings-inline"><input id="serverDiscoverable" type="checkbox"> Показывать сервер в открытом каталоге</label><div class="settings-field"><label>Категория</label><select id="serverDiscoveryCategory"><option value="community">Общение и сообщества</option><option value="gaming">Игры</option><option value="creators">Творчество</option><option value="study">Учёба</option><option value="support">Поддержка</option><option value="other">Другое</option></select></div><p class="muted">В каталоге будут видны название, описание, примерные показатели активности и открытая ссылка вступления. Включай публикацию только для серверов, которые действительно должны быть публичными.</p></div><div class="settings-save-row"><button class="primary" id="saveCommunityOnboarding" '+(["owner","admin"].includes(actor)?"":"disabled")+'>Сохранить настройки сообщества</button></div>'+(!["owner","admin"].includes(actor)?'<p class="muted">Изменять настройки сообщества могут только владелец и администраторы.</p>':'');
  }else if(tab==="channels"){
   const categories=currentServer.categories||[],channels=currentServer.channels||[];
   body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":ch.type==="forum"?"Форум":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
@@ -2687,7 +2753,9 @@ function renderServerSettingsTab(tab){
     $("onboardingRulesText").value=values.server_rules_text||"";
     $("onboardingWelcomeMessage").value=values.welcome_message||"Добро пожаловать, {user}!";
     $("onboardingWelcomeChannel").value=String(values.welcome_channel_id||0);
-    if(!["owner","admin"].includes(actor))$("settingsContent").querySelectorAll("#onboardingScreenEnabled,#onboardingRequireRules,#onboardingWelcomeEnabled,#onboardingScreenTitle,#onboardingScreenDescription,#onboardingRulesText,#onboardingWelcomeMessage,#onboardingWelcomeChannel").forEach(el=>el.disabled=true);
+    $("serverDiscoverable").checked=!!values.discoverable;
+    $("serverDiscoveryCategory").value=values.discovery_category||"community";
+    if(!["owner","admin"].includes(actor))$("settingsContent").querySelectorAll("#onboardingScreenEnabled,#onboardingRequireRules,#onboardingWelcomeEnabled,#onboardingScreenTitle,#onboardingScreenDescription,#onboardingRulesText,#onboardingWelcomeMessage,#onboardingWelcomeChannel,#serverDiscoverable,#serverDiscoveryCategory").forEach(el=>el.disabled=true);
    }catch(error){toast(error.message,true);}
   })();
   $("saveCommunityOnboarding").onclick=async()=>{
@@ -2701,10 +2769,49 @@ function renderServerSettingsTab(tab){
      server_rules_text:$("onboardingRulesText").value.trim(),
      welcome_enabled:$("onboardingWelcomeEnabled").checked,
      welcome_message:$("onboardingWelcomeMessage").value.trim(),
-     welcome_channel_id:Number($("onboardingWelcomeChannel").value||0)
+     welcome_channel_id:Number($("onboardingWelcomeChannel").value||0),
+     discoverable:$("serverDiscoverable").checked,
+     discovery_category:$("serverDiscoveryCategory").value
     };
     await api("/api/servers/"+data.id+"/advanced-settings",{method:"PATCH",body:JSON.stringify({settings})});
     toast("Настройки Onboarding сохранены");await openServerSettings("community");
+   }catch(error){toast(error.message,true);button.disabled=false;}
+  };
+ }else if(tab==="integrations"){
+  const list=$("serverWebhookList");
+  const canManageWebhooks=["owner","admin"].includes(actor);
+  const showWebhookSecret=result=>{
+   const url=location.origin+result.execute_path;
+   showModal("Секрет вебхука",'<p class="muted">Скопируй этот URL сейчас. Полный токен больше не будет показан. Любой, у кого есть ссылка, сможет публиковать сообщения от имени вебхука.</p><div class="settings-field"><label>URL вебхука</label><input id="newWebhookUrl" readonly value="'+esc(url)+'"></div><div class="settings-save-row"><button class="primary" id="copyNewWebhookUrl">Скопировать URL</button><button class="secondary" id="closeWebhookSecret">Готово</button></div>');
+   $("copyNewWebhookUrl").onclick=async()=>{try{await navigator.clipboard.writeText(url);toast("Секретная ссылка скопирована");}catch(error){toast("Не удалось скопировать ссылку",true);}};
+   $("closeWebhookSecret").onclick=closeModal;
+  };
+  const renderWebhooks=async()=>{
+   if(!list||!canManageWebhooks)return;
+   try{
+    const rows=await api("/api/servers/"+data.id+"/webhooks");
+    if(!rows.length){list.innerHTML='<p class="muted">Вебхуков пока нет. Создай первый, чтобы подключить внешние уведомления.</p>';return;}
+    list.innerHTML=rows.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.name)+'</b><small># '+esc(item.channel_name)+' · создан '+new Date(item.created_at).toLocaleString("ru-RU")+'</small><small>'+(item.last_used_at?'Последний запрос: '+new Date(item.last_used_at).toLocaleString("ru-RU"):'Ещё не использовался')+'</small></div><button data-rotate-webhook="'+item.id+'">Сменить токен</button><button class="danger" data-delete-webhook="'+item.id+'">Удалить</button></div>').join("");
+    list.querySelectorAll("[data-rotate-webhook]").forEach(button=>button.onclick=async()=>{
+     if(!await confirmAction("Сменить токен вебхука?","Старая ссылка сразу перестанет работать. Обнови URL во всех подключённых сервисах.","Сменить токен"))return;
+     try{const result=await api("/api/webhooks/"+button.dataset.rotateWebhook+"/rotate",{method:"POST"});showWebhookSecret(result);await renderWebhooks();}
+     catch(error){toast(error.message,true);}
+    });
+    list.querySelectorAll("[data-delete-webhook]").forEach(button=>button.onclick=async()=>{
+     if(!await confirmAction("Удалить вебхук?","Все внешние запросы по его ссылке перестанут работать.","Удалить"))return;
+     try{await api("/api/webhooks/"+button.dataset.deleteWebhook,{method:"DELETE"});await renderWebhooks();toast("Вебхук удалён");}
+     catch(error){toast(error.message,true);}
+    });
+   }catch(error){list.innerHTML='<p class="muted">'+esc(error.message)+'</p>';}
+  };
+  renderWebhooks();
+  const form=$("createServerWebhook");
+  if(form)form.onsubmit=async event=>{
+   event.preventDefault();
+   const button=form.querySelector('button[type="submit"]');button.disabled=true;
+   try{
+    const result=await api("/api/servers/"+data.id+"/webhooks",{method:"POST",body:JSON.stringify({name:$("webhookName").value.trim(),channel_id:Number($("webhookChannel").value)})});
+    await renderWebhooks();showWebhookSecret(result);form.reset();
    }catch(error){toast(error.message,true);button.disabled=false;}
   };
  }else if(tab==="emojis"||tab==="stickers"){
@@ -3836,7 +3943,8 @@ function initializeIcons(){
  $("friendsButton").querySelector("span").innerHTML=svgIcon("users",17);
  $("discoverUsers").querySelector("span").innerHTML=svgIcon("search",17);
  $("createServerIcon").innerHTML=svgIcon("plus",23);
- $("joinServerIcon").innerHTML=svgIcon("compass",20);
+ $("joinServerIcon").innerHTML=svgIcon("link",20);
+ $("discoverButton").innerHTML=svgIcon("compass",20);
  $("profileButton").innerHTML=svgIcon("settings",17);
  $("logoutButton").innerHTML=svgIcon("logout",17);
  $("inviteButton").innerHTML=svgIcon("invite",18);
@@ -3851,7 +3959,7 @@ function initializeIcons(){
 }
 initializeIcons();
 applyLocalLayout();
-$("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("welcomeCreate").onclick=createServerPrompt;
+$("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("discoverButton").onclick=openServerDiscovery;$("welcomeCreate").onclick=createServerPrompt;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
 $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
 $("savedMessagesButton").onclick=openSavedMessages;
