@@ -579,7 +579,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 .msg-author-nameplate[data-nameplate="synth"]{background:linear-gradient(90deg,#a24aaf55,#455aa555)}
 .msg-author-nameplate[data-nameplate="impulse"]{background:linear-gradient(90deg,#7257ce77,#d44e9b33)}
 .msg-nitro-badge{font-size:8px;margin-left:4px}
-/* Orbs, Shop, Nitro and cosmetics */
+/* Orbs, Shop, Nitro and cosmetics */ .shop-toolbar-button{color:#c8baff!important;background:#8373e51a!important;border:1px solid #8e7bf033!important}.shop-toolbar-button:hover{background:#8373e533!important;color:#fff!important}
 .shop-orbs-badge{margin-left:auto;font-size:10px;color:#c9c4ff;background:#7566df22;border:1px solid #8277f055;padding:3px 7px;border-radius:20px;white-space:nowrap}
 .user-economy-mini{display:flex!important;align-items:center;gap:6px;color:#c9c4ff!important;font-size:10px!important}
 #selfNitroBadge,.nitro-profile-badge{font-size:9px;letter-spacing:.7px;color:#d9ceff;background:linear-gradient(90deg,#6452c9,#8b58c9);padding:3px 6px;border-radius:5px;font-weight:900}
@@ -734,7 +734,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
    <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong><span id="channelTopic" class="channel-topic-line"></span>
    <div class="head-spacer"></div>
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
-   <button class="head-btn" id="quickSwitcherButton" title="Быстрый переход · Ctrl+Shift+K">⌘</button>
+   <button class="head-btn" id="quickSwitcherButton" title="Быстрый переход · Ctrl+Shift+K">⌘</button><button class="head-btn shop-toolbar-button" id="shopToolbarButton" title="Магазин, орбсы и бусты">◈</button>
    <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
    <button class="head-btn" id="inboxButton" title="Входящие заявки"></button>
    <button class="head-btn" id="toolsButton" title="Центр возможностей">✦</button>
@@ -874,6 +874,7 @@ function setAuthMode(mode){
 }
 $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
 $("shopButton").onclick=()=>openShop("featured");
+$("shopToolbarButton").onclick=()=>openShop("featured");
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
  try{
