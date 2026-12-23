@@ -214,6 +214,48 @@ class ChannelSettings(Base):
     announcement: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class ChannelPermissionOverride(Base):
+    __tablename__ = "discored_channel_permission_overrides"
+    __table_args__ = (UniqueConstraint("channel_id", "target_type", "target_id", "permission", name="uq_discored_channel_permission"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    target_type: Mapped[str] = mapped_column(String(12))
+    target_id: Mapped[str] = mapped_column(String(32))
+    permission: Mapped[str] = mapped_column(String(40))
+    effect: Mapped[str] = mapped_column(String(8))
+
+
+class CategoryPermissionOverride(Base):
+    __tablename__ = "discored_category_permission_overrides"
+    __table_args__ = (UniqueConstraint("category_id", "target_type", "target_id", "permission", name="uq_discored_category_permission"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("discored_channel_categories.id", ondelete="CASCADE"), index=True)
+    target_type: Mapped[str] = mapped_column(String(12))
+    target_id: Mapped[str] = mapped_column(String(32))
+    permission: Mapped[str] = mapped_column(String(40))
+    effect: Mapped[str] = mapped_column(String(8))
+
+
+class ChannelInvite(Base):
+    __tablename__ = "discored_channel_invites"
+    code: Mapped[str] = mapped_column(String(32), primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    max_uses: Mapped[int] = mapped_column(Integer, default=0)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ChannelMute(Base):
+    __tablename__ = "discored_channel_mutes"
+    __table_args__ = (UniqueConstraint("channel_id", "user_id", name="uq_discored_channel_mute"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    muted: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class MessagePin(Base):
     __tablename__ = "discored_message_pins"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -521,6 +563,89 @@ def membership_for(db: Session, community_id: int, user_id: int) -> Membership:
 def can_manage(membership: Membership) -> bool:
     return membership.role in ("owner", "admin")
 
+CHANNEL_PERMISSION_LABELS = {
+    "view_channel": "Просматривать канал",
+    "manage_channel": "Управлять каналом",
+    "manage_permissions": "Управлять правами доступа",
+    "send_messages": "Отправлять сообщения",
+    "attach_files": "Прикреплять файлы",
+    "embed_links": "Встраивать ссылки",
+    "add_reactions": "Добавлять реакции",
+    "read_history": "Читать историю сообщений",
+    "manage_messages": "Управлять сообщениями",
+    "create_invite": "Создавать приглашения",
+}
+CHANNEL_PERMISSION_DEFAULTS = {
+    "view_channel": True, "manage_channel": False, "manage_permissions": False,
+    "send_messages": True, "attach_files": True, "embed_links": True,
+    "add_reactions": True, "read_history": True, "manage_messages": False,
+    "create_invite": False,
+}
+
+
+def channel_category_id(db: Session, channel_id: int) -> Optional[int]:
+    link = db.get(ChannelCategoryLink, channel_id)
+    return link.category_id if link else None
+
+
+def channel_permission_effect(db: Session, channel: Channel, membership: Membership, user_id: int, permission: str) -> str:
+    if membership.role in ("owner", "admin"):
+        return "allow"
+    if permission not in CHANNEL_PERMISSION_DEFAULTS:
+        return "deny"
+    category_id = channel_category_id(db, channel.id)
+    sources = []
+    # Channel-specific overrides take precedence over category permissions.
+    sources.append(("channel", channel.id))
+    if category_id:
+        sources.append(("category", category_id))
+    for resource, resource_id in sources:
+        model = ChannelPermissionOverride if resource == "channel" else CategoryPermissionOverride
+        id_field = model.channel_id if resource == "channel" else model.category_id
+        for target_type, target_id in (("user", str(user_id)), ("role", membership.role), ("role", "everyone")):
+            item = db.scalar(select(model).where(
+                id_field == resource_id,
+                model.target_type == target_type,
+                model.target_id == target_id,
+                model.permission == permission,
+            ))
+            if item:
+                return item.effect
+    return "allow" if CHANNEL_PERMISSION_DEFAULTS[permission] else "deny"
+
+
+def channel_permission_allowed(db: Session, channel: Channel, membership: Membership, user_id: int, permission: str) -> bool:
+    return channel_permission_effect(db, channel, membership, user_id, permission) != "deny"
+
+
+def require_channel_permission(db: Session, channel: Channel, user_id: int, permission: str, message: Optional[str] = None) -> Membership:
+    membership = membership_for(db, channel.community_id, user_id)
+    if not channel_permission_allowed(db, channel, membership, user_id, permission):
+        raise HTTPException(status_code=403, detail=message or "У тебя нет права для этого действия в канале")
+    return membership
+
+
+def can_manage_channel_settings(db: Session, channel: Channel, membership: Membership, user_id: int) -> bool:
+    return can_manage(membership) or channel_permission_allowed(db, channel, membership, user_id, "manage_channel")
+
+
+def require_channel_manager(db: Session, channel: Channel, user: User) -> Membership:
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage_channel_settings(db, channel, membership, user.id):
+        raise HTTPException(status_code=403, detail="Нужно право «Управлять каналом»")
+    return membership
+
+
+def channel_is_private(db: Session, channel_id: int) -> bool:
+    row = db.scalar(select(ChannelPermissionOverride).where(
+        ChannelPermissionOverride.channel_id == channel_id,
+        ChannelPermissionOverride.target_type == "role",
+        ChannelPermissionOverride.target_id == "everyone",
+        ChannelPermissionOverride.permission == "view_channel",
+        ChannelPermissionOverride.effect == "deny",
+    ))
+    return row is not None
+
 
 def require_moderator(db: Session, community_id: int, actor_id: int, target_user_id: Optional[int] = None) -> tuple[Membership, Optional[Membership]]:
     actor = membership_for(db, community_id, actor_id)
@@ -629,6 +754,30 @@ class ChannelSettingsBody(BaseModel):
     topic: str = Field(default="", max_length=300)
     slowmode_seconds: int = Field(default=0, ge=0, le=21600)
     announcement: bool = False
+
+class ChannelPermissionBody(BaseModel):
+    target_type: str = Field(pattern=r"^(role|user)$")
+    target_id: str = Field(min_length=1, max_length=32)
+    permission: str = Field(min_length=1, max_length=40)
+    effect: str = Field(pattern=r"^(allow|deny|inherit)$")
+
+
+class ChannelPrivateBody(BaseModel):
+    enabled: bool
+
+
+class ChannelInviteBody(BaseModel):
+    max_age_hours: int = Field(default=24, ge=0, le=8760)
+    max_uses: int = Field(default=0, ge=0, le=100)
+
+
+class ChannelPositionBody(BaseModel):
+    category_id: Optional[int] = None
+    position: int = Field(ge=0, le=10000)
+
+
+class CategoryPositionBody(BaseModel):
+    position: int = Field(ge=0, le=10000)
 
 
 class ThreadBody(BaseModel):
