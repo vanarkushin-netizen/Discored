@@ -519,10 +519,10 @@ function renderServerChannels(){
  const categories=currentServer.categories||[],channels=currentServer.channels||[];
  const canManage=["owner","admin"].includes(currentServer.server.role);
  const output=[];
- const renderChannel=channel=>'<div class="channel-row '+(currentChannel?.id===channel.id?"active":"")+'" data-channel="'+channel.id+'" draggable="'+(canManage?"true":"false")+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span>'+(channel.muted?'<span class="channel-mute" title="Уведомления отключены">◌</span>':"")+'<span class="unread-dot hidden" data-unread-channel="'+channel.id+'"></span>'+(canManage?'<button class="channel-gear" data-channel-menu="'+channel.id+'" title="Изменить канал">'+svgIcon("settings",14)+'</button>':"")+'</div>';
+ const renderChannel=channel=>'<div class="channel-row '+(currentChannel?.id===channel.id?"active":"")+'" data-channel="'+channel.id+'" draggable="'+(channel.can_manage?"true":"false")+'"><span class="hash">'+(channel.type==="voice"?svgIcon("voice",16):svgIcon("hash",16))+'</span><span class="channel-name">'+esc(channel.name)+'</span>'+(channel.muted?'<span class="channel-mute" title="Уведомления отключены">◌</span>':"")+'<span class="unread-dot hidden" data-unread-channel="'+channel.id+'"></span>'+(channel.can_manage?'<button class="channel-gear" data-channel-menu="'+channel.id+'" title="Изменить канал">'+svgIcon("settings",14)+'</button>':"")+'</div>';
  for(const category of categories){
   const items=channels.filter(channel=>channel.category_id===category.id);
-  output.push('<section class="channel-group" data-channel-group="'+category.id+'"><div class="channel-group-head"><button class="category-collapse" data-toggle-category="'+category.id+'"><span class="category-caret">⌄</span><span class="group-title">'+esc(category.name)+'</span></button>'+(canManage?'<button class="category-head-action" data-add-category-channel="'+category.id+'" title="Создать канал">'+svgIcon("plus",14)+'</button><button class="category-head-action" data-category-menu="'+category.id+'" title="Настройки категории">'+svgIcon("more",15)+'</button>':'')+'</div><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
+  output.push('<section class="channel-group" data-category-group="'+category.id+'"><div class="channel-group-head"><button class="category-collapse" data-toggle-category="'+category.id+'"><span class="category-caret">⌄</span><span class="group-title">'+esc(category.name)+'</span></button>'+(canManage?'<button class="category-head-action" data-add-category-channel="'+category.id+'" title="Создать канал">'+svgIcon("plus",14)+'</button><button class="category-head-action" data-category-menu="'+category.id+'" title="Настройки категории">'+svgIcon("more",15)+'</button>':'')+'</div><div class="channel-group-list" data-category-content="'+category.id+'">'+items.map(renderChannel).join("")+'</div></section>');
  }
  const loose=channels.filter(channel=>!channel.category_id);
  if(loose.length||!categories.length)output.push('<section class="channel-group" data-channel-group="none"><div class="channel-group-head"><button class="category-collapse"><span class="category-caret">⌄</span><span class="group-title">КАНАЛЫ</span></button>'+(canManage?'<button class="category-head-action" id="addLooseChannel" title="Создать канал">'+svgIcon("plus",14)+'</button>':"")+'</div><div class="channel-group-list" data-category-content="none">'+loose.map(renderChannel).join("")+'</div></section>');
@@ -532,7 +532,7 @@ function renderServerChannels(){
   row.onclick=event=>{if(event.target.closest("button"))return;if(channel)openChannel(channel);};
   row.oncontextmenu=event=>{
    if(!channel)return;
-   const canManageNow=["owner","admin"].includes(currentServer?.server?.role);
+   const canManageNow=!!channel.can_manage;
    showContextMenu(event,[
     {id:"open",label:"Открыть канал",icon:svgIcon(channel.type==="voice"?"voice":"hash",15),action:()=>openChannel(channel)},
     {id:"read",label:"Отметить как прочитанное",action:async()=>{try{await api("/api/channels/"+channel.id+"/read",{method:"POST"});await refreshUnreadBadges();toast("Канал отмечен прочитанным");}catch(e){toast(e.message,true);}}},
@@ -670,7 +670,7 @@ async function openChannel(ch){
  $("eventsButton").classList.remove("hidden");
  $("pinnedMessagesButton").classList.toggle("hidden",ch.type!=="text");
  $("createPollButton").classList.toggle("hidden",ch.type!=="text");
- $("channelSettingsButton").classList.toggle("hidden",ch.type!=="text"||!["owner","admin"].includes(currentServer?.server?.role));
+ $("channelSettingsButton").classList.toggle("hidden",!ch.can_manage);
  $("channelTopic").textContent="";
  api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
  api("/api/channels/"+ch.id+"/read",{method:"POST"}).then(refreshUnreadBadges).catch(()=>{});
@@ -961,12 +961,22 @@ function createChannelPrompt(categoryId=null){
  if(!currentServer)return;
  const categories=currentServer.categories||[];
  const options='<option value="">Без категории</option>'+categories.map(item=>'<option value="'+item.id+'" '+(categoryId===item.id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
- showModal("Создать канал",'<form id="channelCreateForm"><div class="settings-field"><label>Название канала</label><input id="newChannelName" maxlength="80" minlength="1" placeholder="например, общий" required></div><div class="settings-grid"><div class="settings-field"><label>Тип канала</label><select id="newChannelType"><option value="text"># Текстовый</option><option value="voice">◖ Голосовой</option></select></div><div class="settings-field"><label>Категория</label><select id="newChannelCategory">'+options+'</select></div></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit" id="createChannelSubmit">Создать канал</button></div></form>',true);
+ showModal("Создать канал",'<form id="channelCreateForm"><p class="muted">Выбери тип, название и категорию нового канала.</p><div class="create-templates"><button type="button" class="template-option selected" data-channel-type-choice="text"><div style="font-size:25px">#</div><strong>Текстовый</strong><small>Сообщения, файлы и обсуждения.</small></button><button type="button" class="template-option" data-channel-type-choice="voice"><div style="font-size:25px">◖</div><strong>Голосовой</strong><small>Комната для будущих голосовых встреч.</small></button></div><input id="newChannelType" type="hidden" value="text"><div class="settings-field"><label>Название канала</label><input id="newChannelName" maxlength="80" minlength="1" placeholder="например, общий" required></div><div class="settings-field"><label>Категория</label><select id="newChannelCategory">'+options+'</select></div><label class="settings-inline"><input id="newChannelPrivate" type="checkbox"> Сделать канал приватным</label><p class="muted">Приватный канал сначала виден только владельцу и администраторам. Доступ можно выдать в настройках прав.</p><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit" id="createChannelSubmit">Создать канал</button></div></form>',true);
+ $("modalBody").querySelectorAll("[data-channel-type-choice]").forEach(button=>button.onclick=()=>{
+  const type=button.dataset.channelTypeChoice;$("newChannelType").value=type;
+  $("modalBody").querySelectorAll("[data-channel-type-choice]").forEach(item=>item.classList.toggle("selected",item===button));
+ });
  $("channelCreateForm").onsubmit=async event=>{
   event.preventDefault();const button=$("createChannelSubmit");button.disabled=true;
   const data={name:$("newChannelName").value.trim(),channel_type:$("newChannelType").value,category_id:$("newChannelCategory").value?Number($("newChannelCategory").value):null};
-  try{await api("/api/servers/"+currentServer.server.id+"/channels",{method:"POST",body:JSON.stringify(data)});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал создан");}
-  catch(e){toast(e.message,true);button.disabled=false;}
+  const makePrivate=$("newChannelPrivate").checked;
+  try{
+   const created=await api("/api/servers/"+currentServer.server.id+"/channels",{method:"POST",body:JSON.stringify(data)});
+   if(makePrivate)await api("/api/channels/"+created.id+"/private",{method:"PUT",body:JSON.stringify({enabled:true})});
+   const id=currentServer.server.id;closeModal();await openServer(id);
+   const channel=currentServer?.channels.find(item=>item.id===created.id);if(channel)await openChannel(channel);
+   toast("Канал создан");
+  }catch(e){toast(e.message,true);button.disabled=false;}
  };
 }
 function createCategoryPrompt(){
@@ -1777,7 +1787,22 @@ document.addEventListener("keydown",event=>{
 });
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
-async function processInvite(){const invite=params.get("invite");if(!invite||!token)return;try{const r=await api("/api/servers/join/"+encodeURIComponent(invite),{method:"POST"});history.replaceState({},"",location.pathname);await loadServers();await openServer(r.server_id);toast("Ты вступил на сервер!");}catch(e){toast(e.message,true);}}
+async function processInvite(){
+ const invite=params.get("invite"),channelInvite=params.get("channel_invite");
+ if(!token)return;
+ try{
+  if(channelInvite){
+   const result=await api("/api/channel-invites/"+encodeURIComponent(channelInvite)+"/redeem",{method:"POST"});
+   history.replaceState({},"",location.pathname);await loadServers();await openServer(result.server_id);
+   const channel=currentServer?.channels.find(item=>item.id===result.channel_id);if(channel)await openChannel(channel);
+   toast("Доступ к каналу открыт");return;
+  }
+  if(invite){
+   const result=await api("/api/servers/join/"+encodeURIComponent(invite),{method:"POST"});
+   history.replaceState({},"",location.pathname);await loadServers();await openServer(result.server_id);toast("Ты вступил на сервер!");
+  }
+ }catch(e){toast(e.message,true);}
+}
 const originalEnterApp=enterApp;
 enterApp=async function(){await originalEnterApp();await processInvite();};
 boot();
