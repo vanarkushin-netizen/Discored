@@ -572,6 +572,13 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
  .channel-group-head .category-head-action{opacity:1}
 }
 
+
+.msg-author-nameplate{display:inline-block;border-radius:4px;padding:1px 3px}
+.msg-author-nameplate[data-nameplate="ice"]{background:linear-gradient(90deg,#4d92ad55,#8cc4dc12)}
+.msg-author-nameplate[data-nameplate="gold"]{background:linear-gradient(90deg,#b6924555,#d7c27c12)}
+.msg-author-nameplate[data-nameplate="synth"]{background:linear-gradient(90deg,#a24aaf55,#455aa555)}
+.msg-author-nameplate[data-nameplate="impulse"]{background:linear-gradient(90deg,#7257ce77,#d44e9b33)}
+.msg-nitro-badge{font-size:8px;margin-left:4px}
 /* Orbs, Shop, Nitro and cosmetics */
 .shop-orbs-badge{margin-left:auto;font-size:10px;color:#c9c4ff;background:#7566df22;border:1px solid #8277f055;padding:3px 7px;border-radius:20px;white-space:nowrap}
 .user-economy-mini{display:flex!important;align-items:center;gap:6px;color:#c9c4ff!important;font-size:10px!important}
@@ -1539,10 +1546,14 @@ function addMessage(item){
  const isContinuation=!!(previous&&previous.dataset.authorId===String(item.author?.id)&&Number.isFinite(currentTime)&&Number.isFinite(previousTime)&&currentTime>=previousTime&&currentTime-previousTime<5*60*1000);
  const el=document.createElement("article");el.className="msg"+(isContinuation?" msg-continued":"");el.dataset.message=item.id;el.dataset.authorId=String(item.author?.id??"");el.dataset.createdAt=String(item.created_at||"");
  const own=item.author?.id===me?.id;
- const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
- const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar">'+esc(initial(item.author?.display_name))+'</div>';
+ const authorNameplate=item.author?.cosmetics?.nameplate?.style||"";
+ const authorNitro=item.author?.nitro?.active?'<span class="nitro-profile-badge msg-nitro-badge">✦</span>':"";
+ const authorName='<span class="msg-author-nameplate" data-nameplate="'+esc(authorNameplate)+'">'+esc(item.author?.display_name||"Участник")+'</span>';
+ const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
+ const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar msg-avatar">'+esc(initial(item.author?.display_name))+'</div>';
  el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
   box.appendChild(el);
+  const messageAvatar=el.querySelector(".msg-avatar");if(messageAvatar&&item.author)setAvatar(messageAvatar,item.author);
   bindMessageSpoilers(el);loadCustomAssetImages(el);
   el.oncontextmenu=event=>showContextMenu(event,[
    {id:"reply",label:"Ответить цитатой",icon:"↩",action:()=>replyToMessage(item)},
@@ -3533,7 +3544,7 @@ async function renderShopTab(tab=storeTab){
  if(tab==="nitro"){
   const nitro=storeData.nitro||{};
   const expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
-  content='<h2 class="shop-section-title">Discored Nitro</h2><p class="shop-section-subtitle">Подписка открывает премиальные украшения профиля. Nitro Plus дополнительно даёт два буст-слота для серверов.</p>'+(nitro.active?'<div class="shop-note">✦ Сейчас активен <b>'+esc(nitro.plan==="plus"?"Nitro Plus":"Nitro Basic")+'</b> до '+esc(expiry)+'. Покупка продлит подписку ещё на 30 дней.</div>':'')+'<div class="shop-plan-grid"><div class="shop-plan"><div class="shop-rarity rare">Подписка · 30 дней</div><h3>Nitro Basic</h3><div class="shop-plan-price">2 200 ◈</div><ul><li>Значок Nitro в профиле</li><li>Доступ к эксклюзивным предметам магазина</li><li>Премиальная настройка оформления профиля</li></ul><button class="primary" data-nitro-plan="basic">Оформить Nitro Basic</button></div><div class="shop-plan featured"><div class="shop-rarity legendary">Расширенный план</div><h3>Nitro Plus</h3><div class="shop-plan-price">3 800 ◈</div><ul><li>Все возможности Nitro Basic</li><li>Два активных Nitro-буста серверов</li><li>Эксклюзивные рамки, эффекты и таблички</li><li>Приоритетный статус Plus</li></ul><button class="primary" data-nitro-plan="plus">Оформить Nitro Plus</button></div></div><div class="shop-note">Покупка списывает только внутренние орбсы Discored. Реальные платежи и автоматическое продление не подключены. Каждая покупка действует 30 дней.</div>';
+  content='<h2 class="shop-section-title">Discored Nitro</h2><p class="shop-section-subtitle">Подписка открывает премиальные украшения профиля. Nitro Plus дополнительно даёт два буст-слота для серверов.</p>'+(nitro.active?'<div class="shop-note">✦ Сейчас активен <b>'+esc(nitro.plan==="plus"?"Nitro Plus":"Nitro Basic")+'</b> до '+esc(expiry)+'. Покупка продлит подписку ещё на 30 дней.</div>':'')+'<div class="shop-plan-grid"><div class="shop-plan"><div class="shop-rarity rare">Подписка · 30 дней</div><h3>Nitro Basic</h3><div class="shop-plan-price">2 200 ◈</div><ul><li>Анимированный GIF-аватар</li><li>Загрузка файлов в личные сообщения до 10 МБ</li><li>Значок Nitro и эксклюзивные предметы магазина</li></ul><button class="primary" data-nitro-plan="basic">Оформить Nitro Basic</button></div><div class="shop-plan featured"><div class="shop-rarity legendary">Расширенный план</div><h3>Nitro Plus</h3><div class="shop-plan-price">3 800 ◈</div><ul><li>Все возможности Nitro Basic</li><li>Файлы в личных сообщениях до 25 МБ</li><li>Два активных Nitro-буста серверов</li><li>Эксклюзивные рамки, эффекты и таблички</li></ul><button class="primary" data-nitro-plan="plus">Оформить Nitro Plus</button></div></div><div class="shop-note">Покупка списывает только внутренние орбсы Discored. Реальные платежи и автоматическое продление не подключены. Каждая покупка действует 30 дней.</div>';
  }else if(tab==="boosts"){
   if(!serverId)content='<div class="shop-empty"><h3>Сначала открой сервер</h3>Выбери сервер слева, затем вернись сюда — здесь можно будет поддержать его бустом.</div>';
   else if(boostInfo?.error)content='<div class="shop-empty">'+esc(boostInfo.error)+'</div>';
@@ -3552,7 +3563,6 @@ async function renderShopTab(tab=storeTab){
   let items=(storeData.items||[]);
   if(tab==="collection")items=items.filter(item=>item.owned);
   else if(tab!=="featured")items=items.filter(item=>item.kind===tab);
-  if(tab==="featured")items=items.filter(item=>!item.nitro_only||storeData.nitro?.active);
   const title=tab==="collection"?"Моя коллекция":tab==="featured"?"Украшения для профиля":cosmeticKindTitle(tab);
   content='<h2 class="shop-section-title">'+title+'</h2><p class="shop-section-subtitle">'+(tab==="collection"?"Все предметы, которые ты уже получил. Покупки остаются в коллекции навсегда.":"Выбирай оформление, смотри предпросмотр и собирай собственный стиль профиля.")+'</p>'+(items.length?'<div class="shop-items-grid">'+items.map(item=>{
    let action="";
