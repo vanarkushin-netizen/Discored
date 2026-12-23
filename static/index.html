@@ -557,7 +557,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
  .top-search:focus-within{position:absolute;left:72px;right:8px;z-index:20;width:auto;background:#1e1f22}
  .top-search:focus-within input{display:block}
  .main-head .head-btn{width:29px;min-width:29px;height:29px}
- #helpButton,#toolsButton{display:none}
+  #helpButton{display:none}
  .home-hero{min-height:0;padding:20px}
  .home-hero-art{display:none}
  .home-hero h1{font-size:26px}
@@ -711,8 +711,8 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 .shop-top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .shop-balance-pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:#24262c;border:1px solid #484a55;color:#e8e4ff;font-size:12px;font-weight:800;white-space:nowrap}
 .shop-balance-pill span{color:#c7bcff;font-size:16px}
-.shop-daily-button{font-size:11px;padding:8px 11px;white-space:nowrap}
-.shop-daily-button:disabled{opacity:.55}
+
+
 .shop-hero{position:relative;min-height:235px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(210px,.7fr);align-items:center;gap:12px;border:1px solid #8e7bf044;border-radius:13px;padding:25px 28px;background:radial-gradient(ellipse at 82% 18%,#9b82ff44,transparent 35%),linear-gradient(115deg,#35315b,#323443 60%,#292c3b);margin-bottom:26px}
 .shop-hero:before{content:"";position:absolute;width:280px;height:280px;border:1px solid #c9c0ff16;border-radius:50%;right:30px;top:-105px}
 .shop-hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid #c9c0ff18;border-radius:50%;right:65px;top:-71px}
@@ -820,7 +820,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 .shop-history-row .positive{color:#72d7a4}.shop-history-row .negative{color:#ff9caa}
 @media(max-width:900px){.shop-layout{grid-template-columns:190px minmax(0,1fr)}.shop-content{padding:20px}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nitro-benefit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.modal.shop-modal{width:100%;height:96vh;max-height:96vh;border-radius:9px}.modal.shop-modal .modal-head{padding:12px 15px}.shop-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.shop-sidebar{padding:9px 10px 8px;border-right:0;border-bottom:1px solid #42444d;overflow:visible}.shop-brand,.shop-sidebar-footer,.shop-nav-label{display:none}.shop-nav{display:flex;overflow:auto;gap:5px;padding:0 0 2px}.shop-nav button{flex:0 0 auto;width:auto;white-space:nowrap;padding:8px 10px;font-size:10px}.shop-nav button span:first-child{width:auto}.shop-content{padding:15px 13px 22px}.shop-content-top{align-items:flex-start;flex-direction:column;margin-bottom:14px}.shop-content-top h1{font-size:20px}.shop-hero{grid-template-columns:1fr;min-height:0;padding:19px}.shop-hero h2{font-size:24px}.shop-hero-art{display:none}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.shop-art{height:125px}.shop-store-info{padding:9px}.shop-store-title{font-size:11px}.shop-store-desc{font-size:9px;min-height:38px}.shop-store-actions{flex-direction:column}.shop-detail-grid{grid-template-columns:1fr;gap:17px}.shop-art-large{height:230px}.nitro-hero{grid-template-columns:1fr;padding:20px;min-height:0}.nitro-hero h1{font-size:24px}.nitro-hero-art{display:none}.nitro-plan-grid{grid-template-columns:1fr}.nitro-benefit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shop-section-head{align-items:flex-start;flex-direction:column}.shop-top-actions{width:100%}}
-@media(max-width:390px){.shop-content .shop-items-grid{grid-template-columns:1fr}.shop-art{height:155px}.nitro-benefit-grid{grid-template-columns:1fr}.shop-balance-pill{font-size:10px}.shop-daily-button{font-size:10px}}
+@media(max-width:390px){.shop-content .shop-items-grid{grid-template-columns:1fr}.shop-art{height:155px}.nitro-benefit-grid{grid-template-columns:1fr}.shop-balance-pill{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.shop-store-card,.shop-nav button{transition:none}}
 
 
@@ -836,7 +836,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 .shop-content-top p{display:none}
 .shop-top-actions{display:flex;align-items:center;gap:10px}
 .shop-balance-pill{background:#1e1f22;border:1px solid #3f4147;border-radius:6px;padding:7px 10px;font-size:11px}
-.shop-daily-button{font-size:10px;padding:7px 10px;border-radius:5px}
+
 .shop-discord-brand{display:flex;align-items:center;gap:9px;min-width:0}
 .shop-discord-logo{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#5865f2;color:#fff;font-size:18px;font-weight:950}
 .shop-discord-brand b{font-size:13px;white-space:nowrap}
@@ -923,7 +923,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 .shop-content .shop-items-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(min-width:1050px){.shop-content .shop-items-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.shop-content{padding:0 18px 25px!important}.shop-content-top{margin:0 -18px 14px;padding:0 18px}.shop-main-tabs{margin-left:15px;gap:12px}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:620px){.modal.shop-modal{width:100%;height:100vh;max-height:100vh;border-radius:0}.shop-content{padding:0 12px 20px!important}.shop-content-top{margin:0 -12px 12px;padding:0 12px;min-height:58px;gap:8px;flex-wrap:wrap}.shop-discord-logo{display:none}.shop-discord-brand b{font-size:11px}.shop-main-tabs{height:58px;margin-left:0;gap:9px}.shop-main-tabs button{height:58px;font-size:10px}.shop-top-actions{gap:5px}.shop-balance-pill{font-size:9px;padding:6px}.shop-daily-button{display:inline-flex!important;padding:5px 6px;font-size:8px}.shop-main-tabs{max-width:49vw;overflow-x:auto;scrollbar-width:none}.shop-main-tabs::-webkit-scrollbar{display:none}.shop-hero{grid-template-columns:1fr;min-height:190px;padding:20px}.shop-hero h2{font-size:25px}.shop-hero-art{display:none}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shop-art{height:125px}.shop-store-info{padding:8px}.shop-store-title{font-size:10px}.shop-store-desc{font-size:9px;min-height:35px}.shop-store-actions{flex-direction:column}.shop-toolbar{align-items:flex-start}.shop-search-sort{width:100%}.shop-search-sort input{flex:1}.shop-search-sort select{min-width:100px}.shop-detail-grid{grid-template-columns:1fr;gap:17px}.shop-art-large{height:220px}.nitro-hero{grid-template-columns:1fr;padding:20px;min-height:0}.nitro-hero h1{font-size:24px}.nitro-hero-art{display:none}.nitro-plan-grid{grid-template-columns:1fr}.nitro-benefit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.modal.shop-modal{width:100%;height:100vh;max-height:100vh;border-radius:0}.shop-content{padding:0 12px 20px!important}.shop-content-top{margin:0 -12px 12px;padding:0 12px;min-height:58px;gap:8px;flex-wrap:wrap}.shop-discord-logo{display:none}.shop-discord-brand b{font-size:11px}.shop-main-tabs{height:58px;margin-left:0;gap:9px}.shop-main-tabs button{height:58px;font-size:10px}.shop-top-actions{gap:5px}.shop-balance-pill{font-size:9px;padding:6px}.shop-main-tabs{max-width:49vw;overflow-x:auto;scrollbar-width:none}.shop-main-tabs::-webkit-scrollbar{display:none}.shop-hero{grid-template-columns:1fr;min-height:190px;padding:20px}.shop-hero h2{font-size:25px}.shop-hero-art{display:none}.shop-content .shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shop-art{height:125px}.shop-store-info{padding:8px}.shop-store-title{font-size:10px}.shop-store-desc{font-size:9px;min-height:35px}.shop-store-actions{flex-direction:column}.shop-toolbar{align-items:flex-start}.shop-search-sort{width:100%}.shop-search-sort input{flex:1}.shop-search-sort select{min-width:100px}.shop-detail-grid{grid-template-columns:1fr;gap:17px}.shop-art-large{height:220px}.nitro-hero{grid-template-columns:1fr;padding:20px;min-height:0}.nitro-hero h1{font-size:24px}.nitro-hero-art{display:none}.nitro-plan-grid{grid-template-columns:1fr}.nitro-benefit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:400px){.shop-content .shop-items-grid{grid-template-columns:1fr}.shop-art{height:155px}.nitro-benefit-grid{grid-template-columns:1fr}.shop-main-tabs{gap:6px}.shop-main-tabs button{font-size:9px}}
 /* Owner admin panel */
 .modal.admin-modal{width:min(1050px,98vw);height:min(88vh,850px);max-height:95vh;padding:0;overflow:hidden;border:1px solid #454751;border-radius:10px;background:#2b2d31;display:flex;flex-direction:column}
@@ -1177,7 +1177,6 @@ body.shop-open{overflow:hidden}
    <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
    <button class="side-action" id="shopButton"><span>✧</span>Магазин <span id="shopOrbsBadge" class="shop-orbs-badge">0 ◈</span></button>
-   <button class="side-action" id="nitroButton"><span>✦</span>Nitro</button>
    <button class="side-action" id="adminPanelButton" hidden><span>⚙</span>Панель администратора</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
@@ -1199,10 +1198,7 @@ body.shop-open{overflow:hidden}
    <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong><span id="channelTopic" class="channel-topic-line"></span>
    <div class="head-spacer"></div>
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
-   <button class="head-btn" id="quickSwitcherButton" title="Быстрый переход · Ctrl+Shift+K">⌘</button><button class="head-btn shop-toolbar-button" id="shopToolbarButton" title="Магазин, орбсы и бусты">◈</button>
    <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
-   <button class="head-btn" id="inboxButton" title="Входящие заявки"></button>
-   <button class="head-btn" id="toolsButton" title="Центр возможностей">✦</button>
    <button class="head-btn" id="helpButton" title="Помощь"></button>
    <button class="head-btn hidden" id="eventsButton" title="События сервера"></button>
    <button class="head-btn hidden" id="pinnedMessagesButton" title="Закреплённые сообщения"></button>
@@ -1343,8 +1339,6 @@ function setAuthMode(mode){
 }
 $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
 $("shopButton").onclick=()=>openShop("featured");
-$("shopToolbarButton").onclick=()=>openShop("featured");
-$("nitroButton").onclick=()=>openShop("nitro");
 $("adminPanelButton").onclick=openAdminPanel;
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
@@ -3400,138 +3394,6 @@ function copyLastMessage(){
  copyText(last.innerText.trim());
 }
 
-async function runToolsAction(action){
- closeModal();
- const copy=async value=>{try{await navigator.clipboard.writeText(String(value));toast("Скопировано");}catch(error){toast("Не удалось скопировать",true);}};
- const needServer=()=>{if(!currentServer){toast("Сначала открой сервер",true);return false;}return true;};
- const needChannel=()=>{if(!currentChannel){toast("Сначала открой текстовый канал",true);return false;}return true;};
- switch(action){
-  case "my_profile":showUserProfile(me.id);break;
-  case "edit_profile":await openProfileSettings("profile");break;
-  case "change_avatar":await openProfileSettings("profile");document.getElementById("profileSettingsAvatarFile")?.focus();break;
-  case "change_banner":await openProfileSettings("profile");document.getElementById("profileSettingsBannerFile")?.focus();break;
-  case "appearance":await openProfileSettings("appearance");break;
-  case "account":case "change_password":await openProfileSettings("account");break;
-  case "copy_username":await copy("@"+me.username);break;
-  case "copy_user_id":await copy(me.id);break;
-  case "logout":if(await confirmAction("Выйти из Discored?","На этом устройстве потребуется снова войти в аккаунт.","Выйти"))logout();break;
-  case "friends_online":await openFriends("online");break;
-  case "friends_all":await openFriends("all");break;
-  case "friends_pending":await openFriends("pending");break;
-  case "add_friend":await openFriends("add");break;
-  case "find_people":findUsers();break;
-  case "dm_home":showWelcome();break;
-  case "current_dm":if(currentDm)await openDM(currentDm.id);else toast("Сейчас личный чат не открыт",true);break;
-  case "export_dm":{
-   if(!currentDm){toast("Сначала открой личный чат",true);break;}
-   try{
-    const rows=await api("/api/dms/"+currentDm.id);
-    const text=rows.map(row=>"["+new Date(row.created_at).toLocaleString("ru-RU")+"] "+(row.sender?.display_name||"Пользователь")+": "+row.content).join("\n");
-    const blob=new Blob([text],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download="discored-chat-"+currentDm.username+".txt";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);toast("История чата сохранена");
-   }catch(error){toast(error.message,true);}
-   break;
-  }
-  case "dm_profile":if(currentDm)showUserProfile(currentDm.id);else toast("Сначала открой личный чат",true);break;
-  case "blocked_users":await openBlockedUsers();break;
-  case "search_messages":$("globalSearch").focus();break;
-  case "saved_messages":await openSavedMessages();break;
-  case "notifications":await openNotifications();break;
-  case "mark_notifications":try{await api("/api/notifications/read-all",{method:"POST"});await refreshNotificationBadge();toast("Уведомления отмечены прочитанными");}catch(error){toast(error.message,true);}break;
-  case "emoji_picker":if($("messageInput"))openEmojiPicker("messageInput");else toast("Открой личный или текстовый чат",true);break;
-  case "create_poll":if(needChannel())await openCreatePoll();break;
-  case "pinned_messages":if(needChannel())await openPinnedMessages();break;
-  case "mark_channel_read":
-   if(needChannel())try{await api("/api/channels/"+currentChannel.id+"/read",{method:"POST"});await refreshUnreadBadges();toast("Канал отмечен прочитанным");}catch(error){toast(error.message,true);}
-   break;
-  case "mute_channel":
-   if(needChannel())try{const channel=currentChannel,muted=!channel.muted;await api("/api/channels/"+channel.id+"/mute?muted="+muted,{method:"POST"});channel.muted=muted;const item=currentServer.channels.find(x=>x.id===channel.id);if(item)item.muted=muted;renderServerChannels();toast(muted?"Уведомления канала отключены":"Уведомления канала включены");}catch(error){toast(error.message,true);}
-   break;
-  case "copy_channel_link":if(needChannel())await copy(location.origin+"/?server="+currentServer.server.id+"&channel="+currentChannel.id);break;
-  case "create_server":createServerPrompt();break;
-  case "join_server":joinServerPrompt();break;
-  case "server_overview":if(needServer())await openServerSettings("overview");break;
-  case "server_channels":if(needServer())await openServerSettings("channels");break;
-  case "server_members":if(needServer())await openServerSettings("members");break;
-  case "server_invites":if(needServer())await openServerSettings("invites");break;
-  case "server_events":if(needServer())await openServerEvents();break;
-  case "server_mod_log":if(needServer())await openModerationLog();break;
-  case "create_channel":if(needServer())createChannelPrompt();break;
-  case "create_category":if(needServer())createCategoryPrompt();break;
-  case "server_safety":if(needServer())await openServerSettings("safety");break;
-  case "server_bans":if(needServer())await openServerSettings("bans");break;
-  case "channel_settings":if(needChannel())await openChannelSettings(currentChannel.id,"overview");break;
-  case "channel_invites":if(needChannel())await openChannelSettings(currentChannel.id,"invites");break;
-  case "clone_channel":if(needChannel())cloneChannelPrompt(currentChannel.id);break;
-  case "invite_people":if(needServer())await inviteCurrentServer();break;
-  case "members_panel":if(needServer())$("membersPanel").classList.toggle("hidden");break;
-  case "copy_server_id":if(needServer())await copy(currentServer.server.id);break;
-  case "copy_channel_id":if(needChannel())await copy(currentChannel.id);break;
-  case "quick_switcher":openQuickSwitcher();break;
-  case "focus_mode":toggleFocusMode();break;
-  case "toggle_sidebar":toggleMainSidebar();break;
-  case "toggle_member_panel":toggleMemberPanel();break;
-  case "show_welcome":showWelcome();break;
-  case "open_friends_page":await openFriends("online");break;
-  case "open_saved_page":await openSavedMessages();break;
-  case "open_notifications_page":await openNotifications();break;
-  case "keyboard_shortcuts":openKeyboardShortcuts();break;
-  case "theme_dark":await setDiscoredTheme("dark");break;
-  case "theme_light":await setDiscoredTheme("light");break;
-  case "theme_midnight":await setDiscoredTheme("midnight");break;
-  case "toggle_compact":await toggleDiscoredSetting("compact_mode");break;
-  case "toggle_reduce_motion":await toggleDiscoredSetting("reduce_motion");break;
-  case "zoom_in":changeLocalZoom(.05);break;
-  case "zoom_out":changeLocalZoom(-.05);break;
-  case "zoom_reset":changeLocalZoom(1-Number(localStorage.getItem("discored_ui_zoom")||1));break;
-  case "toggle_timestamps":toggleTimestamps();break;
-  case "reset_layout":resetLocalLayout();break;
-  case "scroll_top":$("messages")?.scrollTo({top:0,behavior:"smooth"});break;
-  case "scroll_bottom":scrollMessages();break;
-  case "clear_draft":if($("messageInput"))$("messageInput").value="";break;
-  case "quote_last_message":quoteLastMessage();break;
-  case "copy_last_message":copyLastMessage();break;
-  case "export_channel":await exportCurrentChannel();break;
-  case "focus_composer":$("messageInput")?.focus();break;
-  case "refresh_current_chat":
-   if(currentChannel)await openChannel(currentChannel);
-   else if(currentDMGroup)await openDMGroup(currentDMGroup.id);
-   else if(currentDm)await openDM(currentDm.id);
-   else toast("Нет открытой переписки",true);
-   break;
-  case "group_dm_info":if(currentDMGroup)await openDMGroupInfo();else toast("Открой групповой чат",true);break;
-  case "leave_group_dm":
-   if(currentDMGroup){const groupId=currentDMGroup.id;if(await confirmAction("Покинуть группу?","Групповой чат исчезнет из твоего списка.","Покинуть")){try{await api("/api/dm-groups/"+groupId+"/members/me",{method:"DELETE"});await loadDMGroups();showWelcome();}catch(error){toast(error.message,true);}}}
-   else toast("Открой групповой чат",true);
-   break;
-  case "export_server":if(needServer())exportCurrentServer("json");break;
-  case "export_members":if(needServer())exportCurrentServer("csv");break;
-  case "copy_server_invite":if(needServer())await inviteCurrentServer();break;
-  case "open_server_roles":if(needServer())await openServerSettings("roles");break;
-  case "open_server_automod":if(needServer())await openServerSettings("safety");break;
-  case "open_server_bans":if(needServer())await openServerSettings("bans");break;
-  case "open_server_events":if(needServer())await openServerEvents();break;
-  case "open_server_audit":if(needServer())await openModerationLog();break;
-  case "create_forum_post":
-   if(currentChannel?.type==="forum")$("messageInput")?.focus();
-   else toast("Сначала открой форумный канал",true);
-   break;
-  case "copy_server_link":if(needServer())await copyText(location.origin+"/?server="+currentServer.server.id);break;
-  case "edit_status":openStatusEditor();break;
-  case "status_online":await updateOwnStatus("В сети");break;
-  case "status_busy":await updateOwnStatus("Не беспокоить");break;
-  case "status_away":await updateOwnStatus("Отошёл");break;
-  case "open_privacy_settings":await openProfileSettings("privacy");break;
-  case "open_security_settings":await openProfileSettings("security");break;
-  case "create_group_dm":await createDMGroupPrompt();break;
-  case "join_voice_now":if(currentChannel?.type==="voice")await joinVoiceChannel(currentChannel);else toast("Открой голосовой канал",true);break;
-  case "toggle_voice_mic":if(voiceActive)toggleVoiceMute();else toast("Сначала подключись к голосовому каналу",true);break;
-  case "leave_voice_now":if(voiceActive)leaveVoiceRoom();else toast("Ты не подключён к голосовому каналу",true);break;
-  case "help_center":openHelp();break;
-  default:toast("Эта функция пока недоступна",true);
- }
-}
-
 function openHelp(){
  showModal("Помощь по Discored",'<div class="help-content"><div class="settings-card"><b>Навигация</b><p class="muted">Слева находятся серверы. Рядом — каналы или список личных чатов. Справа в сервере показываются его участники.</p></div><div class="settings-card"><b>Поиск</b><p class="muted">Поле сверху ищет сообщения только в тех серверах, где ты состоишь. На странице сервера поиск ограничивается этим сервером.</p></div><div class="settings-card"><b>Полезные клавиши</b><div class="help-shortcut"><kbd>Enter</kbd><span>Отправить сообщение или выполнить поиск</span></div><div class="help-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd><span>Новая строка в сообщении</span></div><div class="help-shortcut"><kbd>Esc</kbd><span>Закрыть окно</span></div></div><p class="muted">Голосовые и видеозвонки пока находятся в разработке.</p></div>');
 }
@@ -4029,9 +3891,7 @@ function initializeIcons(){
  $("inviteButton").innerHTML=svgIcon("invite",18);
  $("membersButton").innerHTML=svgIcon("users",18);
  $("settingsButton").innerHTML=svgIcon("settings",18);
- $("inboxButton").innerHTML=svgIcon("inbox",18);
  $("helpButton").innerHTML=svgIcon("help",18);
- $("toolsButton").textContent="✦";
  $("quickSwitcherButton").innerHTML=svgIcon("search",17);
  $("mobileMenu").innerHTML=svgIcon("more",20);
  $("topSearchIcon").innerHTML=svgIcon("search",15);
@@ -4050,7 +3910,7 @@ $("channelSettingsButton").onclick=()=>currentChannel&&openChannelSettings(curre
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
-$("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;$("toolsButton").onclick=openToolsCenter;
+ $("helpButton").onclick=openHelp;
 $("createGroupDMButton").onclick=createDMGroupPrompt;
 $("quickSwitcherButton").onclick=openQuickSwitcher;
 $("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape"){$("globalSearch").value="";$("topSearchWrap").classList.remove("search-expanded");}};
@@ -4062,7 +3922,6 @@ document.addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();openQuickSwitcher();}
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
- if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="p"){event.preventDefault();openToolsCenter();}
  if(event.key==="Escape"){
   if(document.body.classList.contains("shop-open")){closeShop();return;}
   if(!$("modalBg").classList.contains("hidden"))closeModal();
@@ -4233,7 +4092,7 @@ function shopFilterResults(){
  const all=storeData.items||[];
  let items=all.filter(item=>!item.nitro_only||storeData.nitro?.active);
  if(storeTab==="orbs")items=items.filter(item=>item.orbs_exclusive||item.orbs_eligible);
- if(storeFilters.kinds.length){
+x=>x.replace("storeFilters.kinds","shopFilters.kinds")
   const kinds=shopFilters.kinds.filter(id=>id!=="bundles");
   if(kinds.length)items=items.filter(item=>kinds.includes(item.kind));
   else if(shopFilters.kinds.includes("bundles"))items=[];
