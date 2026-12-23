@@ -677,7 +677,7 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
-let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", channelSearchQuery = "", messagesSeen = new Set(), confirmResolver = null;
+let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", channelSearchQuery = "", memberSearchQuery = "", messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
@@ -976,7 +976,7 @@ function showWelcome(){
 async function openServer(id){
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
-  currentDm=null;currentDMGroup=null;channelSearchQuery="";currentServer=await api("/api/servers/"+id);currentChannel=null;
+  currentDm=null;currentDMGroup=null;channelSearchQuery="";memberSearchQuery="";currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
@@ -1010,10 +1010,11 @@ function renderMembers(members){
  $("memberList").innerHTML='<div class="member-search-wrap"><input id="memberSearch" type="search" placeholder="Найти участника" autocomplete="off"></div><h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
  members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
  bindProfileLinks($("memberList"));
+ $("memberSearch").value=memberSearchQuery;
  $("memberSearch").oninput=()=>{
-  const query=$("memberSearch").value.trim().toLocaleLowerCase();
+  memberSearchQuery=$("memberSearch").value.trim().toLocaleLowerCase();
   $("memberList").querySelectorAll(".member[data-member-name]").forEach(row=>{
-   const visible=!query||row.dataset.memberName.includes(query);
+   const visible=!memberSearchQuery||row.dataset.memberName.includes(memberSearchQuery);
    row.classList.toggle("hidden",!visible);
    const adminRow=row.nextElementSibling;
    if(adminRow?.classList.contains("member-admin-tools"))adminRow.classList.toggle("hidden",!visible);
