@@ -494,6 +494,8 @@ bearer = HTTPBearer(auto_error=False)
 channel_sockets: dict[int, set[WebSocket]] = {}
 channel_socket_users: dict[WebSocket, int] = {}
 voice_room_users: dict[int, set[int]] = {}
+dm_sockets: dict[tuple[int, int], set[WebSocket]] = {}
+dm_socket_users: dict[WebSocket, int] = {}
 
 
 def get_db():
@@ -2665,8 +2667,20 @@ def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depen
     return [dm_payload(message, sender, db) for message, sender in rows]
 
 
+async def broadcast_dm_message(sender_id: int, recipient_id: int, payload: dict) -> None:
+    pair = tuple(sorted((sender_id, recipient_id)))
+    clients = dm_sockets.get(pair, set())
+    packet = {"type": "dm_message", "message": payload}
+    for client in list(clients):
+        try:
+            await client.send_json(packet)
+        except Exception:
+            clients.discard(client)
+            dm_socket_users.pop(client, None)
+
+
 @app.post("/api/dms/{other_user_id}")
-def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+async def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id or not db.get(User, other_user_id):
         raise HTTPException(status_code=404, detail="Получатель не найден")
     if not can_send_direct_message(db, user.id, other_user_id):
@@ -2704,7 +2718,9 @@ def send_dm(other_user_id: int, body: MessageBody, db: Session = Depends(get_db)
     db.refresh(message)
     notify_user(db, other_user_id, "message", "Новое личное сообщение", content[:180], f"/?dm={user.id}")
     db.commit()
-    return dm_payload(message, user, db)
+    payload = dm_payload(message, user, db)
+    await broadcast_dm_message(user.id, other_user_id, payload)
+    return payload
 
 
 def is_user_timed_out(db: Session, community_id: int, user_id: int) -> bool:
@@ -3880,6 +3896,60 @@ async def delete_channel_message(message_id: int, db: Session = Depends(get_db),
         except Exception:
             channel_sockets.get(channel_id_value, set()).discard(client)
     return {"ok": True}
+
+
+@app.websocket("/ws/dms/{other_user_id}")
+async def direct_message_socket(websocket: WebSocket, other_user_id: int, token: str = Query(...)):
+    try:
+        user_id = token_user_id(token)
+        if user_id == other_user_id:
+            await websocket.close(code=4403)
+            return
+        with SessionLocal() as db:
+            user = db.get(User, user_id)
+            other = db.get(User, other_user_id)
+            if not user or not other or blocked_either_way(db, user_id, other_user_id):
+                await websocket.close(code=4403)
+                return
+            display_name = user.display_name
+    except Exception:
+        await websocket.close(code=4401)
+        return
+
+    await websocket.accept()
+    pair = tuple(sorted((user_id, other_user_id)))
+    clients = dm_sockets.setdefault(pair, set())
+    clients.add(websocket)
+    dm_socket_users[websocket] = user_id
+    try:
+        await websocket.send_json({"type": "ready"})
+        while True:
+            data = await websocket.receive_json()
+            packet_type = data.get("type")
+            if packet_type == "ping":
+                await websocket.send_json({"type": "pong"})
+            elif packet_type == "typing":
+                packet = {"type": "typing", "user_id": user_id, "display_name": display_name}
+                for client in list(clients):
+                    if client is websocket or dm_socket_users.get(client) != other_user_id:
+                        continue
+                    try:
+                        await client.send_json(packet)
+                    except Exception:
+                        clients.discard(client)
+                        dm_socket_users.pop(client, None)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+    finally:
+        clients.discard(websocket)
+        dm_socket_users.pop(websocket, None)
+        if not clients:
+            dm_sockets.pop(pair, None)
 
 
 @app.websocket("/ws/channels/{channel_id}")
