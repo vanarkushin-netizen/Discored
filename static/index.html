@@ -776,14 +776,14 @@ async function ensureVoicePeer(remoteUserId,initiator=false){
  voiceLocalStream.getTracks().forEach(track=>pc.addTrack(track,voiceLocalStream));
  const videoTransceiver=pc.addTransceiver("video",{direction:"sendrecv"});
  const initialVideoTrack=voiceScreenStream?.getVideoTracks()[0]||voiceCameraStream?.getVideoTracks()[0]||null;
- if(initialVideoTrack)videoTransceiver.sender.replaceTrack(initialVideoTrack).catch(()=>{});
+ if(initialVideoTrack)await videoTransceiver.sender.replaceTrack(initialVideoTrack);
  pc.onicecandidate=event=>{if(event.candidate)sendVoiceSignal(remoteUserId,{candidate:event.candidate.toJSON()});};
  pc.ontrack=event=>{
   if(event.track.kind==="video"){
    const grid=$("voiceVideoGrid");if(!grid)return;
    let tile=grid.querySelector('[data-voice-video="'+remoteUserId+'"]');
    if(!tile){tile=document.createElement("div");tile.className="voice-video-tile";tile.dataset.voiceVideo=String(remoteUserId);const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.className="voice-video";tile.appendChild(video);const label=document.createElement("span");label.className="voice-video-label";label.textContent=voicePeerNames.get(remoteUserId)||"Участник";tile.appendChild(label);grid.appendChild(tile);}
-   const video=tile.querySelector("video");video.srcObject=event.streams[0];video.play().catch(()=>{});
+   const video=tile.querySelector("video");video.srcObject=event.streams[0]||new MediaStream([event.track]);video.play().catch(()=>{});
    return;
   }
   const dock=$("voiceAudioDock");if(!dock)return;
