@@ -2835,7 +2835,10 @@ def leave_dm_group(group_id: int, db: Session = Depends(get_db), user: User = De
     require_dm_group_member(db, group_id, user.id)
     group = db.get(DMGroup, group_id)
     db.delete(db.get(DMGroupMember, (group_id, user.id)))
-    remaining = db.scalars(select(DMGroupMember).where(DMGroupMember.group_id == group_id).order_by(DMGroupMember.joined_at)).all()
+    remaining = db.scalars(select(DMGroupMember).where(
+        DMGroupMember.group_id == group_id,
+        DMGroupMember.user_id != user.id,
+    ).order_by(DMGroupMember.joined_at)).all()
     if not remaining:
         db.delete(group)
     elif group.owner_id == user.id:
