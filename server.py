@@ -605,10 +605,13 @@ def channel_permission_effect(db: Session, channel: Channel, membership: Members
     sources.append(("channel", channel.id))
     if category_id:
         sources.append(("category", category_id))
-    for resource, resource_id in sources:
+    for source_index, (resource, resource_id) in enumerate(sources):
         model = ChannelPermissionOverride if resource == "channel" else CategoryPermissionOverride
         id_field = model.channel_id if resource == "channel" else model.category_id
-        for target_type, target_id in (("user", str(user_id)), ("role", membership.role), ("role", "everyone")):
+        targets = [("user", str(user_id)), ("role", membership.role)]
+        if resource == "channel" or not (permission == "view_channel" and channel_is_private(db, channel.id)):
+            targets.append(("role", "everyone"))
+        for target_type, target_id in targets:
             item = db.scalar(select(model).where(
                 id_field == resource_id,
                 model.target_type == target_type,
@@ -1091,6 +1094,13 @@ def delete_server(community_id: int, db: Session = Depends(get_db), user: User =
     if event_ids:
         db.query(EventRSVP).filter(EventRSVP.event_id.in_(event_ids)).delete(synchronize_session=False)
         db.query(ScheduledEvent).filter(ScheduledEvent.id.in_(event_ids)).delete(synchronize_session=False)
+    db.query(ChannelInvite).filter(ChannelInvite.channel_id.in_(channel_ids) if channel_ids else ChannelInvite.channel_id == -1).delete(synchronize_session=False)
+    db.query(ChannelPermissionOverride).filter(ChannelPermissionOverride.channel_id.in_(channel_ids) if channel_ids else ChannelPermissionOverride.channel_id == -1).delete(synchronize_session=False)
+    db.query(ChannelAccessSettings).filter(ChannelAccessSettings.channel_id.in_(channel_ids) if channel_ids else ChannelAccessSettings.channel_id == -1).delete(synchronize_session=False)
+    db.query(ChannelMute).filter(ChannelMute.channel_id.in_(channel_ids) if channel_ids else ChannelMute.channel_id == -1).delete(synchronize_session=False)
+    category_ids = db.scalars(select(ChannelCategory.id).where(ChannelCategory.community_id == community_id)).all()
+    if category_ids:
+        db.query(CategoryPermissionOverride).filter(CategoryPermissionOverride.category_id.in_(category_ids)).delete(synchronize_session=False)
     db.query(ServerModerationAction).filter(ServerModerationAction.community_id == community_id).delete(synchronize_session=False)
     db.query(ServerBan).filter(ServerBan.community_id == community_id).delete(synchronize_session=False)
     db.query(ServerNickname).filter(ServerNickname.community_id == community_id).delete(synchronize_session=False)
@@ -1445,6 +1455,7 @@ def delete_category(community_id: int, category_id: int, db: Session = Depends(g
     links = db.scalars(select(ChannelCategoryLink).where(ChannelCategoryLink.category_id == category_id)).all()
     for link in links:
         db.delete(link)
+    db.query(CategoryPermissionOverride).filter(CategoryPermissionOverride.category_id == category_id).delete(synchronize_session=False)
     db.delete(category)
     db.commit()
     return {"ok": True}
@@ -1455,9 +1466,7 @@ def update_channel(channel_id: int, body: ChannelUpdateBody, db: Session = Depen
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership = membership_for(db, channel.community_id, user.id)
-    if not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Изменять каналы могут владелец и администраторы")
+    membership = require_channel_manager(db, channel, user)
     channel.name = clean_channel_name(body.name)
     link = db.get(ChannelCategoryLink, channel_id)
     if body.category_id is None:
@@ -1480,9 +1489,30 @@ def delete_channel(channel_id: int, db: Session = Depends(get_db), user: User = 
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership = membership_for(db, channel.community_id, user.id)
-    if not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Удалять каналы могут владелец и администраторы")
+    require_channel_manager(db, channel, user)
+    message_ids = db.scalars(select(Message.id).where(Message.channel_id == channel_id)).all()
+    poll_ids = db.scalars(select(Poll.id).where(Poll.channel_id == channel_id)).all()
+    thread_ids = db.scalars(select(MessageThread.id).where(MessageThread.channel_id == channel_id)).all()
+    if poll_ids:
+        db.query(PollVote).filter(PollVote.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        db.query(PollOption).filter(PollOption.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        db.query(Poll).filter(Poll.id.in_(poll_ids)).delete(synchronize_session=False)
+    if thread_ids:
+        db.query(ThreadReply).filter(ThreadReply.thread_id.in_(thread_ids)).delete(synchronize_session=False)
+        db.query(MessageThread).filter(MessageThread.id.in_(thread_ids)).delete(synchronize_session=False)
+    if message_ids:
+        db.query(MessageReaction).filter(MessageReaction.message_id.in_(message_ids)).delete(synchronize_session=False)
+        db.query(MessagePin).filter(MessagePin.message_id.in_(message_ids)).delete(synchronize_session=False)
+        db.query(SavedMessage).filter(SavedMessage.message_id.in_(message_ids)).delete(synchronize_session=False)
+    db.query(ChannelInvite).filter(ChannelInvite.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelPermissionOverride).filter(ChannelPermissionOverride.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelAccessSettings).filter(ChannelAccessSettings.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelMute).filter(ChannelMute.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelReadState).filter(ChannelReadState.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelSettings).filter(ChannelSettings.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ChannelCategoryLink).filter(ChannelCategoryLink.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(Attachment).filter(Attachment.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(Message).filter(Message.channel_id == channel_id).delete(synchronize_session=False)
     db.delete(channel)
     db.commit()
     return {"ok": True}
@@ -2191,8 +2221,8 @@ def unpin_channel_message(message_id: int, db: Session = Depends(get_db), user: 
     pin = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
     if not pin:
         return {"ok": True, "pinned": False}
-    if pin.pinned_by != user.id and not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Снять чужое закрепление могут администраторы")
+    if pin.pinned_by != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
+        raise HTTPException(status_code=403, detail="Нужно право «Управлять сообщениями», чтобы снять чужое закрепление")
     db.delete(pin)
     db.commit()
     return {"ok": True, "pinned": False}
@@ -2211,6 +2241,8 @@ def list_saved_messages(db: Session = Depends(get_db), user: User = Depends(curr
         .order_by(desc(SavedMessage.created_at))
         .limit(200)
     ).all()
+    rows = [(saved, message, author, channel, community) for saved, message, author, channel, community in rows
+            if channel_permission_allowed(db, channel, membership_for(db, community.id, user.id), user.id, "view_channel")]
     return [{
         "saved_at": saved.created_at.isoformat(),
         "server_id": community.id, "server_name": community.name,
@@ -2321,8 +2353,8 @@ def update_message_thread(thread_id: int, archived: bool = Query(...), db: Sessi
     if not thread:
         raise HTTPException(status_code=404, detail="Ветка не найдена")
     channel = db.get(Channel, thread.channel_id)
-    membership = membership_for(db, channel.community_id, user.id)
-    if thread.created_by != user.id and not can_manage(membership):
+    membership = require_channel_permission(db, channel, user.id, "view_channel")
+    if thread.created_by != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Закрыть ветку может её автор или администратор")
     thread.archived = archived
     db.commit()
@@ -2671,6 +2703,9 @@ def unread_channels(db: Session = Depends(get_db), user: User = Depends(current_
     ).all()
     result = []
     for channel, community_id in channels:
+        membership = membership_for(db, community_id, user.id)
+        if not channel_permission_allowed(db, channel, membership, user.id, "view_channel"):
+            continue
         latest = db.scalar(select(Message.id).where(Message.channel_id == channel.id).order_by(desc(Message.id)).limit(1)) or 0
         state = db.scalar(select(ChannelReadState).where(ChannelReadState.channel_id == channel.id, ChannelReadState.user_id == user.id))
         read_id = state.last_read_message_id if state else 0
@@ -2912,7 +2947,8 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
                 Membership.user_id == user_id,
             )) if channel else None
             user = db.get(User, user_id)
-        if not channel or not membership or not user:
+            channel_visible = bool(channel and membership and channel_permission_allowed(db, channel, membership, user_id, "view_channel"))
+        if not channel or not membership or not user or not channel_visible:
             await websocket.close(code=4403)
             return
     except Exception:
