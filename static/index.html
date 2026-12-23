@@ -382,6 +382,7 @@ body.hide-timestamps .msg-meta time,body.hide-timestamps .group-message-meta tim
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
     <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
   </div>
+  <div class="dm-search-wrap" id="dmSearchWrap"><span class="dm-search-icon">${svgIcon("search",15)}</span><input id="dmListSearch" type="search" placeholder="Поиск бесед" autocomplete="off"></div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
   <div class="sidebar-bottom">
@@ -447,7 +448,7 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
-let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], messagesSeen = new Set(), confirmResolver = null;
+let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
@@ -740,11 +741,20 @@ function renderMembers(members){
   const modControl=canModerate?'<button data-moderate-user="'+row.user.id+'" data-moderate-name="'+esc(row.nickname||row.user.display_name)+'" title="Модерация">⋯</button>':"";
   const nicknameControl=row.user.id===me.id?'<button data-edit-server-nickname title="Изменить серверное имя">✎</button>':"";
   const displayName=row.nickname||row.user.display_name;
-  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+(row.roles?.length?' · '+esc(row.roles.map(item=>item.name).join(" · ")):"")+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+  return '<div class="member" data-member-name="'+esc((displayName+" @"+row.user.username+" "+label).toLocaleLowerCase())+'"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+(row.roles?.length?' · '+esc(row.roles.map(item=>item.name).join(" · ")):"")+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
  };
- $("memberList").innerHTML='<h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
+ $("memberList").innerHTML='<div class="member-search-wrap"><input id="memberSearch" type="search" placeholder="Найти участника" autocomplete="off"></div><h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
  members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
  bindProfileLinks($("memberList"));
+ $("memberSearch").oninput=()=>{
+  const query=$("memberSearch").value.trim().toLocaleLowerCase();
+  $("memberList").querySelectorAll(".member[data-member-name]").forEach(row=>{
+   const visible=!query||row.dataset.memberName.includes(query);
+   row.classList.toggle("hidden",!visible);
+   const adminRow=row.nextElementSibling;
+   if(adminRow?.classList.contains("member-admin-tools"))adminRow.classList.toggle("hidden",!visible);
+  });
+ };
  $("memberList").querySelectorAll("[data-edit-server-nickname]").forEach(button=>button.onclick=editOwnServerNickname);
  $("memberList").querySelectorAll("[data-moderate-user]").forEach(button=>button.onclick=()=>openMemberModeration(Number(button.dataset.moderateUser),button.dataset.moderateName));
  $("memberList").querySelectorAll("[data-member-role]").forEach(control=>control.onchange=async()=>{
@@ -1152,9 +1162,15 @@ function addMessage(item){
  if(!item||messagesSeen.has(item.id)||!$("messages"))return;
  messagesSeen.add(item.id);
  const box=$("messages"),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
- const el=document.createElement("article");el.className="msg";el.dataset.message=item.id;
+ const previous=box.querySelector(".msg:last-of-type");
+ const currentTime=Date.parse(item.created_at||"");
+ const previousTime=previous?Date.parse(previous.dataset.createdAt||""):NaN;
+ const isContinuation=!!(previous&&previous.dataset.authorId===String(item.author?.id)&&Number.isFinite(currentTime)&&Number.isFinite(previousTime)&&currentTime>=previousTime&&currentTime-previousTime<5*60*1000);
+ const el=document.createElement("article");el.className="msg"+(isContinuation?" msg-continued":"");el.dataset.message=item.id;el.dataset.authorId=String(item.author?.id??"");el.dataset.createdAt=String(item.created_at||"");
  const own=item.author?.id===me?.id;
-  el.innerHTML='<div class="avatar">'+esc(initial(item.author?.display_name))+'</div><div class="msg-body"><div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'">↩ Ответить</button><button data-react="'+item.id+'">☺ Реакция</button><button data-pin="'+item.id+'">Закрепить</button><button data-save="'+item.id+'">В закладки</button><button data-thread="'+item.id+'">'+(currentChannel?.type==="forum"?"Обсуждение":"Ветка")+'</button>'+(own?'<button data-edit="'+item.id+'">Изменить</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'">Удалить</button>':'')+'</div></div>';
+ const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+esc(item.author?.display_name||"Участник")+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
+ const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar">'+esc(initial(item.author?.display_name))+'</div>';
+ el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
   box.appendChild(el);
   bindMessageSpoilers(el);loadCustomAssetImages(el);
   el.oncontextmenu=event=>showContextMenu(event,[
