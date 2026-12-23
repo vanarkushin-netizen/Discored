@@ -394,6 +394,12 @@ body.hide-timestamps .msg-meta time,body.hide-timestamps .group-message-meta tim
 .dm-group-row{height:40px;padding:5px 8px}
 .dm-group-row .dm-group-mark{width:31px;height:31px;border-radius:50%;font-size:13px}
 .dm-group-section{padding:12px 8px 5px;color:#949ba4;font-size:10px;letter-spacing:.65px}
+.dm-presence{background:#80848e;opacity:1;flex:0 0 7px}
+.dm-presence.online{background:#23a559;box-shadow:0 0 0 3px #23a55918}
+.sidebar-bottom .avatar{position:relative;overflow:visible}
+.sidebar-bottom .avatar img{border-radius:50%}
+.sidebar-bottom .avatar:after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#23a559;border:3px solid #232428}
+
 .sidebar-bottom{min-height:54px;padding:8px;background:#232428;border-top:1px solid #1e1f22}
 .sidebar-bottom .avatar{width:32px;height:32px}
 .user-mini b{font-size:12px;font-weight:700}
@@ -812,7 +818,8 @@ function renderDMList(){
  const query=dmListQuery.trim().toLocaleLowerCase();
  const visibleDMs=dmContacts.filter(person=>!query||(person.display_name+" @"+person.username).toLocaleLowerCase().includes(query));
  const visibleGroups=(dmGroups||[]).filter(group=>!query||(group.name+" "+(group.members||[]).map(person=>person.display_name+" @"+person.username).join(" ")).toLocaleLowerCase().includes(query));
- const directRows=visibleDMs.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("");
+ const onlineDMIds=new Set((onlineFriends||[]).map(item=>Number(item.user?.id)).filter(Boolean));
+ const directRows=visibleDMs.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence '+(onlineDMIds.has(Number(u.id))?"online":"")+'" title="'+(onlineDMIds.has(Number(u.id))?"В сети":"Не в сети")+'"></span></button>').join("");
  const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">👥</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
  const total=dmContacts.length+(dmGroups||[]).length;
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
@@ -2970,6 +2977,8 @@ async function refreshOnlineFriends(){
   }
   if(currentServer?.server?.id){
    try{currentServer=await api("/api/servers/"+currentServer.server.id);renderMembers(currentServer.members);}catch(error){}
+  }else if(!$("membersPanel")?.classList.contains("friends-active-panel")){
+   renderDMList();
   }
  }catch(error){}
 }
