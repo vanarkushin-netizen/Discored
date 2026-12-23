@@ -1005,7 +1005,10 @@ def search_messages(
     if community_id is not None:
         membership_for(db, community_id, user.id)
         statement = statement.where(Community.id == community_id)
-    rows = db.execute(statement.order_by(desc(Message.created_at)).limit(40)).all()
+    rows = db.execute(statement.order_by(desc(Message.created_at)).limit(120)).all()
+    rows = [(message, author, channel, community) for message, author, channel, community in rows
+            if channel_permission_allowed(db, channel, membership_for(db, community.id, user.id), user.id, "view_channel")
+            and channel_permission_allowed(db, channel, membership_for(db, community.id, user.id), user.id, "read_history")][:40]
     return [{
         "id": message.id,
         "content": message.content,
@@ -1551,7 +1554,8 @@ def channel_messages(channel_id: int, before: Optional[int] = None, limit: int =
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "read_history", "Нет права читать историю этого канала")
     limit = max(1, min(limit, 100))
     statement = select(Message, User).join(User, User.id == Message.author_id).where(Message.channel_id == channel_id)
     if before:
@@ -1565,7 +1569,8 @@ async def upload_channel_attachment(channel_id: int, file: UploadFile = File(...
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "attach_files", "У тебя нет права прикреплять файлы в этом канале")
     data, content_type = await read_verified_upload(file, image_only=False)
     item = Attachment(
         owner_id=user.id, channel_id=channel_id, purpose="channel",
@@ -1589,7 +1594,11 @@ def get_attachment(attachment_id: int, db: Session = Depends(get_db), user: User
         channel = db.get(Channel, item.channel_id)
         if channel is None:
             raise HTTPException(status_code=404, detail="Файл не найден")
-        membership_for(db, channel.community_id, user.id)
+        require_channel_permission(db, channel, user.id, "view_channel")
+        if item.message_id is not None:
+            require_channel_permission(db, channel, user.id, "read_history", "Нет доступа к истории канала")
+        elif item.owner_id == user.id:
+            require_channel_permission(db, channel, user.id, "attach_files", "Нет доступа к этому вложению")
         if item.message_id is None and item.owner_id != user.id:
             raise HTTPException(status_code=403, detail="Файл ещё не прикреплён к сообщению")
     elif item.purpose == "dm":
@@ -1624,7 +1633,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "send_messages", "У тебя нет права отправлять сообщения в этом канале")
     if is_user_timed_out(db, channel.community_id, user.id):
         raise HTTPException(status_code=403, detail="Тебе временно запрещено отправлять сообщения")
     settings = db.get(ChannelSettings, channel_id)
@@ -1644,6 +1654,7 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
         raise HTTPException(status_code=400, detail="Повторяющиеся вложения")
     attachments = []
     if body.attachment_ids:
+        require_channel_permission(db, channel, user.id, "attach_files", "У тебя нет права прикреплять файлы в этом канале")
         attachments = db.scalars(select(Attachment).where(
             Attachment.id.in_(body.attachment_ids),
             Attachment.owner_id == user.id,
@@ -1803,7 +1814,7 @@ def get_channel_settings(channel_id: int, db: Session = Depends(get_db), user: U
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
     settings = db.get(ChannelSettings, channel_id)
     return {
         "channel_id": channel_id,
@@ -1818,9 +1829,7 @@ def update_channel_settings(channel_id: int, body: ChannelSettingsBody, db: Sess
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership = membership_for(db, channel.community_id, user.id)
-    if not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Настраивать канал могут владелец и администраторы")
+    membership = require_channel_manager(db, channel, user)
     settings = db.get(ChannelSettings, channel_id)
     if settings is None:
         settings = ChannelSettings(channel_id=channel_id)
@@ -2139,7 +2148,7 @@ def list_channel_pins(channel_id: int, db: Session = Depends(get_db), user: User
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
     rows = db.execute(
         select(MessagePin, Message, User)
         .join(Message, Message.id == MessagePin.message_id)
@@ -2161,9 +2170,9 @@ def pin_channel_message(message_id: int, db: Session = Depends(get_db), user: Us
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership = membership_for(db, channel.community_id, user.id)
-    if message.author_id != user.id and not can_manage(membership):
-        raise HTTPException(status_code=403, detail="Закреплять чужие сообщения могут администраторы")
+    membership = require_channel_permission(db, channel, user.id, "view_channel")
+    if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
+        raise HTTPException(status_code=403, detail="Нужно право «Управлять сообщениями», чтобы закреплять чужие сообщения")
     existing = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
     if existing:
         return {"ok": True, "pinned": True}
@@ -2178,7 +2187,7 @@ def unpin_channel_message(message_id: int, db: Session = Depends(get_db), user: 
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership = membership_for(db, channel.community_id, user.id)
+    membership = require_channel_permission(db, channel, user.id, "view_channel")
     pin = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
     if not pin:
         return {"ok": True, "pinned": False}
@@ -2216,7 +2225,8 @@ def save_message(message_id: int, db: Session = Depends(get_db), user: User = De
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "read_history")
     if not db.scalar(select(SavedMessage.id).where(
         SavedMessage.user_id == user.id, SavedMessage.message_id == message_id
     )):
@@ -2242,7 +2252,8 @@ def create_message_thread(message_id: int, body: ThreadBody, db: Session = Depen
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "send_messages")
     thread = db.scalar(select(MessageThread).where(MessageThread.parent_message_id == message_id))
     if thread:
         return {"id": thread.id, "title": thread.title, "created": False}
@@ -2262,7 +2273,8 @@ def get_message_thread(thread_id: int, db: Session = Depends(get_db), user: User
     if not thread:
         raise HTTPException(status_code=404, detail="Ветка не найдена")
     channel = db.get(Channel, thread.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "read_history")
     parent = db.get(Message, thread.parent_message_id)
     parent_author = db.get(User, parent.author_id) if parent else None
     rows = db.execute(
@@ -2285,7 +2297,8 @@ def send_thread_reply(thread_id: int, body: ThreadReplyBody, db: Session = Depen
     if not thread:
         raise HTTPException(status_code=404, detail="Ветка не найдена")
     channel = db.get(Channel, thread.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "send_messages")
     if thread.archived:
         raise HTTPException(status_code=403, detail="Ветка закрыта")
     content = body.content.strip()
@@ -2321,7 +2334,8 @@ async def create_channel_poll(channel_id: int, body: PollBody, db: Session = Dep
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "send_messages")
     if is_user_timed_out(db, channel.community_id, user.id):
         raise HTTPException(status_code=403, detail="Тебе временно запрещено отправлять сообщения")
     question = body.question.strip()
@@ -2357,7 +2371,7 @@ def get_message_poll(message_id: int, db: Session = Depends(get_db), user: User 
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
     poll = db.scalar(select(Poll).where(Poll.message_id == message_id))
     if not poll:
         raise HTTPException(status_code=404, detail="Опрос не найден")
@@ -2370,7 +2384,8 @@ def vote_in_poll(poll_id: int, body: PollVoteBody, db: Session = Depends(get_db)
     if not poll:
         raise HTTPException(status_code=404, detail="Опрос не найден")
     channel = db.get(Channel, poll.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "send_messages")
     poll_expiry = poll.expires_at
     if poll_expiry and poll_expiry.tzinfo is None:
         poll_expiry = poll_expiry.replace(tzinfo=timezone.utc)
@@ -2669,7 +2684,7 @@ def mark_channel_read(channel_id: int, db: Session = Depends(get_db), user: User
     channel = db.get(Channel, channel_id)
     if not channel:
         raise HTTPException(status_code=404, detail="Канал не найден")
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
     latest = db.scalar(select(Message.id).where(Message.channel_id == channel_id).order_by(desc(Message.id)).limit(1)) or 0
     state = db.scalar(select(ChannelReadState).where(ChannelReadState.channel_id == channel_id, ChannelReadState.user_id == user.id))
     if state is None:
@@ -2807,7 +2822,7 @@ def get_message_reactions(message_id: int, db: Session = Depends(get_db), user: 
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
     rows = db.execute(
         select(MessageReaction.emoji, MessageReaction.user_id).where(MessageReaction.message_id == message_id)
     ).all()
@@ -2825,7 +2840,8 @@ def toggle_message_reaction(message_id: int, body: ReactionBody, db: Session = D
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership_for(db, channel.community_id, user.id)
+    require_channel_permission(db, channel, user.id, "view_channel")
+    require_channel_permission(db, channel, user.id, "add_reactions", "У тебя нет права добавлять реакции")
     emoji = body.emoji.strip()
     if not emoji:
         raise HTTPException(status_code=400, detail="Укажи реакцию")
@@ -2848,8 +2864,8 @@ async def edit_channel_message(message_id: int, body: MessageBody, db: Session =
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership = membership_for(db, channel.community_id, user.id)
-    if message.author_id != user.id and membership.role not in ("owner", "admin", "moderator"):
+    membership = require_channel_permission(db, channel, user.id, "view_channel")
+    if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Редактировать можно только свои сообщения")
     message.content = body.content.strip()
     if not message.content:
@@ -2871,8 +2887,8 @@ async def delete_channel_message(message_id: int, db: Session = Depends(get_db),
     if not message:
         raise HTTPException(status_code=404, detail="Сообщение не найдено")
     channel = db.get(Channel, message.channel_id)
-    membership = membership_for(db, channel.community_id, user.id)
-    if message.author_id != user.id and membership.role not in ("owner", "admin", "moderator"):
+    membership = require_channel_permission(db, channel, user.id, "view_channel")
+    if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Удалять можно только свои сообщения")
     message_id_value, channel_id_value = message.id, message.channel_id
     db.delete(message)
