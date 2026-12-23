@@ -1139,6 +1139,134 @@ body.shop-open{overflow:hidden}
 .dm-presence.status-dnd,.online-dot.status-dnd{background:#f23f43}
 .dm-presence.status-offline,.dm-presence.status-invisible,.online-dot.status-offline,.online-dot.status-invisible{background:#80848e}
 .self-status-button:focus-visible{outline:2px solid #b4c0ff;outline-offset:2px}
+
+/* Discored workspace refresh */
+:root{
+ --bg:#313338;--rail:#1e1f22;--side:#2b2d31;--panel:#313338;--panel2:#383a40;
+ --line:#3f4147;--text:#f2f3f5;--muted:#b5bac1;--accent:#5865f2;--accent2:#4752c4;
+ --green:#23a559;--danger:#f23f43;
+}
+html,body{min-width:320px}
+#app{grid-template-columns:72px 240px minmax(0,1fr);background:var(--bg)}
+.server-rail{width:72px;min-width:72px;padding:12px 0 14px;gap:8px;background:var(--rail)}
+.server-icon{width:48px;height:48px;min-height:48px;border-radius:50%;background:#313338;color:#dbdee1;box-shadow:none}
+.server-icon:hover,.server-icon.active{border-radius:16px;background:#5865f2;color:#fff}
+.server-icon.active:before{left:-12px;height:36px;width:4px}
+.server-icon:focus-visible,.side-action:focus-visible,.channel-row:focus-visible,.head-btn:focus-visible{outline:2px solid #8792ff;outline-offset:2px}
+.sidebar{min-width:0;background:var(--side);border:0;box-shadow:1px 0 0 #202126}
+.sidebar-head{height:48px;min-height:48px;flex:0 0 48px;padding:0 14px;background:#2b2d31;border-bottom:1px solid #232428}
+.sidebar-title-button{font-size:14px;font-weight:700;color:#f2f3f5}
+#sideTitleChevron{display:none}
+.side-head-actions button{width:28px;height:28px;border-radius:6px;color:#b5bac1;background:transparent}
+.side-head-actions button:hover{background:#404249;color:#fff}
+#sideHeadAction{display:grid;place-items:center;font-size:19px;font-weight:500}
+.side-actions{display:flex;flex-direction:column;gap:2px;padding:10px 8px 8px}
+.side-action{min-height:36px;padding:8px 10px;border-radius:5px;font-size:13px;font-weight:600;color:#b5bac1;gap:11px}
+.side-action:hover,.side-action.active{background:#404249;color:#f2f3f5}
+.side-action span{width:20px;display:grid;place-items:center;font-size:16px}
+#dmHome,#discoverUsers,#createGroupDMButton{display:none!important}
+#shopButton{margin-top:10px;padding-top:11px;border-top:1px solid #3b3d43;border-radius:0 0 5px 5px}
+#adminPanelButton[hidden]{display:none!important}
+#savedMessagesButton{margin-top:2px}
+.dm-search-wrap{display:flex;align-items:center;gap:8px;margin:6px 10px 3px;padding:0 9px;height:32px;min-height:32px;background:#1e1f22;border:1px solid #1e1f22;border-radius:5px;color:#949ba4}
+.dm-search-wrap:focus-within{border-color:#5865f2}
+.dm-search-wrap input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:#dbdee1;font-size:12px}
+.dm-search-wrap input::placeholder{color:#949ba4}
+.side-label{display:flex;align-items:center;justify-content:space-between;padding:13px 15px 7px;color:#949ba4;font-size:10px;font-weight:800;letter-spacing:.65px}
+.channel-list{padding:0 8px 12px;overflow:auto;scrollbar-gutter:stable}
+.channel-row{height:34px;padding:5px 8px;margin:1px 0;gap:7px;border-radius:5px;color:#949ba4;font-size:13px;font-weight:500}
+.channel-row:hover{background:#35373d;color:#dbdee1}
+.channel-row.active{background:#404249;color:#fff}
+.dm-row{height:42px;padding:5px 8px;gap:9px}
+.dm-row .dm-avatar{width:32px;height:32px;font-size:12px}
+.dm-group-row{height:40px;padding:5px 8px}
+.dm-group-row .dm-group-mark{width:31px;height:31px;border-radius:50%;font-size:13px}
+.sidebar-bottom{min-height:54px;padding:8px;background:#232428;border-top:1px solid #1e1f22}
+.sidebar-bottom .avatar{width:32px;height:32px}
+.user-mini b{font-size:12px;font-weight:700}
+.user-mini small{font-size:10px;color:#b5bac1}
+.user-tools button{width:28px;height:28px;border-radius:5px}
+.user-tools button:hover{background:#3a3b41}
+.main{min-width:0;background:#313338}
+.main-head{height:48px;min-height:48px;padding:0 16px;gap:10px;background:#313338;border-bottom:1px solid #26272b;box-shadow:0 1px 2px #0002}
+.main-head .hash{font-size:18px;color:#949ba4}
+.main-head strong{font-size:14px;font-weight:700;color:#f2f3f5}
+.head-btn{width:32px;height:32px;min-width:32px;border-radius:6px;color:#b5bac1}
+.head-btn:hover{background:#404249;color:#f2f3f5}
+.top-search{height:30px;width:min(330px,30vw);min-width:150px;background:#1e1f22;border-radius:5px;margin-left:auto}
+.top-search:focus-within{outline:1px solid #5865f2}
+.top-search input{font-size:12px}
+.chat-layout,.chat-column{min-width:0;background:#313338}
+.messages{padding:18px clamp(14px,2.1vw,30px) 12px;gap:0;scrollbar-gutter:stable}
+.msg{position:relative;padding:5px 8px;border-radius:4px}
+.msg:hover{background:#2e3035}
+.msg .avatar{width:40px;height:40px}
+.msg-meta{min-height:19px;gap:8px}
+.msg-meta b{font-size:14px;font-weight:600}
+.msg-meta time{font-size:11px;color:#949ba4}
+.msg-text{margin-top:3px;color:#dbdee1;font-size:14px;line-height:1.42}
+.composer-wrap{padding:5px clamp(12px,2vw,24px) 22px}
+.composer{min-height:46px;padding:8px 12px;gap:9px;background:#383a40;border:1px solid transparent;border-radius:8px}
+.composer:focus-within{border-color:#4b4d55}
+.composer textarea{font-size:14px;min-height:26px;line-height:1.45;color:#dbdee1}
+.file-btn{width:30px;height:30px;flex:0 0 30px;border-radius:6px;background:transparent;color:#b5bac1}
+.send-btn{width:30px;height:30px;flex:0 0 30px;border-radius:6px;background:#5865f2}
+.members{width:240px;min-width:240px;background:#2b2d31;padding:14px 8px 18px;scrollbar-gutter:stable}
+.members h4{padding:0 8px;margin:12px 0 7px;font-size:10px;letter-spacing:.55px;color:#949ba4}
+.member{min-height:40px;padding:5px 7px;border-radius:5px;gap:9px}
+.member:hover{background:#35373d}
+.member .avatar{width:32px;height:32px}
+.friends-active-panel{width:280px;background:#2b2d31;padding:18px 12px}
+.friends-active-panel h4{font-size:13px;color:#f2f3f5;margin:6px 5px 15px}
+.friends-page{padding:0 28px 24px}
+.friends-topline{min-height:48px;gap:12px}
+.friends-page-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#f2f3f5}
+.friends-tab{padding:7px 10px;font-size:13px;border-radius:5px}
+.friends-tab.active{background:#404249}
+.friends-tab.add{background:#248046;border-radius:5px}
+.friends-tab.add:hover{background:#2e9b55}
+.friend-row{min-height:62px;padding:9px 6px}
+.friend-row:hover{background:#2e3035}
+.friend-actions button{background:#383a40}
+.new-dm-options{display:grid;gap:8px}
+.new-dm-option{display:flex;align-items:center;gap:12px;width:100%;padding:13px;background:#2b2d31;border:1px solid #3f4147;border-radius:7px;color:#f2f3f5;text-align:left}
+.new-dm-option:hover{background:#35373d;border-color:#5865f2}
+.new-dm-option-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:8px;background:#5865f222;color:#aab2ff}
+.new-dm-option b,.new-dm-option small{display:block}
+.new-dm-option b{font-size:13px}
+.new-dm-option small{margin-top:4px;color:#949ba4;font-size:11px}
+@media(max-width:1050px){
+ #app{grid-template-columns:64px 220px minmax(0,1fr)}
+ .server-rail{width:64px;min-width:64px}
+ .members{width:205px;min-width:205px}
+}
+@media(max-width:760px){
+ #app{grid-template-columns:64px minmax(0,1fr)}
+ .server-rail{width:64px;min-width:64px}
+ .sidebar{display:none;position:fixed;z-index:50;left:64px;top:0;bottom:0;width:min(280px,calc(100vw - 64px));box-shadow:16px 0 40px #0009}
+ .sidebar.mobile-open{display:flex}
+ .members{display:none!important}
+ .main-head{padding:0 10px;gap:6px}
+ .main-head strong{max-width:25vw}
+ .top-search{width:min(210px,28vw);min-width:0}
+ .messages{padding:14px 10px 9px}
+ .composer-wrap{padding:3px 10px 14px}
+ .friends-page{padding:0 14px 18px}
+ .friends-tabs{overflow-x:auto;flex-wrap:nowrap;max-width:100%}
+}
+@media(max-width:520px){
+ .main-head{gap:4px;padding:0 7px}
+ .main-head strong{max-width:31vw}
+ .top-search{width:34px;min-width:34px;margin:0 2px 0 auto;padding:0 8px}
+ .top-search input,.top-search kbd{display:none}
+ .top-search.search-expanded,.top-search:focus-within{position:absolute;left:72px;right:8px;z-index:20;width:auto;background:#1e1f22}
+ .top-search.search-expanded input,.top-search:focus-within input{display:block}
+ .new-dm-option{padding:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1402,7 +1530,7 @@ function renderDMList(){
  const directRows=visibleDMs.map(u=>{const presence=presenceByUserId.get(Number(u.id)),status=presence?.presence_status||"offline";return '<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence status-'+status+'" title="'+presenceStatusLabel(status)+'"></span></button>';}).join("");
  const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">♧</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
  const total=dmContacts.length+(dmGroups||[]).length;
- $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
+ $("sideTitle").textContent="Сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
  $("dmSearchWrap").style.display=currentServer?"none":"flex";
  const search=$("dmListSearch");if(search){search.placeholder="Поиск бесед";if(search.value!==dmListQuery)search.value=dmListQuery;search.oninput=()=>{dmListQuery=search.value;renderDMList();};}
  $("sideList").innerHTML=(directRows||groupRows?directRows+(groupRows?'<div class="dm-group-section">ГРУППОВЫЕ ЧАТЫ</div>'+groupRows:""):query?'<div class="members-empty">Совпадений не найдено.</div>':'<div class="members-empty">Здесь появятся твои личные чаты.</div>');
@@ -2130,7 +2258,7 @@ async function openSavedMessages(){
  $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
  $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
  $("membersPanel").classList.add("hidden");$("membersPanel").classList.remove("friends-active-panel");
- $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";$("sideTitleButton").onclick=findUsers;renderDMList();
+ $("sideTitle").textContent="Сообщения";$("sideActions").style.display="block";$("sideTitleButton").onclick=findUsers;renderDMList();
  $("headIcon").innerHTML=svgIcon("bookmark",19);$("headTitle").textContent="Сохранённое";$("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");
  $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">Сохранённые сообщения</div></div><div id="savedMessagesList"><p class="muted">Загружаем…</p></div></div>';
  try{
@@ -3256,8 +3384,10 @@ async function openBlockedUsers(){
 }
 function openKeyboardShortcuts(){
  const shortcuts=[
-  ["Ctrl / ⌘ + K","Поиск по сообщениям"],
-  ["Ctrl / ⌘ + Shift + K","Быстрый переход"],
+  ["Ctrl / ⌘ + K","Быстрый переход"],
+  ["Ctrl / ⌘ + F","Поиск по сообщениям"],
+  ["Ctrl / ⌘ + /","Горячие клавиши"],
+  ["Ctrl / ⌘ + U","Показать или скрыть участников"],
   ["Ctrl / ⌘ + ,","Настройки профиля"],
   ["Enter","Отправить сообщение"],
   ["Shift + Enter","Новая строка"],
@@ -3577,14 +3707,14 @@ async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
  currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;friendsTab=tab;
  $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
- $("homeButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
- $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
+ $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
+ $("sideTitle").textContent="Сообщения";renderDMList();$("sideActions").style.display="block";
  $("dmHome").classList.remove("active");$("friendsButton").classList.add("active");
  $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent="Друзья";
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
  $("membersPanel").classList.remove("hidden");$("membersPanel").classList.add("friends-active-panel");
  $("membersPanel").innerHTML='<h4>АКТИВНЫЕ КОНТАКТЫ</h4><div id="activeFriendsList"><p class="muted">Загружаем контакты…</p></div>';
- $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">♧ Друзья</div><nav class="friends-tabs"><button class="friends-tab" data-friends-tab="online">В сети</button><button class="friends-tab" data-friends-tab="all">Все</button><button class="friends-tab" data-friends-tab="pending">Ожидание</button><button class="friends-tab add" data-friends-tab="add">Добавить в друзья</button></nav></div><div id="friendsContent"></div></div>';
+ $("chatColumn").innerHTML='<div class="friends-page"><div class="friends-topline"><div class="friends-page-title">'+svgIcon("users",18)+' Друзья</div><nav class="friends-tabs"><button class="friends-tab" data-friends-tab="online">В сети</button><button class="friends-tab" data-friends-tab="all">Все</button><button class="friends-tab" data-friends-tab="pending">Ожидание</button><button class="friends-tab" data-friends-tab="blocked">Заблокированы</button><button class="friends-tab add" data-friends-tab="add">Добавить в друзья</button></nav></div><div id="friendsContent"></div></div>';
  $("chatColumn").querySelectorAll("[data-friends-tab]").forEach(button=>button.onclick=()=>openFriends(button.dataset.friendsTab));
  try{
   const [friendResult,onlineResult]=await Promise.all([api("/api/friends"),api("/api/presence/friends")]);
@@ -3614,6 +3744,22 @@ function renderFriendsPage(){
   [...incoming,...outgoing].forEach(entry=>{const el=root.querySelector('[data-user-avatar="'+entry.user.id+'"]');if(el)setAvatar(el,entry.user);});
   root.querySelectorAll("[data-accept-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.acceptFriend+"/accept",{method:"POST"});await openFriends("pending");}catch(e){toast(e.message,true);}});
   root.querySelectorAll("[data-cancel-friend]").forEach(b=>b.onclick=async()=>{try{await api("/api/friends/"+b.dataset.cancelFriend,{method:"DELETE"});await openFriends("pending");}catch(e){toast(e.message,true);}});
+  return;
+ }
+ if(friendsTab==="blocked"){
+  const requestedTab=friendsTab;
+  root.innerHTML='<div class="friends-section-label">ЗАБЛОКИРОВАННЫЕ</div><div class="friends-empty">Загружаем список…</div>';
+  api("/api/me/blocks").then(users=>{
+   if(friendsTab!==requestedTab||!$("friendsContent"))return;
+   root.innerHTML=(users.length?users.map(person=>'<div class="friend-row"><div class="avatar" data-blocked-avatar="'+person.id+'">'+esc(initial(person.display_name))+'</div><div class="friend-copy"><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></div><div class="friend-actions"><button title="Разблокировать" data-unblock-friend="'+person.id+'">↗</button></div></div>').join(""):'<div class="friends-empty"><strong>Список заблокированных пуст</strong>Здесь появятся пользователи, которых ты заблокируешь.</div>');
+   users.forEach(person=>{const el=root.querySelector('[data-blocked-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
+   root.querySelectorAll("[data-unblock-friend]").forEach(button=>button.onclick=async()=>{
+    const userId=Number(button.dataset.unblockFriend);
+    if(!await confirmAction("Снять блокировку?","Пользователь снова сможет отправлять тебе заявки и личные сообщения.","Разблокировать"))return;
+    try{await api("/api/users/"+userId+"/block",{method:"DELETE"});toast("Пользователь разблокирован");renderFriendsPage();}
+    catch(error){toast(error.message,true);}
+   });
+  }).catch(error=>{if(friendsTab===requestedTab)root.innerHTML='<div class="friends-empty">'+esc(error.message)+'</div>';});
   return;
  }
  const source=friendsTab==="online"?friendsData.friends.filter(u=>onlineFriends.some(x=>x.user.id===u.id)):friendsData.friends;
@@ -3709,7 +3855,7 @@ async function openDMGroup(groupId){
   const group=await api("/api/dm-groups/"+groupId);
   currentDMGroup=group;currentDm=null;currentServer=null;currentChannel=null;
   $("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
-  $("dmHome").classList.add("active");$("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ГРУППОВЫЕ ЧАТЫ</span>';
+  $("dmHome").classList.add("active");$("sideTitle").textContent="Сообщения";$("channelLabel").innerHTML='<span>ГРУППОВЫЕ ЧАТЫ</span>';
   $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
   $("sideActions").style.display="block";$("membersPanel").classList.add("hidden");$("membersPanel").classList.remove("friends-active-panel");
   $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent=group.name;
@@ -3775,8 +3921,8 @@ async function openDM(id){
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
-  currentDm=target;currentDMGroup=null;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
-  $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
+  currentDm=target;currentDMGroup=null;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("dmHome").classList.remove("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
+  $("sideTitle").textContent="Сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
   $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Символы и эмодзи сервера">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
@@ -3873,6 +4019,11 @@ async function editProfile(){
   finally{button.disabled=false;}
  };
 }
+function openNewDMMenu(){
+ showModal("Новое сообщение",'<div class="new-dm-options"><button type="button" class="new-dm-option" id="newDirectMessage"><span class="new-dm-option-icon">'+svgIcon("chat",19)+'</span><span><b>Личное сообщение</b><small>Найти пользователя и открыть диалог</small></span></button><button type="button" class="new-dm-option" id="newGroupMessage"><span class="new-dm-option-icon">'+svgIcon("users",19)+'</span><span><b>Групповой чат</b><small>Создать беседу с несколькими друзьями</small></span></button></div>');
+ $("newDirectMessage").onclick=()=>{closeModal();findUsers();};
+ $("newGroupMessage").onclick=()=>{closeModal();createDMGroupPrompt();};
+}
 function initializeIcons(){
  $("dmHome").querySelector("span").innerHTML=svgIcon("chat",17);
  $("savedMessagesButton").querySelector("span").innerHTML=svgIcon("bookmark",17);
@@ -3899,7 +4050,7 @@ function initializeIcons(){
 initializeIcons();
 applyLocalLayout();
 $("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("discoverButton").onclick=openServerDiscovery;
-$("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
+$("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():openNewDMMenu();
 $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
 $("savedMessagesButton").onclick=openSavedMessages;
 $("notificationsButton").onclick=openNotifications;
@@ -3919,8 +4070,11 @@ $("globalSearch").onblur=()=>{if(window.innerWidth<=520)setTimeout(()=>{if(!$("t
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
- if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
- if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();openQuickSwitcher();}
+ if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();openQuickSwitcher();}
+ if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="f"){event.preventDefault();$("globalSearch").focus();}
+ if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="f"){event.preventDefault();$("globalSearch").focus();}
+ if((event.ctrlKey||event.metaKey)&&event.key==="/"){event.preventDefault();openKeyboardShortcuts();}
+ if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="u"&&currentServer){event.preventDefault();toggleMemberPanel();}
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
  if(event.key==="Escape"){
   if(document.body.classList.contains("shop-open")){closeShop();return;}
