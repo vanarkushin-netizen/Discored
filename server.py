@@ -1433,8 +1433,24 @@ def create_server(body: CommunityBody, db: Session = Depends(get_db), user: User
     }
 
 
+@app.get("/api/invites/{invite_code}/preview")
+def preview_server_invite(invite_code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    community = db.scalar(select(Community).where(Community.invite_code == invite_code))
+    if not community:
+        raise HTTPException(status_code=404, detail="Приглашение не найдено или устарело")
+    values = load_server_advanced_settings(db, community.id)
+    return {
+        "server": {"id": community.id, "name": community.name, "description": community.description},
+        "welcome_screen_enabled": bool(values["welcome_screen_enabled"]),
+        "welcome_screen_title": values["welcome_screen_title"],
+        "welcome_screen_description": values["welcome_screen_description"],
+        "require_rules_acceptance": bool(values["require_rules_acceptance"]),
+        "server_rules_text": values["server_rules_text"],
+    }
+
+
 @app.post("/api/servers/join/{invite_code}")
-def join_server(invite_code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def join_server(invite_code: str, accept_rules: bool = Query(False), db: Session = Depends(get_db), user: User = Depends(current_user)):
     community = db.scalar(select(Community).where(Community.invite_code == invite_code))
     if not community:
         raise HTTPException(status_code=404, detail="Приглашение не найдено или устарело")
@@ -1449,6 +1465,9 @@ def join_server(invite_code: str, db: Session = Depends(get_db), user: User = De
                 raise HTTPException(status_code=403, detail="Ты временно заблокирован на этом сервере")
         else:
             raise HTTPException(status_code=403, detail="Ты заблокирован на этом сервере")
+    advanced = load_server_advanced_settings(db, community.id)
+    if advanced["require_rules_acceptance"] and not accept_rules:
+        raise HTTPException(status_code=403, detail="Для вступления нужно принять правила сервера")
     existing = db.scalar(select(Membership).where(
         Membership.community_id == community.id, Membership.user_id == user.id
     ))
@@ -1465,8 +1484,11 @@ def join_server(invite_code: str, db: Session = Depends(get_db), user: User = De
                 "low": "10 минут", "medium": "1 часа", "high": "24 часов"
             }.get(level, "указанного срока"))
         db.add(Membership(community_id=community.id, user_id=user.id, role="member"))
+        if advanced["welcome_enabled"]:
+            welcome_text = str(advanced["welcome_message"]).replace("{user}", user.display_name).replace("{server}", community.name)
+            notify_user(db, user.id, "welcome", "Добро пожаловать на сервер", welcome_text[:300], f"/?server={community.id}")
         db.commit()
-    return {"ok": True, "server_id": community.id}
+    return {"ok": True, "server_id": community.id, "already_member": bool(existing)}
 
 
 @app.get("/api/servers/{community_id}")
