@@ -4092,7 +4092,7 @@ function shopFilterResults(){
  const all=storeData.items||[];
  let items=all.filter(item=>!item.nitro_only||storeData.nitro?.active);
  if(storeTab==="orbs")items=items.filter(item=>item.orbs_exclusive||item.orbs_eligible);
-x=>x.replace("storeFilters.kinds","shopFilters.kinds")
+  if(shopFilters.kinds.length){
   const kinds=shopFilters.kinds.filter(id=>id!=="bundles");
   if(kinds.length)items=items.filter(item=>kinds.includes(item.kind));
   else if(shopFilters.kinds.includes("bundles"))items=[];
