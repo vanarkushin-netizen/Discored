@@ -1146,7 +1146,10 @@ async function renderCategorySettingsTab(categoryId,tab="overview",selectedKey="
   }else{
    $("deleteCategoryFromSettings").onclick=()=>deleteCategoryWithDialog(categoryId);
   }
+ }catch(e){
+  toast(e.message,true);
  }
+}
 
 function joinServerPrompt(){
  showModal("Вступить на сервер",'<form id="joinServerForm"><p class="muted">Вставь пригласительную ссылку или код, который тебе отправили.</p><div class="settings-field"><label>Ссылка или код приглашения</label><input id="inviteInput" placeholder="https://.../?invite= или код" required></div><div class="form-error" id="joinServerError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Присоединиться</button></div></form>');
