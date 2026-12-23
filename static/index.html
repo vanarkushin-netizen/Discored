@@ -687,7 +687,7 @@ async function cloneChannelPrompt(channelId){
 }
 
 function showWelcome(){
- closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;
+ closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;
  $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
  $("sideTitleButton").onclick=findUsers;
@@ -702,7 +702,7 @@ function showWelcome(){
 async function openServer(id){
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
-  currentDm=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
+  currentDm=null;currentDMGroup=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
@@ -750,7 +750,7 @@ function renderMembers(members){
  });
 }
 async function openChannel(ch){
- closeSocket();$("chatColumn").classList.remove("forum-mode");currentChannel=ch;currentDm=null;messagesSeen=new Set();
+ closeSocket();$("chatColumn").classList.remove("forum-mode");currentChannel=ch;currentDm=null;currentDMGroup=null;messagesSeen=new Set();
  $("sideList").querySelectorAll("[data-channel]").forEach(b=>b.classList.toggle("active",Number(b.dataset.channel)===ch.id));
  $("headIcon").innerHTML=ch.type==="voice"?svgIcon("voice",20):ch.type==="forum"?'▤':svgIcon("hash",20);$("headTitle").textContent=ch.name;
  $("eventsButton").classList.remove("hidden");
@@ -2431,7 +2431,7 @@ function startPresence(){
 }
 async function openFriends(tab="online"){
  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
- currentServer=null;currentChannel=null;currentDm=null;friendsTab=tab;
+ currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;friendsTab=tab;
  $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
  $("homeButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));
  $("sideTitle").textContent="Личные сообщения";renderDMList();$("sideActions").style.display="block";
@@ -2627,7 +2627,7 @@ async function openDM(id){
   let target=dmContacts.find(u=>u.id===id);
   if(!target){const results=await api("/api/users?q="+id);target=results.find(u=>u.id===id);}
   if(!target){toast("Пользователь не найден",true);return;}
-  currentDm=target;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
+  currentDm=target;currentDMGroup=null;$("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;addDMContact(target);$("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");$("dmHome").classList.add("active");$("membersPanel").classList.remove("friends-active-panel");$("membersPanel").classList.add("hidden");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
