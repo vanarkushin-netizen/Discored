@@ -313,6 +313,26 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .community-asset-preview{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#ffffff08}.community-asset-preview img{max-width:44px;max-height:44px;object-fit:contain}.server-emoji-picker,.server-sticker-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;margin:12px 0}.server-emoji-choice,.server-sticker-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:70px;padding:8px;background:#ffffff08;border:1px solid #ffffff12;border-radius:10px;color:var(--text);cursor:pointer}.server-emoji-choice:hover,.server-sticker-choice:hover{border-color:var(--accent);background:#6875f51a}.server-emoji-choice img{width:30px;height:30px;object-fit:contain}.server-emoji-choice small{font-size:9px;color:var(--muted)}.server-sticker-choice img{max-width:72px;max-height:72px;object-fit:contain}.custom-emoji{width:26px;height:26px;object-fit:contain;vertical-align:middle}.custom-sticker{display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px 0}
 
 .auth-card{width:min(470px,100%);padding:36px 38px}.auth-card h1{margin-top:24px}.auth-card .field{margin:13px 0}.auth-card .field input{min-height:46px}.auth-hint{color:#949ba4;font-size:11px;line-height:1.5;margin:-5px 0 12px}.auth-card .primary{min-height:46px}.auth-switch{font-size:13px}.auth-card .error{overflow-wrap:anywhere}
+
+/* Expanded group DM and navigation UI */
+.dm-group-row{display:flex;align-items:center;gap:9px}
+.dm-group-mark{width:32px;height:32px;flex:0 0 32px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#6875f5,#414db3);color:#fff;font-size:12px;font-weight:900}
+.dm-group-unread{width:7px;height:7px;border-radius:50%;background:#fff;margin-left:auto}
+.dm-group-section{padding:9px 10px 4px;color:#8f929d;font-size:10px;font-weight:900;letter-spacing:.7px}
+.quick-switcher-list{display:grid;gap:5px;max-height:min(56vh,520px);overflow:auto;margin-top:12px}
+.quick-switcher-item{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border:1px solid transparent;border-radius:9px;background:#ffffff06;color:var(--text);padding:10px 12px}
+.quick-switcher-item:hover,.quick-switcher-item.active{background:#6875f528;border-color:#6875f566}
+.quick-switcher-icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#ffffff10;color:#c5caff;font-weight:900;flex:0 0 32px}
+.quick-switcher-item small{display:block;color:var(--muted);margin-top:3px}
+.quick-switcher-empty{padding:18px;text-align:center;color:var(--muted)}
+.group-chat-head{display:flex;align-items:center;gap:9px}
+.group-chat-head .dm-group-mark{width:36px;height:36px}
+.group-info-members{display:grid;gap:7px;margin:12px 0}
+.group-info-member{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:#ffffff08}
+.group-info-member small{margin-left:auto;color:var(--muted)}
+.group-message-meta{font-size:11px;color:var(--muted);margin-bottom:3px}
+.group-message-meta b{color:var(--text)}
+@media(max-width:720px){.quick-switcher-list{max-height:48vh}.dm-group-section{padding-left:12px}}
 </style>
 </head>
 <body>
@@ -351,6 +371,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
+    <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
   </div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
@@ -366,6 +387,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <span class="hash" id="headIcon">✉</span><strong id="headTitle">Личные сообщения</strong><span id="channelTopic" class="channel-topic-line"></span>
    <div class="head-spacer"></div>
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
+   <button class="head-btn" id="quickSwitcherButton" title="Быстрый переход · Ctrl+Shift+K">⌘</button>
    <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
    <button class="head-btn" id="inboxButton" title="Входящие заявки"></button>
    <button class="head-btn" id="toolsButton" title="Центр возможностей">✦</button>
@@ -412,11 +434,11 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 <script>
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
-let me = null, servers = [], currentServer = null, currentChannel = null, socket = null, dmSocket = null;
+let me = null, servers = [], currentServer = null, currentChannel = null, socket = null, dmSocket = null, dmGroupSocket = null;
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
-let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
+let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
@@ -515,7 +537,7 @@ $("authForm").onsubmit=async e=>{
  }catch(err){$("authError").textContent=err.message;}finally{$("authSubmit").disabled=false;}
 };
 $("logoutButton").onclick=logout;
-function logout(){if(socket)socket.close();if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;accountInfo=null;privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");setAuthMode("login");}
+function logout(){closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;currentDm=null;currentDMGroup=null;dmGroups=[];accountInfo=null;privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");setAuthMode("login");}
 async function boot(){
  if(!token){$("auth").classList.remove("hidden");$("app").classList.add("hidden");setAuthMode("login");return;}
  try{me=await api("/api/me");await enterApp();}catch(e){logout();}
@@ -523,7 +545,11 @@ async function boot(){
 async function enterApp(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
  $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);
- await loadUserSettings();await loadServers();renderDMList();showWelcome();startPresence();
+ await loadUserSettings();await loadServers();
+ try{await loadDMGroups();}catch(error){dmGroups=[];}
+ renderDMList();showWelcome();startPresence();
+ const groupId=Number(new URLSearchParams(location.search).get("group_dm"));
+ if(groupId)await openDMGroup(groupId);
 }
 function setAvatar(el, person){
  const version=String((Number(el.dataset.avatarVersion)||0)+1);el.dataset.avatarVersion=version;
@@ -960,7 +986,9 @@ function connectSocket(channelId){
 }
 function closeDMSocket(){
  if(dmSocket){dmSocket.onclose=null;dmSocket.close();dmSocket=null;}
+ if(dmGroupSocket){dmGroupSocket.onclose=null;dmGroupSocket.close();dmGroupSocket=null;}
  clearTimeout(window.dmTypingHideTimer);
+ clearTimeout(window.dmGroupTypingHideTimer);
 }
 function connectDMSocket(otherId){
  closeDMSocket();
@@ -2605,11 +2633,14 @@ $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
 $("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;$("toolsButton").onclick=openToolsCenter;
+$("createGroupDMButton").onclick=createDMGroupPrompt;
+$("quickSwitcherButton").onclick=openQuickSwitcher;
 $("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape")$("globalSearch").value="";};
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
+ if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();openQuickSwitcher();}
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="p"){event.preventDefault();openToolsCenter();}
  if(event.key==="Escape"){
