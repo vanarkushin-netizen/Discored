@@ -1213,13 +1213,28 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
     if not community:
         raise HTTPException(status_code=404, detail="Сервер не найден")
     membership = membership_for(db, community_id, user.id)
-    channels = db.scalars(select(Channel).where(Channel.community_id == community_id).order_by(Channel.id)).all()
-    categories = db.scalars(select(ChannelCategory).where(
+    all_channels = db.scalars(select(Channel).where(Channel.community_id == community_id)).all()
+    all_categories = db.scalars(select(ChannelCategory).where(
         ChannelCategory.community_id == community_id
     ).order_by(ChannelCategory.position, ChannelCategory.id)).all()
+    category_order = {item.id: index for index, item in enumerate(all_categories)}
     category_links = {row.channel_id: row for row in db.scalars(select(ChannelCategoryLink).where(
-        ChannelCategoryLink.channel_id.in_([ch.id for ch in channels]) if channels else ChannelCategoryLink.channel_id == -1
+        ChannelCategoryLink.channel_id.in_([ch.id for ch in all_channels]) if all_channels else ChannelCategoryLink.channel_id == -1
     )).all()}
+    channels = [ch for ch in all_channels if channel_permission_allowed(db, ch, membership, user.id, "view_channel")]
+    channels.sort(key=lambda ch: (
+        category_order.get(category_links[ch.id].category_id, len(category_order)) if ch.id in category_links else len(category_order),
+        category_links[ch.id].position if ch.id in category_links else ch.id,
+        ch.id,
+    ))
+    visible_category_ids = {category_links[ch.id].category_id for ch in channels if ch.id in category_links}
+    categories = [item for item in all_categories if item.id in visible_category_ids or not any(link.category_id == item.id for link in category_links.values())]
+    channel_settings = {item.channel_id: item for item in db.scalars(select(ChannelSettings).where(
+        ChannelSettings.channel_id.in_([ch.id for ch in channels]) if channels else ChannelSettings.channel_id == -1
+    )).all()}
+    mute_rows = {item.channel_id: item for item in db.scalars(select(ChannelMute).where(
+        ChannelMute.channel_id.in_([ch.id for ch in channels]), ChannelMute.user_id == user.id
+    )).all()} if channels else {}
     settings = db.get(CommunitySettings, community_id)
     member_rows = db.execute(
         select(User, Membership.role).join(Membership, Membership.user_id == User.id)
@@ -1241,6 +1256,11 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
         "channels": [{
             "id": ch.id, "name": ch.name, "type": ch.channel_type,
             "category_id": category_links[ch.id].category_id if ch.id in category_links else None,
+            "topic": channel_settings[ch.id].topic if ch.id in channel_settings else "",
+            "slowmode_seconds": channel_settings[ch.id].slowmode_seconds if ch.id in channel_settings else 0,
+            "announcement": channel_settings[ch.id].announcement if ch.id in channel_settings else False,
+            "is_private": channel_is_private(db, ch.id),
+            "muted": bool(mute_rows.get(ch.id) and mute_rows[ch.id].muted),
         } for ch in channels],
         "members": [{
             "user": user_payload(member), "role": role,
@@ -1810,6 +1830,308 @@ def update_channel_settings(channel_id: int, body: ChannelSettingsBody, db: Sess
     settings.announcement = body.announcement
     db.commit()
     return {"ok": True}
+
+
+def permission_override_payload(db: Session, model, resource_field, resource_id: int) -> list[dict]:
+    rows = db.scalars(select(model).where(resource_field == resource_id)).all()
+    return [{"target_type": row.target_type, "target_id": row.target_id, "permission": row.permission, "effect": row.effect} for row in rows]
+
+
+def upsert_permission_override(db: Session, model, resource_field, resource_id: int, body: ChannelPermissionBody):
+    if body.permission not in CHANNEL_PERMISSION_LABELS:
+        raise HTTPException(status_code=400, detail="Неизвестное право доступа")
+    if body.target_type == "role" and body.target_id not in ("everyone", "member", "moderator", "admin", "owner"):
+        raise HTTPException(status_code=400, detail="Неизвестная роль")
+    existing = db.scalar(select(model).where(
+        resource_field == resource_id,
+        model.target_type == body.target_type,
+        model.target_id == body.target_id,
+        model.permission == body.permission,
+    ))
+    if body.effect == "inherit":
+        if existing:
+            db.delete(existing)
+    elif existing:
+        existing.effect = body.effect
+    else:
+        db.add(model(
+            **{resource_field.key: resource_id},
+            target_type=body.target_type, target_id=body.target_id,
+            permission=body.permission, effect=body.effect,
+        ))
+
+
+@app.get("/api/channels/{channel_id}/permissions")
+def get_channel_permissions(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage_channel_settings(db, channel, membership, user.id):
+        raise HTTPException(status_code=403, detail="Нужно право «Управлять каналом»")
+    category_id = channel_category_id(db, channel_id)
+    return {
+        "channel_id": channel_id, "category_id": category_id,
+        "is_private": channel_is_private(db, channel_id),
+        "synced": bool(category_id and not db.scalar(select(ChannelPermissionOverride.id).where(ChannelPermissionOverride.channel_id == channel_id))),
+        "overrides": permission_override_payload(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id),
+        "permissions": CHANNEL_PERMISSION_LABELS,
+        "roles": [{"id": role, "name": name} for role, name in (
+            ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
+            ("admin", "Администратор"), ("owner", "Владелец"),
+        )],
+        "members": [{
+            "id": item.id, "name": item.display_name, "username": item.username
+        } for item in db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
+            Membership.community_id == channel.community_id
+        ).order_by(User.username).limit(200)).all()],
+    }
+
+
+@app.patch("/api/channels/{channel_id}/permissions")
+def update_channel_permission(channel_id: int, body: ChannelPermissionBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = require_channel_manager(db, channel, user)
+    if not can_manage(membership) and not channel_permission_allowed(db, channel, membership, user.id, "manage_permissions"):
+        raise HTTPException(status_code=403, detail="Недостаточно прав для изменения разрешений")
+    if body.target_type == "user":
+        target_id = int(body.target_id)
+        if not db.scalar(select(Membership.id).where(
+            Membership.community_id == channel.community_id, Membership.user_id == target_id
+        )):
+            raise HTTPException(status_code=404, detail="Участник не найден на сервере")
+    upsert_permission_override(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id, body)
+    db.commit()
+    return {"ok": True, "overrides": permission_override_payload(db, ChannelPermissionOverride, ChannelPermissionOverride.channel_id, channel_id)}
+
+
+@app.put("/api/channels/{channel_id}/private")
+def set_channel_private(channel_id: int, body: ChannelPrivateBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    require_channel_manager(db, channel, user)
+    settings = db.get(ChannelAccessSettings, channel_id)
+    if settings is None:
+        settings = ChannelAccessSettings(channel_id=channel_id, is_private=body.enabled)
+        db.add(settings)
+    else:
+        settings.is_private = body.enabled
+    db.commit()
+    return {"ok": True, "is_private": body.enabled}
+
+
+@app.post("/api/channels/{channel_id}/permissions/sync")
+def sync_channel_permissions(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    require_channel_manager(db, channel, user)
+    category_id = channel_category_id(db, channel_id)
+    if not category_id:
+        raise HTTPException(status_code=400, detail="Сначала помести канал в категорию")
+    db.query(ChannelPermissionOverride).filter(ChannelPermissionOverride.channel_id == channel_id).delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "synced": True, "category_id": category_id}
+
+
+@app.get("/api/categories/{category_id}/permissions")
+def get_category_permissions(category_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    category = db.get(ChannelCategory, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    membership = membership_for(db, category.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Управлять правами категории могут владелец и администраторы")
+    return {
+        "category_id": category_id,
+        "overrides": permission_override_payload(db, CategoryPermissionOverride, CategoryPermissionOverride.category_id, category_id),
+        "permissions": CHANNEL_PERMISSION_LABELS,
+        "roles": [{"id": role, "name": name} for role, name in (
+            ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
+            ("admin", "Администратор"), ("owner", "Владелец"),
+        )],
+    }
+
+
+@app.patch("/api/categories/{category_id}/permissions")
+def update_category_permission(category_id: int, body: ChannelPermissionBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    category = db.get(ChannelCategory, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    membership = membership_for(db, category.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Управлять правами категории могут владелец и администраторы")
+    if body.target_type == "user":
+        target_id = int(body.target_id)
+        if not db.scalar(select(Membership.id).where(
+            Membership.community_id == category.community_id, Membership.user_id == target_id
+        )):
+            raise HTTPException(status_code=404, detail="Участник не найден на сервере")
+    upsert_permission_override(db, CategoryPermissionOverride, CategoryPermissionOverride.category_id, category_id, body)
+    db.commit()
+    return {"ok": True, "overrides": permission_override_payload(db, CategoryPermissionOverride, CategoryPermissionOverride.category_id, category_id)}
+
+
+@app.get("/api/channels/{channel_id}/invites")
+def list_channel_invites(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage_channel_settings(db, channel, membership, user.id):
+        raise HTTPException(status_code=403, detail="Недостаточно прав для управления приглашениями канала")
+    rows = db.scalars(select(ChannelInvite).where(ChannelInvite.channel_id == channel_id).order_by(desc(ChannelInvite.created_at))).all()
+    return [{
+        "code": row.code, "created_at": row.created_at.isoformat(),
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "max_uses": row.max_uses, "uses": row.uses,
+        "url": f"/?channel_invite={row.code}",
+    } for row in rows]
+
+
+@app.post("/api/channels/{channel_id}/invites")
+def create_channel_invite(channel_id: int, body: ChannelInviteBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    if not can_manage_channel_settings(db, channel, membership, user.id) and not channel_permission_allowed(db, channel, membership, user.id, "create_invite"):
+        raise HTTPException(status_code=403, detail="Недостаточно прав для создания приглашений")
+    expires = datetime.now(timezone.utc) + timedelta(hours=body.max_age_hours) if body.max_age_hours else None
+    invite = ChannelInvite(
+        code=secrets.token_urlsafe(12), channel_id=channel_id, created_by=user.id,
+        expires_at=expires, max_uses=body.max_uses,
+    )
+    db.add(invite)
+    db.commit()
+    return {
+        "code": invite.code, "url": f"/?channel_invite={invite.code}",
+        "created_at": invite.created_at.isoformat(),
+        "expires_at": invite.expires_at.isoformat() if invite.expires_at else None,
+        "max_uses": invite.max_uses, "uses": invite.uses,
+    }
+
+
+@app.delete("/api/channel-invites/{code}")
+def delete_channel_invite(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    invite = db.get(ChannelInvite, code)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Приглашение не найдено")
+    channel = db.get(Channel, invite.channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    require_channel_manager(db, channel, user)
+    db.delete(invite)
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/channel-invites/{code}/redeem")
+def redeem_channel_invite(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    invite = db.get(ChannelInvite, code)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Приглашение не найдено или отозвано")
+    channel = db.get(Channel, invite.channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = membership_for(db, channel.community_id, user.id)
+    now = datetime.now(timezone.utc)
+    expiry = invite.expires_at
+    if expiry and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    if expiry and expiry <= now:
+        db.delete(invite)
+        db.commit()
+        raise HTTPException(status_code=410, detail="Срок приглашения истёк")
+    if invite.max_uses and invite.uses >= invite.max_uses:
+        raise HTTPException(status_code=410, detail="Лимит использований приглашения исчерпан")
+    override = ChannelPermissionOverride(
+        channel_id=channel.id, target_type="user", target_id=str(user.id),
+        permission="view_channel", effect="allow",
+    )
+    existing = db.scalar(select(ChannelPermissionOverride).where(
+        ChannelPermissionOverride.channel_id == channel.id,
+        ChannelPermissionOverride.target_type == "user",
+        ChannelPermissionOverride.target_id == str(user.id),
+        ChannelPermissionOverride.permission == "view_channel",
+    ))
+    if existing:
+        existing.effect = "allow"
+    else:
+        db.add(override)
+    invite.uses += 1
+    db.commit()
+    return {"ok": True, "server_id": channel.community_id, "channel_id": channel.id}
+
+
+@app.post("/api/channels/{channel_id}/mute")
+def mute_channel(channel_id: int, muted: bool = Query(True), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership_for(db, channel.community_id, user.id)
+    row = db.scalar(select(ChannelMute).where(ChannelMute.channel_id == channel_id, ChannelMute.user_id == user.id))
+    if row is None:
+        db.add(ChannelMute(channel_id=channel_id, user_id=user.id, muted=muted))
+    else:
+        row.muted = muted
+    db.commit()
+    return {"ok": True, "muted": muted}
+
+
+@app.patch("/api/channels/{channel_id}/position")
+def move_channel(channel_id: int, body: ChannelPositionBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    membership = require_channel_manager(db, channel, user)
+    category = None
+    if body.category_id is not None:
+        category = db.get(ChannelCategory, body.category_id)
+        if not category or category.community_id != channel.community_id:
+            raise HTTPException(status_code=400, detail="Категория не найдена")
+    old_link = db.get(ChannelCategoryLink, channel_id)
+    old_category_id = old_link.category_id if old_link else None
+    if body.category_id is None:
+        if old_link:
+            db.delete(old_link)
+    elif old_link:
+        old_link.category_id = body.category_id
+        old_link.position = body.position
+    else:
+        db.add(ChannelCategoryLink(channel_id=channel_id, category_id=body.category_id, position=body.position))
+    siblings = db.scalars(select(ChannelCategoryLink).where(
+        ChannelCategoryLink.category_id == body.category_id,
+        ChannelCategoryLink.channel_id != channel_id,
+    ).order_by(ChannelCategoryLink.position, ChannelCategoryLink.channel_id)).all() if body.category_id is not None else []
+    for index, sibling in enumerate(siblings):
+        sibling.position = index if index < body.position else index + 1
+    db.commit()
+    return {"ok": True, "category_id": body.category_id, "position": body.position}
+
+
+@app.patch("/api/servers/{community_id}/categories/{category_id}/position")
+def move_category(community_id: int, category_id: int, body: CategoryPositionBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Перемещать категории могут владелец и администраторы")
+    category = db.scalar(select(ChannelCategory).where(
+        ChannelCategory.id == category_id, ChannelCategory.community_id == community_id
+    ))
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    siblings = db.scalars(select(ChannelCategory).where(
+        ChannelCategory.community_id == community_id, ChannelCategory.id != category_id
+    ).order_by(ChannelCategory.position, ChannelCategory.id)).all()
+    target = max(0, min(body.position, len(siblings)))
+    for index, sibling in enumerate(siblings):
+        sibling.position = index if index < target else index + 1
+    category.position = target
+    db.commit()
+    return {"ok": True, "position": target}
 
 
 @app.get("/api/channels/{channel_id}/pins")
