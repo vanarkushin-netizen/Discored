@@ -1592,8 +1592,12 @@ function renderServerSettingsTab(tab){
  }else if(tab==="integrations"){
   body='<h2>Интеграции</h2><p class="muted">Боты, вебхуки и подключения внешних сервисов.</p><div class="settings-card"><h3>Пока нет подключённых интеграций</h3><p class="muted">Discored пока не поддерживает подключение Discord-ботов, вебхуков и внешних приложений. Поэтому здесь нет кнопок, которые выглядели бы рабочими, но ничего не делали.</p></div>';
  }else if(tab==="emojis"||tab==="stickers"){
-  const label=tab==="emojis"?"эмодзи":"стикеры";
-  body='<h2>'+(tab==="emojis"?"Эмодзи":"Стикеры")+'</h2><p class="muted">Персонализация сервера.</p><div class="settings-card"><h3>Загрузка '+label+' пока недоступна</h3><p class="muted">В Discored ещё нет хранилища пользовательских '+label+' и пикера для их использования в сообщениях.</p></div>';
+  const emojiMode=tab==="emojis",items=emojiMode?(currentServer?.emojis||[]):(currentServer?.stickers||[]);
+  const canManageAssets=["owner","admin"].includes(actor);
+  const title=emojiMode?"Эмодзи сервера":"Стикеры сервера";
+  const forms=canManageAssets?'<form id="communityAssetForm" class="settings-card"><div class="settings-field"><label>Имя (2–32 символа, латиница, цифры и _)</label><input id="communityAssetName" pattern="[A-Za-z0-9_]{2,32}" minlength="2" maxlength="32" required placeholder="'+(emojiMode?"heart":"dance")+'"></div>'+(emojiMode?"":'<div class="settings-field"><label>Описание</label><input id="communityAssetDescription" maxlength="100" placeholder="Короткое описание стикера"></div>')+'<div class="settings-field"><label>Изображение (PNG, JPG, GIF или WEBP)</label><input id="communityAssetFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required></div><button class="primary" type="submit" id="uploadCommunityAsset">Загрузить '+(emojiMode?"эмодзи":"стикер")+'</button><small class="muted">'+(emojiMode?"До 50 эмодзи, размер одного файла до 256 КБ.":"До 20 стикеров, размер одного файла до 512 КБ.")+'</small></form>':'<p class="muted">Управлять эмодзи и стикерами могут только владелец и администраторы сервера.</p>';
+  const list=items.length?items.map(item=>'<div class="settings-list-row"><div class="community-asset-preview" id="communityAssetPreview'+item.id+'"></div><div class="grow"><b>:'+esc(item.name)+':</b><small>'+esc(item.description||"Пользовательский "+(emojiMode?"эмодзи":"стикер"))+'</small></div>'+(canManageAssets?'<button data-rename-community-asset="'+item.id+'">Переименовать</button><button class="danger" data-delete-community-asset="'+item.id+'">Удалить</button>':'')+'</div>').join(""):'<div class="friends-empty">Пока ничего не загружено.</div>';
+  body='<h2>'+title+'</h2><p class="muted">'+(emojiMode?"Загружай собственные изображения и вставляй их в сообщения через :имя:.":"Стикеры можно вставлять в сообщение как отдельное изображение через меню стикеров.")+'</p>'+forms+'<div class="settings-card"><div class="settings-card-head"><b>Загружено · '+items.length+'/'+(emojiMode?50:20)+'</b></div><div id="communityAssetList">'+list+'</div></div>';
  }else if(tab==="community"){
   const communityChannels=(currentServer?.channels||[]).filter(ch=>["text","forum"].includes(ch.type));
   const welcomeChannelOptions='<option value="0">Не отправлять приветствие в канал</option>'+communityChannels.map(ch=>'<option value="'+ch.id+'"># '+esc(ch.name)+'</option>').join("");
@@ -1766,8 +1770,41 @@ function renderServerSettingsTab(tab){
     toast("Настройки Onboarding сохранены");await openServerSettings("community");
    }catch(error){toast(error.message,true);button.disabled=false;}
   };
- }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"){
-  // These external systems are not connected in this build.
+ }else if(tab==="emojis"||tab==="stickers"){
+  const emojiMode=tab==="emojis",assetType=emojiMode?"emojis":"stickers";
+  (currentServer?.[assetType]||[]).forEach(item=>loadProtectedImage(item.url,$("communityAssetPreview"+item.id)));
+  const form=$("communityAssetForm");
+  if(form)form.onsubmit=async event=>{
+   event.preventDefault();const button=$("uploadCommunityAsset");button.disabled=true;
+   try{
+    const name=$("communityAssetName").value.trim(),file=$("communityAssetFile").files[0];
+    if(!file)throw new Error("Выбери изображение");
+    const query=new URLSearchParams({name});
+    if(!emojiMode)query.set("description",$("communityAssetDescription").value.trim());
+    await uploadProfileFile("/api/servers/"+data.id+"/"+assetType+"?"+query.toString(),file);
+    await openServer(data.id);await openServerSettings(tab);toast(emojiMode?"Эмодзи загружено":"Стикер загружен");
+   }catch(error){toast(error.message,true);button.disabled=false;}
+  };
+  $("settingsContent").querySelectorAll("[data-delete-community-asset]").forEach(button=>button.onclick=async()=>{
+   const item=(currentServer?.[assetType]||[]).find(row=>Number(row.id)===Number(button.dataset.deleteCommunityAsset));
+   if(!item||!await confirmAction("Удалить элемент?","«"+item.name+"» будет удалён с сервера.","Удалить"))return;
+   try{await api("/api/servers/"+data.id+"/"+assetType+"/"+item.id,{method:"DELETE"});await openServer(data.id);await openServerSettings(tab);toast("Удалено");}
+   catch(error){toast(error.message,true);}
+  });
+  $("settingsContent").querySelectorAll("[data-rename-community-asset]").forEach(button=>button.onclick=()=>{
+   const item=(currentServer?.[assetType]||[]).find(row=>Number(row.id)===Number(button.dataset.renameCommunityAsset));if(!item)return;
+   showModal("Переименовать элемент",'<form id="renameCommunityAssetForm"><div class="settings-field"><label>Новое имя</label><input id="renameCommunityAssetName" value="'+esc(item.name)+'" minlength="2" maxlength="32" pattern="[A-Za-z0-9_]{2,32}" required></div>'+(emojiMode?"":'<div class="settings-field"><label>Описание</label><input id="renameCommunityAssetDescription" value="'+esc(item.description||"")+'" maxlength="100"></div>')+'<div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>');
+   $("renameCommunityAssetForm").onsubmit=async event=>{
+    event.preventDefault();
+    try{
+     const payload=emojiMode?{name:$("renameCommunityAssetName").value.trim()}:{name:$("renameCommunityAssetName").value.trim(),description:$("renameCommunityAssetDescription").value.trim()};
+     await api("/api/servers/"+data.id+"/"+assetType+"/"+item.id,{method:"PATCH",body:JSON.stringify(payload)});
+     closeModal();await openServer(data.id);await openServerSettings(tab);toast("Изменения сохранены");
+    }catch(error){toast(error.message,true);}
+   };
+  });
+ }else if(tab==="integrations"){
+  // External bots and webhooks are not connected yet.
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
