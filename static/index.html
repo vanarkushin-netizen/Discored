@@ -977,26 +977,145 @@ function createCategoryPrompt(){
   catch(e){toast(e.message,true);}
  };
 }
-async function openChannelSettings(channelId){
+function permissionTargetOptions(data,selectedKey){
+ const [selectedType,selectedId]=selectedKey.split(":");
+ const roles=(data.roles||[]).map(role=>'<option value="role:'+esc(role.id)+'" '+(selectedType==="role"&&selectedId===String(role.id)?"selected":"")+'>'+esc(role.name)+'</option>').join("");
+ const members=(data.members||[]).map(person=>'<option value="user:'+person.id+'" '+(selectedType==="user"&&selectedId===String(person.id)?"selected":"")+'>'+esc(person.name)+' · @'+esc(person.username)+'</option>').join("");
+ return '<optgroup label="Роли">'+roles+'</optgroup>'+(members?'<optgroup label="Участники">'+members+'</optgroup>':"");
+}
+function renderPermissionRows(data,targetType,targetId,includePrivate=false){
+ return Object.entries(data.permissions||{}).map(([permission,label])=>{
+  const override=(data.overrides||[]).find(item=>item.target_type===targetType&&String(item.target_id)===String(targetId)&&item.permission===permission);
+  let effect=override?.effect||"inherit";
+  if(!override&&includePrivate&&permission==="view_channel"&&targetType==="role"&&targetId==="everyone"&&data.is_private)effect="deny";
+  const hint={
+   view_channel:"Позволяет видеть канал и его сообщения.",
+   manage_channel:"Позволяет менять название, тему и настройки канала.",
+   manage_permissions:"Позволяет менять права доступа канала.",
+   send_messages:"Позволяет отправлять сообщения и участвовать в обсуждениях.",
+   attach_files:"Позволяет загружать вложения в канал.",
+   embed_links:"Позволяет отображать предпросмотр ссылок.",
+   add_reactions:"Позволяет добавлять реакции к сообщениям.",
+   read_history:"Позволяет просматривать историю сообщений.",
+   manage_messages:"Позволяет удалять чужие сообщения и управлять закреплениями.",
+   create_invite:"Позволяет создавать приглашения в этот канал."
+  }[permission]||"";
+  return '<div class="channel-permission-row"><div><b>'+esc(label)+'</b><small>'+esc(hint)+'</small></div><select data-channel-permission="'+permission+'"><option value="inherit" '+(effect==="inherit"?"selected":"")+'>По умолчанию</option><option value="allow" '+(effect==="allow"?"selected":"")+'>Разрешить</option><option value="deny" '+(effect==="deny"?"selected":"")+'>Запретить</option></select></div>';
+ }).join("");
+}
+function bindPermissionRows(data,endpoint,selectedKey,onChanged,includePrivate=false){
+ const [targetType,targetId]=selectedKey.split(":");
+ $("settingsContent").querySelectorAll("[data-channel-permission]").forEach(control=>control.onchange=async()=>{
+  try{
+   await api(endpoint,{method:"PATCH",body:JSON.stringify({target_type:targetType,target_id:targetId,permission:control.dataset.channelPermission,effect:control.value})});
+   toast("Право доступа обновлено");
+   await onChanged(selectedKey);
+  }catch(e){toast(e.message,true);}
+ });
+ const subject=$("channelPermissionSubject");
+ if(subject)subject.onchange=()=>onChanged(subject.value);
+ const privateToggle=$("channelPrivateToggle");
+ if(privateToggle)privateToggle.onchange=async()=>{
+  try{await api(endpoint.replace("/permissions","/private"),{method:"PUT",body:JSON.stringify({enabled:privateToggle.checked})});await onChanged(selectedKey);toast(privateToggle.checked?"Канал стал приватным":"Канал снова виден всем участникам");}
+  catch(e){toast(e.message,true);privateToggle.checked=!privateToggle.checked;}
+ };
+ const sync=$("syncChannelPermissions");
+ if(sync)sync.onclick=async()=>{
+  try{await api(endpoint+"/sync",{method:"POST"});await onChanged(selectedKey);toast("Права синхронизированы с категорией");}
+  catch(e){toast(e.message,true);}
+ };
+}
+async function openChannelSettings(channelId,tab="overview"){
+ await renderChannelSettingsTab(channelId,tab,"role:everyone");
+}
+async function renderChannelSettingsTab(channelId,tab="overview",selectedKey="role:everyone"){
  const channel=currentServer?.channels.find(item=>item.id===channelId);if(!channel)return;
  try{
   const settings=await api("/api/channels/"+channelId+"/settings");
-  const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
-  showModal("Настройки канала",'<form id="channelSettingsForm"><div class="settings-field"><label>Название</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Тема канала</label><textarea id="channelEditTopic" maxlength="300" placeholder="Кратко опиши, о чём этот канал">'+esc(settings.topic||"")+'</textarea></div><div class="settings-grid"><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select></div><div class="settings-field"><label>Медленный режим</label><select id="channelSlowmode"><option value="0">Выключен</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="21600">6 часов</option></select></div></div><label class="settings-inline"><input id="channelAnnouncement" type="checkbox" '+(settings.announcement?"checked":"")+'> Канал объявлений</label><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary" id="saveChannelSettings">Сохранить</button></div></form><div class="settings-divider"></div><button class="secondary" id="deleteChannelButton">Удалить канал</button>',true);
-  $("channelSlowmode").value=String(settings.slowmode_seconds||0);
-  $("channelSettingsForm").onsubmit=async event=>{
-   event.preventDefault();const button=$("saveChannelSettings");button.disabled=true;
-   try{
-    await api("/api/channels/"+channelId,{method:"PATCH",body:JSON.stringify({name:$("channelEditName").value.trim(),category_id:$("channelEditCategory").value?Number($("channelEditCategory").value):null})});
-    await api("/api/channels/"+channelId+"/settings",{method:"PATCH",body:JSON.stringify({topic:$("channelEditTopic").value.trim(),slowmode_seconds:Number($("channelSlowmode").value),announcement:$("channelAnnouncement").checked})});
-    const id=currentServer.server.id;closeModal();await openServer(id);
-    const updated=currentServer?.channels.find(item=>item.id===channelId);if(updated)await openChannel(updated);
-    toast("Настройки канала сохранены");
-   }catch(e){toast(e.message,true);button.disabled=false;}
-  };
-  $("deleteChannelButton").onclick=()=>deleteChannelWithDialog(channelId);
+  const category=currentServer.categories.find(item=>item.id===channel.category_id);
+  const tabs=[["overview","Обзор"],["permissions","Права доступа"],["invites","Приглашения"],["integrations","Интеграции"],["delete","Удалить канал"]];
+  const nav=tabs.map(([id,label])=>'<button data-channel-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="delete"?" danger-nav":"")+'">'+(id==="delete"?"⊗":id==="permissions"?svgIcon("shield",15):id==="invites"?svgIcon("invite",15):id==="integrations"?svgIcon("settings",15):svgIcon("hash",15))+' '+label+'</button>').join("");
+  let body="";
+  if(tab==="overview"){
+   const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
+   const slowOptions=[[0,"Выключен"],[5,"5 секунд"],[10,"10 секунд"],[15,"15 секунд"],[30,"30 секунд"],[60,"1 минута"],[120,"2 минуты"],[300,"5 минут"],[600,"10 минут"],[900,"15 минут"],[1800,"30 минут"],[3600,"1 час"],[7200,"2 часа"],[21600,"6 часов"]];
+   body='<h2>Обзор канала</h2><p class="muted">Настрой название, описание и параметры канала.</p><div class="settings-card"><div class="settings-card-head"><span class="channel-type-badge">'+(channel.type==="voice"?svgIcon("voice",15):svgIcon("hash",15))+(channel.type==="voice"?"Голосовой канал":"Текстовый канал")+'</span><span class="muted">ID: '+channel.id+'</span></div></div><form id="channelOverviewForm"><div class="settings-field"><label>Название канала</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Описание / тема канала</label><textarea id="channelEditTopic" maxlength="300" placeholder="Расскажи участникам, для чего этот канал">'+esc(settings.topic||"")+'</textarea><small class="muted">Отображается в шапке канала и в информации о нём.</small></div><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select><small class="muted">Перемести канал в другую категорию или оставь без категории.</small></div>'+(channel.type==="text"?'<div class="settings-field"><label>Медленный режим</label><select id="channelSlowmode">'+slowOptions.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join("")+'</select><small class="muted">Ограничивает частоту отправки сообщений для каждого участника.</small></div><div class="settings-card"><label class="settings-inline"><input id="channelAnnouncement" type="checkbox" '+(settings.announcement?"checked":"")+'> Канал объявлений</label><p class="muted">Помечает канал как место для важных публикаций. Автоматическая пересылка в другие серверы пока не подключена.</p></div>':'<div class="category-settings-note">Голосовые комнаты отображаются в списке каналов. Аудио, видео и лимит участников подключим после реализации WebRTC.</div>')+'<div class="settings-save-row"><button type="button" class="secondary" id="cancelChannelOverview">Отмена</button><button type="submit" class="primary" id="saveChannelOverview">Сохранить изменения</button></div></form>';
+  }else if(tab==="permissions"){
+   const data=await api("/api/channels/"+channelId+"/permissions");
+   const [targetType,targetId]=selectedKey.split(":");
+   const selectedLabel=targetType==="role"?(data.roles.find(item=>item.id===targetId)?.name||"Роль"):(data.members.find(item=>String(item.id)===targetId)?.name||"Участник");
+   const syncedLabel=category?"Права категории: "+category.name:"Канал не находится в категории";
+   body='<h2>Права доступа</h2><p class="muted">Настрой, кто может видеть канал, писать сообщения, прикреплять файлы и управлять его содержимым.</p><div class="channel-permission-notice"><span>'+svgIcon("shield",16)+' '+esc(data.synced?"Права синхронизированы с категорией: "+(category?.name||"категория"):"Права настроены отдельно · "+syncedLabel)+'</span>'+(category&&!data.synced?'<button class="secondary" id="syncChannelPermissions">Синхронизировать сейчас</button>':"")+'</div><div class="channel-permission-private"><div><b>Приватный канал</b><p>Только участники и роли с разрешением смогут видеть этот канал.</p></div><button type="button" id="channelPrivateToggle" class="channel-toggle '+(data.is_private?"on":"")+'" aria-label="Приватный канал"></button></div><div class="settings-field"><label>Роли и участники</label><select class="channel-permission-subject" id="channelPermissionSubject">'+permissionTargetOptions(data,selectedKey)+'</select></div><div class="settings-card"><div class="settings-card-title">Разрешения для: '+esc(selectedLabel)+'</div>'+renderPermissionRows(data,targetType,targetId,true)+'</div><p class="muted">«По умолчанию» наследует разрешение от категории или общие настройки сервера. Администраторы сервера сохраняют полный доступ.</p>';
+  }else if(tab==="invites"){
+   const invites=await api("/api/channels/"+channelId+"/invites");
+   body='<h2>Приглашения в канал</h2><p class="muted">Создавай ссылки для участников сервера, которым нужно открыть приватный канал.</p><div class="settings-card"><h3>Создать приглашение</h3><div class="settings-grid"><div class="settings-field"><label>Срок действия</label><select id="channelInviteAge"><option value="1">1 час</option><option value="24" selected>24 часа</option><option value="168">7 дней</option><option value="720">30 дней</option><option value="0">Без срока</option></select></div><div class="settings-field"><label>Количество использований</label><select id="channelInviteUses"><option value="0">Без ограничений</option><option value="1">1 использование</option><option value="5">5 использований</option><option value="10">10 использований</option><option value="25">25 использований</option></select></div></div><div class="settings-save-row"><button type="button" class="primary" id="createChannelInvite">Создать приглашение</button></div></div><h3>Активные приглашения</h3><div id="channelInviteList">'+(invites.map(item=>'<div class="channel-invite-row"><div><b>'+esc(item.code)+'</b><small>'+(item.expires_at?"Истекает: "+formatTime(item.expires_at):"Без срока")+" · Использований: "+item.uses+(item.max_uses?" / "+item.max_uses:"")+'</small></div><button class="secondary" data-copy-channel-invite="'+esc(item.code)+'">Копировать</button><button class="secondary danger" data-delete-channel-invite="'+esc(item.code)+'">Отозвать</button></div>').join("")||'<div class="friends-empty">Приглашений пока нет.</div>')+'</div>';
+  }else if(tab==="integrations"){
+   body='<h2>Интеграции</h2><p class="muted">Интеграции канала и внешние подключения.</p><div class="settings-card"><div class="settings-card-title">Пока нет подключённых интеграций</div><p class="muted">В Discored ещё не подключены боты, вебхуки и внешние сервисы для каналов. Этот раздел добавлен в структуру настроек, но не показывает несуществующие подключения.</p></div>';
+  }else if(tab==="delete"){
+   body='<h2>Удалить канал</h2><p class="muted">Удаление канала необратимо. Все сообщения, вложения, опросы, ветки и закрепления этого канала будут удалены.</p><div class="channel-setting-danger"><h3>Удаление канала #'+esc(channel.name)+'</h3><p>Другие каналы сервера и аккаунты участников не будут затронуты.</p><button class="danger-solid" id="deleteChannelFromSettings">Удалить канал</button></div>';
+  }
+  showSettingsScreen("Настройки канала","КАНАЛЫ / "+channel.name,nav,'<section class="settings-content">'+body+'</section>');
+  $("settingsNav").querySelectorAll("[data-channel-settings-tab]").forEach(button=>button.onclick=()=>renderChannelSettingsTab(channelId,button.dataset.channelSettingsTab,selectedKey));
+  if(tab==="overview"){
+   $("channelSlowmode").value=String(settings.slowmode_seconds||0);
+   $("cancelChannelOverview").onclick=closeSettingsScreen;
+   $("channelOverviewForm").onsubmit=async event=>{
+    event.preventDefault();const button=$("saveChannelOverview");button.disabled=true;
+    try{
+     await api("/api/channels/"+channelId,{method:"PATCH",body:JSON.stringify({name:$("channelEditName").value.trim(),category_id:$("channelEditCategory").value?Number($("channelEditCategory").value):null})});
+     await api("/api/channels/"+channelId+"/settings",{method:"PATCH",body:JSON.stringify({topic:$("channelEditTopic").value.trim(),slowmode_seconds:channel.type==="text"?Number($("channelSlowmode").value):settings.slowmode_seconds,announcement:channel.type==="text"?$("channelAnnouncement").checked:settings.announcement})});
+     const serverId=currentServer.server.id;closeSettingsScreen();await openServer(serverId);
+     const updated=currentServer?.channels.find(item=>item.id===channelId);if(updated)await openChannel(updated);
+     toast("Настройки канала сохранены");
+    }catch(e){toast(e.message,true);button.disabled=false;}
+   };
+  }else if(tab==="permissions"){
+   bindPermissionRows(data,"/api/channels/"+channelId+"/permissions",selectedKey,key=>renderChannelSettingsTab(channelId,"permissions",key),true);
+  }else if(tab==="invites"){
+   $("createChannelInvite").onclick=async()=>{
+    const button=$("createChannelInvite");button.disabled=true;
+    try{await api("/api/channels/"+channelId+"/invites",{method:"POST",body:JSON.stringify({max_age_hours:Number($("channelInviteAge").value),max_uses:Number($("channelInviteUses").value)})});await renderChannelSettingsTab(channelId,"invites");toast("Приглашение создано");}
+    catch(e){toast(e.message,true);button.disabled=false;}
+   };
+   $("settingsContent").querySelectorAll("[data-copy-channel-invite]").forEach(button=>button.onclick=async()=>{const link=location.origin+"/?channel_invite="+encodeURIComponent(button.dataset.copyChannelInvite);try{await navigator.clipboard.writeText(link);toast("Ссылка скопирована");}catch{toast("Не удалось скопировать ссылку",true);}});
+   $("settingsContent").querySelectorAll("[data-delete-channel-invite]").forEach(button=>button.onclick=async()=>{if(!await confirmAction("Отозвать приглашение?","Ссылка перестанет работать.","Отозвать"))return;try{await api("/api/channel-invites/"+encodeURIComponent(button.dataset.deleteChannelInvite),{method:"DELETE"});await renderChannelSettingsTab(channelId,"invites");toast("Приглашение отозвано");}catch(e){toast(e.message,true);}});
+  }else if(tab==="delete"){
+   $("deleteChannelFromSettings").onclick=()=>deleteChannelWithDialog(channelId);
+  }
  }catch(e){toast(e.message,true);}
 }
+async function openCategorySettings(categoryId,tab="overview"){
+ await renderCategorySettingsTab(categoryId,tab,"role:everyone");
+}
+async function renderCategorySettingsTab(categoryId,tab="overview",selectedKey="role:everyone"){
+ const category=currentServer?.categories.find(item=>item.id===categoryId);if(!category)return;
+ try{
+  const tabs=[["overview","Обзор"],["permissions","Права доступа"],["delete","Удалить категорию"]];
+  const nav=tabs.map(([id,label])=>'<button data-category-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="delete"?" danger-nav":"")+'">'+(id==="permissions"?svgIcon("shield",15):id==="delete"?"⊗":svgIcon("settings",15))+' '+label+'</button>').join("");
+  let body="";
+  if(tab==="overview"){
+   const count=currentServer.channels.filter(item=>item.category_id===categoryId).length;
+   body='<h2>Обзор категории</h2><p class="muted">Измени название категории и упорядочи каналы внутри неё.</p><div class="settings-card"><div class="settings-card-title">Каналов в категории: '+count+'</div></div><form id="categoryOverviewForm"><div class="settings-field"><label>Название категории</label><input id="categoryEditName" maxlength="80" value="'+esc(category.name)+'" required></div><div class="settings-save-row"><button type="button" class="secondary" id="cancelCategorySettings">Отмена</button><button type="submit" class="primary">Сохранить изменения</button></div></form>';
+  }else if(tab==="permissions"){
+   const data=await api("/api/categories/"+categoryId+"/permissions");
+   const [targetType,targetId]=selectedKey.split(":");
+   const selectedLabel=targetType==="role"?(data.roles.find(item=>item.id===targetId)?.name||"Роль"):(data.members.find(item=>String(item.id)===targetId)?.name||"Участник");
+   body='<h2>Права доступа категории</h2><p class="muted">Каналы, синхронизированные с этой категорией, будут наследовать эти права. Каналы с собственными разрешениями не изменятся.</p><div class="settings-field"><label>Роли и участники</label><select class="channel-permission-subject" id="channelPermissionSubject">'+permissionTargetOptions(data,selectedKey)+'</select></div><div class="settings-card"><div class="settings-card-title">Разрешения для: '+esc(selectedLabel)+'</div>'+renderPermissionRows(data,targetType,targetId,false)+'</div>';
+  }else{
+   body='<h2>Удалить категорию</h2><p class="muted">Каналы останутся на сервере, но будут перемещены из категории.</p><div class="channel-setting-danger"><h3>Удалить «'+esc(category.name)+'»</h3><p>Права категории перестанут наследоваться каналами, а сами каналы будут сохранены.</p><button class="danger-solid" id="deleteCategoryFromSettings">Удалить категорию</button></div>';
+  }
+  showSettingsScreen("Настройки категории","КАТЕГОРИИ / "+category.name,nav,'<section class="settings-content">'+body+'</section>');
+  $("settingsNav").querySelectorAll("[data-category-settings-tab]").forEach(button=>button.onclick=()=>renderCategorySettingsTab(categoryId,button.dataset.categorySettingsTab,selectedKey));
+  if(tab==="overview"){
+   $("cancelCategorySettings").onclick=closeSettingsScreen;
+   $("categoryOverviewForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/servers/"+currentServer.server.id+"/categories/"+categoryId,{method:"PATCH",body:JSON.stringify({name:$("categoryEditName").value.trim()})});const serverId=currentServer.server.id;closeSettingsScreen();await openServer(serverId);toast("Категория обновлена");}catch(e){toast(e.message,true);}};
+  }else if(tab==="permissions"){
+   bindPermissionRows(data,"/api/categories/"+categoryId+"/permissions",selectedKey,key=>renderCategorySettingsTab(categoryId,"permissions",key),false);
+  }else{
+   $("deleteCategoryFromSettings").onclick=()=>deleteCategoryWithDialog(categoryId);
+  }
+ }
+
 function joinServerPrompt(){
  showModal("Вступить на сервер",'<form id="joinServerForm"><p class="muted">Вставь пригласительную ссылку или код, который тебе отправили.</p><div class="settings-field"><label>Ссылка или код приглашения</label><input id="inviteInput" placeholder="https://.../?invite= или код" required></div><div class="form-error" id="joinServerError"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">Присоединиться</button></div></form>');
  $("joinServerForm").onsubmit=async event=>{
