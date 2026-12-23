@@ -1581,7 +1581,7 @@ const DISCORED_TOOL_GROUPS=[
   ["current_dm","Открыть текущий чат","Вернуться к активному личному диалогу."],
   ["export_dm","Экспортировать личный чат","Сохранить историю активного диалога в TXT."],
   ["dm_profile","Профиль собеседника","Открыть карточку собеседника текущего диалога."],
-  ["copy_dm_tag","Скопировать имя собеседника","Скопировать тег пользователя из активного диалога."]
+  ["blocked_users","Заблокированные пользователи","Посмотреть блок-лист и снять блокировку."]
  ]},
  {title:"Сообщения и поиск",items:[
   ["search_messages","Поиск по сообщениям","Искать сообщения на серверах, где ты состоишь."],
@@ -1620,6 +1620,19 @@ const DISCORED_TOOL_GROUPS=[
   ["help_center","Помощь и горячие клавиши","Открыть подсказки по Discored."]
  ]}
 ];
+async function openBlockedUsers(){
+ try{
+  const users=await api("/api/me/blocks");
+  showModal("Заблокированные пользователи",'<p class="muted">Пользователи из этого списка не смогут писать тебе в личные сообщения.</p><div id="blockedUsersList">'+(users.length?users.map(person=>'<div class="settings-list-row"><div class="avatar" data-blocked-avatar="'+person.id+'">'+esc(initial(person.display_name))+'</div><div class="grow"><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></div><button class="secondary" data-unblock-user="'+person.id+'">Разблокировать</button></div>').join(""):'<div class="friends-empty">Список заблокированных пуст.</div>')+'</div>',true);
+  users.forEach(person=>{const el=$("modalBody").querySelector('[data-blocked-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
+  $("modalBody").querySelectorAll("[data-unblock-user]").forEach(button=>button.onclick=async()=>{
+   const userId=Number(button.dataset.unblockUser);
+   if(!await confirmAction("Снять блокировку?","Пользователь снова сможет отправлять тебе заявки и личные сообщения.","Разблокировать"))return;
+   try{await api("/api/users/"+userId+"/block",{method:"DELETE"});await openBlockedUsers();toast("Пользователь разблокирован");}
+   catch(error){toast(error.message,true);}
+  });
+ }catch(error){toast(error.message,true);}
+}
 function renderToolsCenter(){
  const total=DISCORED_TOOL_GROUPS.reduce((sum,group)=>sum+group.items.length,0);
  const content='<div class="tools-center"><div class="tools-center-intro"><div><b>Возможности всего Discored</b><p>Быстрый доступ к профилю, друзьям, сообщениям, серверам и модерации.</p></div><span class="tools-total">'+total+' действий</span></div><input id="toolsCenterSearch" class="tools-center-search" type="search" placeholder="Найти функцию…" autocomplete="off"><div class="tools-center-groups">'+DISCORED_TOOL_GROUPS.map((group,index)=>'<section class="tools-center-group" data-tool-group="'+index+'"><h3>'+esc(group.title)+'</h3><div class="tools-center-grid">'+group.items.map(item=>'<button class="tools-center-card" type="button" data-tool-action="'+item[0]+'"><b>'+esc(item[1])+'</b><small>'+esc(item[2])+'</small><span>Открыть →</span></button>').join("")+'</div></section>').join("")+'</div></div>';
@@ -1671,7 +1684,7 @@ async function runToolsAction(action){
    break;
   }
   case "dm_profile":if(currentDm)showUserProfile(currentDm.id);else toast("Сначала открой личный чат",true);break;
-  case "copy_dm_tag":if(currentDm)await copy("@"+currentDm.username);else toast("Сначала открой личный чат",true);break;
+  case "blocked_users":await openBlockedUsers();break;
   case "search_messages":$("globalSearch").focus();break;
   case "saved_messages":await openSavedMessages();break;
   case "notifications":await openNotifications();break;
