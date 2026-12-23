@@ -660,7 +660,7 @@ function renderMembers(members){
   const modControl=canModerate?'<button data-moderate-user="'+row.user.id+'" data-moderate-name="'+esc(row.nickname||row.user.display_name)+'" title="Модерация">⋯</button>':"";
   const nicknameControl=row.user.id===me.id?'<button data-edit-server-nickname title="Изменить серверное имя">✎</button>':"";
   const displayName=row.nickname||row.user.display_name;
-  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+  return '<div class="member"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+(row.roles?.length?' · '+esc(row.roles.map(item=>item.name).join(" · ")):"")+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
  };
  $("memberList").innerHTML='<h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
  members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
@@ -1288,6 +1288,36 @@ async function openServerSettings(tab="overview"){
   serverSettingsTab=tab;renderServerSettingsTab(tab);
  }catch(e){toast(e.message,true);}
 }
+function openCommunityRoleEditor(role=null){
+ const serverId=currentServer?.server?.id;if(!serverId)return;
+ const editing=!!role;
+ showModal(editing?"Изменить роль":"Создать роль",
+  '<form id="communityRoleForm"><div class="settings-field"><label>Название роли</label><input id="communityRoleName" maxlength="32" required value="'+esc(role?.name||"")+'" placeholder="Например, VIP"></div><div class="settings-field"><label>Цвет роли</label><div class="settings-inline"><input id="communityRoleColor" type="color" value="'+esc(role?.color||"#6875f5")+'" style="width:64px;height:42px;padding:4px;background:#171820;border:1px solid #444;border-radius:8px"><span class="muted">Цвет будет виден рядом с именем участника.</span></div></div><div class="settings-card"><label class="settings-inline"><input id="communityRoleHoist" type="checkbox" '+(role?.hoist?"checked":"")+'> Показывать отдельной группой в списке участников</label><label class="settings-inline"><input id="communityRoleMentionable" type="checkbox" '+(role?.mentionable?"checked":"")+'> Разрешить упоминать эту роль</label></div><p class="muted">Права роли на просмотр и отправку сообщений настраиваются отдельно в правах конкретного канала.</p><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button class="primary" type="submit">'+(editing?"Сохранить роль":"Создать роль")+'</button></div></form>');
+ $("communityRoleForm").onsubmit=async event=>{
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
+  const payload={name:$("communityRoleName").value.trim(),color:$("communityRoleColor").value,hoist:$("communityRoleHoist").checked,mentionable:$("communityRoleMentionable").checked};
+  try{
+   await api("/api/servers/"+serverId+"/roles"+(editing?"/"+role.id:""),{method:editing?"PATCH":"POST",body:JSON.stringify(payload)});
+   closeModal();await openServer(serverId);await openServerSettings("roles");toast(editing?"Роль обновлена":"Роль создана");
+  }catch(error){toast(error.message,true);button.disabled=false;}
+ };
+}
+async function openMemberCustomRoles(targetId,targetName){
+ const serverId=currentServer?.server?.id;if(!serverId)return;
+ const member=currentServer.members.find(row=>row.user.id===Number(targetId));
+ if(!member){toast("Участник не найден",true);return;}
+ const roles=currentServer.roles||[],assigned=new Set((member.roles||[]).map(role=>Number(role.id)));
+ const choices=roles.length?roles.map(role=>'<label class="settings-inline" style="padding:10px;border-bottom:1px solid #ffffff0d"><input type="checkbox" data-custom-role-choice value="'+role.id+'" '+(assigned.has(Number(role.id))?"checked":"")+'><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+esc(role.color)+'"></span><b>'+esc(role.name)+'</b></label>').join(""):'<div class="friends-empty">Сначала создай пользовательскую роль во вкладке «Роли».</div>';
+ showModal("Роли участника",'<p class="muted">Дополнительные роли для '+esc(targetName)+'.</p><div class="settings-card">'+choices+'</div><div class="settings-save-row"><button class="secondary" type="button" onclick="closeModal()">Отмена</button><button class="primary" id="saveMemberCustomRoles" '+(!roles.length?"disabled":"")+'>Сохранить</button></div>',true);
+ $("saveMemberCustomRoles").onclick=async()=>{
+  const role_ids=Array.from($("modalBody").querySelectorAll("[data-custom-role-choice]:checked")).map(input=>Number(input.value));
+  try{
+   await api("/api/servers/"+serverId+"/members/"+targetId+"/roles",{method:"PUT",body:JSON.stringify({role_ids})});
+   closeModal();await openServer(serverId);await openServerSettings("members");toast("Роли участника обновлены");
+  }catch(error){toast(error.message,true);}
+ };
+}
 function renderServerSettingsTab(tab){
  serverSettingsTab=tab;const data=serverSettingsCache;if(!data)return;
  const actor=currentServer?.server?.role||data.role||"member";
@@ -1306,12 +1336,14 @@ function renderServerSettingsTab(tab){
   body='<h2>Обзор сервера</h2><p class="muted">Название, описание и основные правила твоего сервера.</p><div class="settings-banner-preview" id="serverBannerPreview"><span class="muted" style="display:grid;place-items:center;height:100%">Баннер сервера</span></div><div class="settings-grid"><div class="settings-field"><label>Название сервера</label><input id="serverSettingName" maxlength="80" value="'+esc(data.name)+'"></div><div class="settings-field"><label>Иконка сервера</label><div class="settings-inline"><div class="avatar" id="serverSettingIcon">S</div><input id="serverSettingIconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><button class="secondary" type="button" id="removeServerIcon" '+(data.icon_url?"":"disabled")+'>Удалить иконку</button></div></div><div class="settings-field"><label>Описание</label><textarea id="serverSettingDescription" maxlength="300">'+esc(data.description||"")+'</textarea></div><div class="settings-field"><label>Баннер сервера</label><input id="serverSettingBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><button class="secondary" type="button" id="removeServerBanner" '+(data.banner_url?"":"disabled")+'>Удалить баннер</button></div><div class="settings-save-row"><button class="primary" id="saveServerOverview">Сохранить изменения</button></div>';
  }else if(tab==="roles"){
   const roleInfo=[
-   {key:"owner",name:"Владелец",desc:"Полный контроль над сервером, включая удаление и управление владельцем.",color:"#f0b232"},
-   {key:"admin",name:"Администратор",desc:"Управление сервером, каналами, участниками и настройками.",color:"#e879f9"},
-   {key:"moderator",name:"Модератор",desc:"Модерация участников и помощь в поддержании порядка.",color:"#56a7ff"},
-   {key:"member",name:"Участник",desc:"Обычный доступ к каналам и общению на сервере.",color:"#b5bac1"}
+   {key:"owner",name:"Владелец",desc:"Полный контроль над сервером.",color:"#f0b232"},
+   {key:"admin",name:"Администратор",desc:"Управление сервером и участниками.",color:"#e879f9"},
+   {key:"moderator",name:"Модератор",desc:"Модерация и поддержание порядка.",color:"#56a7ff"},
+   {key:"member",name:"Участник",desc:"Обычный доступ к общению.",color:"#b5bac1"}
   ];
-  body='<h2>Роли</h2><p class="muted">Роли определяют, какие действия доступны участникам сервера. Сейчас в Discored доступны системные роли; создание собственных ролей и тонкая настройка прав ещё не подключены.</p><div class="settings-card"><div class="settings-card-head"><b>Роли сервера</b><span class="muted">'+currentServer.members.length+' участников</span></div>'+roleInfo.map(role=>{const count=currentServer.members.filter(row=>row.role===role.key).length;return '<div class="settings-list-row"><span style="width:10px;height:10px;border-radius:50%;background:'+role.color+'"></span><div class="grow"><b>'+role.name+'</b><small>'+role.desc+'</small></div><b>'+count+'</b></div>';}).join("")+'</div><div class="settings-card"><b>Управление назначением ролей</b><p class="muted">Владелец может менять системные роли участников в разделе «Участники».</p><button class="primary" id="openMembersFromRoles">Открыть участников</button></div>';
+  const customRoles=currentServer.roles||[];
+  const customHtml=customRoles.map(role=>{const count=currentServer.members.filter(row=>(row.roles||[]).some(item=>Number(item.id)===Number(role.id))).length;return '<div class="settings-list-row"><span style="width:11px;height:11px;border-radius:50%;background:'+esc(role.color)+'"></span><div class="grow"><b>'+esc(role.name)+'</b><small>'+count+' участников'+(role.hoist?' · отдельная группа':'')+(role.mentionable?' · можно упоминать':'')+'</small></div><button data-edit-community-role="'+role.id+'">Изменить</button><button class="danger" data-delete-community-role="'+role.id+'">Удалить</button></div>';}).join("");
+  body='<h2>Роли</h2><p class="muted">Создавай собственные роли, назначай их участникам и используй в правах доступа к каналам.</p><div class="settings-save-row"><button class="primary" id="createCommunityRole">＋ Создать роль</button><button class="secondary" id="openMembersFromRoles">Назначить участникам</button></div><div class="settings-card"><div class="settings-card-head"><b>Пользовательские роли · '+customRoles.length+'/100</b><span class="muted">'+currentServer.members.length+' участников</span></div>'+(customHtml||'<div class="friends-empty">Пользовательских ролей пока нет. Создай первую роль.</div>')+'</div><div class="settings-card"><b>Системные роли</b>'+roleInfo.map(role=>'<div class="settings-list-row"><span style="width:10px;height:10px;border-radius:50%;background:'+role.color+'"></span><div class="grow"><b>'+role.name+'</b><small>'+role.desc+'</small></div><span class="muted">'+currentServer.members.filter(row=>row.role===role.key).length+'</span></div>').join("")+'</div><p class="muted">Права пользовательских ролей настраиваются в настройках конкретного канала: выбери роль и разреши или запрети просмотр, отправку сообщений, вложения, реакции и другие действия.</p>';
  }else if(tab==="safety"){
   body='<h2>Настройки безопасности</h2><p class="muted">Контролируй требования к новым аккаунтам и права участников на создание приглашений.</p><div class="settings-card"><div class="settings-field"><label>Уровень проверки аккаунта</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">Низкий — аккаунт старше 10 минут</option><option value="medium">Средний — аккаунт старше 1 часа</option><option value="high">Высокий — аккаунт старше 24 часов</option></select><small class="muted">Проверяется возраст аккаунта Discored. Проверка электронной почты и телефона пока не подключена.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select><small class="muted">Значение по умолчанию для новых участников.</small></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox"> Участники могут создавать приглашения</label><div class="settings-save-row"><button class="primary" id="saveServerSafety">Сохранить изменения</button></div></div><div class="settings-card"><b>Защита сообщества</b><p class="muted">Автоматическое обнаружение рейдов, фильтр нежелательных сообщений и проверка правил пока не реализованы. Этот экран не включает фиктивные переключатели.</p></div>';
  }else if(tab==="bans"){
@@ -1335,7 +1367,10 @@ function renderServerSettingsTab(tab){
    const role=controllable?'<select class="role-select" data-settings-role="'+row.user.id+'"><option value="member" '+(row.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(row.role==="moderator"?"selected":"")+'>Модератор</option><option value="admin" '+(row.role==="admin"?"selected":"")+'>Администратор</option></select>':'<span class="muted">'+(row.role==="owner"?"Владелец":row.role==="admin"?"Администратор":row.role==="moderator"?"Модератор":"Участник")+'</span>';
    const power={member:1,moderator:2,admin:3,owner:4};
    const canKick=["owner","admin","moderator"].includes(actor)&&row.role!=="owner"&&row.user.id!==me.id&&power[actor]>power[row.role];
-   return '<div class="settings-list-row"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="grow"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+'</small></div>'+role+(canKick?'<button class="danger" data-settings-kick="'+row.user.id+'">Исключить</button>':'')+'</div>';
+   const canAssignCustom=["owner","admin"].includes(actor)&&row.role!=="owner"&&row.user.id!==me.id&&(currentServer.roles||[]).length>0;
+   const customLabels=(row.roles||[]).map(item=>item.name).join(" · ");
+   const assignButton=canAssignCustom?'<button data-member-custom-roles="'+row.user.id+'" data-member-custom-name="'+esc(row.user.display_name)+'">Доп. роли</button>':"";
+   return '<div class="settings-list-row"><div class="avatar">'+esc(initial(row.user.display_name))+'</div><div class="grow"><b>'+esc(row.user.display_name)+'</b><small>@'+esc(row.user.username)+(customLabels?' · '+esc(customLabels):'')+'</small></div>'+role+assignButton+(canKick?'<button class="danger" data-settings-kick="'+row.user.id+'">Исключить</button>':'')+'</div>';
   }).join("");
  }else if(tab==="invites"){
   const link=location.origin+"/?invite="+encodeURIComponent(data.invite_code);
@@ -1375,7 +1410,18 @@ function renderServerSettingsTab(tab){
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
  }else if(tab==="roles"){
+  $("createCommunityRole").onclick=()=>openCommunityRoleEditor();
   $("openMembersFromRoles").onclick=()=>renderServerSettingsTab("members");
+  $("settingsContent").querySelectorAll("[data-edit-community-role]").forEach(button=>button.onclick=()=>{
+   const role=(currentServer.roles||[]).find(item=>Number(item.id)===Number(button.dataset.editCommunityRole));
+   if(role)openCommunityRoleEditor(role);
+  });
+  $("settingsContent").querySelectorAll("[data-delete-community-role]").forEach(button=>button.onclick=async()=>{
+   const role=(currentServer.roles||[]).find(item=>Number(item.id)===Number(button.dataset.deleteCommunityRole));
+   if(!role||!await confirmAction("Удалить роль?","Роль «"+role.name+"» будет снята со всех участников, а её права каналов удалены.","Удалить роль"))return;
+   try{await api("/api/servers/"+data.id+"/roles/"+role.id,{method:"DELETE"});await openServer(data.id);await openServerSettings("roles");toast("Роль удалена");}
+   catch(error){toast(error.message,true);}
+  });
  }else if(tab==="safety"){
   $("serverVerification").value=data.verification_level||"none";
   $("serverNotifications").value=data.default_notifications||"all";
@@ -1433,6 +1479,7 @@ function renderServerSettingsTab(tab){
   });
   $("settingsContent").querySelectorAll("[data-edit-channel]").forEach(button=>button.onclick=()=>{const id=Number(button.dataset.editChannel);closeModal();openChannelSettings(id);});
  }else if(tab==="members"){
+  $("settingsContent").querySelectorAll("[data-member-custom-roles]").forEach(button=>button.onclick=()=>openMemberCustomRoles(Number(button.dataset.memberCustomRoles),button.dataset.memberCustomName));
   $("settingsContent").querySelectorAll("[data-settings-role]").forEach(control=>control.onchange=async()=>{
    try{await api("/api/servers/"+data.id+"/members/"+control.dataset.settingsRole+"?role="+encodeURIComponent(control.value),{method:"PATCH"});await openServer(data.id);await openServerSettings("members");toast("Роль изменена");}
    catch(e){toast(e.message,true);await openServerSettings("members");}
