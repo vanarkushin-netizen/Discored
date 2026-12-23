@@ -719,7 +719,7 @@ async function openServer(id){
   $("sideTitleButton").onclick=showServerMenu;$("serverMenuButton").onclick=showServerMenu;$("serverMenuButton").classList.remove("hidden");
   $("channelLabel").textContent="КАНАЛЫ СЕРВЕРА";renderServerChannels();refreshUnreadBadges();
   $("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.toggle("active",Number(b.dataset.server)===id));
-  $("inviteButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role)&&currentServer.server.allow_member_invites===false);$("membersButton").classList.remove("hidden");
+  $("inviteButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role)&&currentServer.server.allow_member_invites===false);$("membersButton").classList.remove("hidden");$("membersButton").onclick=()=> $("membersPanel").classList.toggle("hidden");$("membersButton").title="Участники";$("membersButton").innerHTML=svgIcon("users",18);
   $("settingsButton").classList.toggle("hidden",!["owner","admin"].includes(currentServer.server.role));
   $("eventsButton").classList.remove("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
   renderMembers(currentServer.members);
