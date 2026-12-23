@@ -439,7 +439,7 @@ async function api(path, options={}) {
  const headers = {"Content-Type":"application/json",...(options.headers||{})};
  if(token) headers.Authorization = "Bearer " + token;
  const response = await fetch(API + path, {...options,headers});
- let data={};try{data=await response.json()}catch{}
+ let data={};try{data=await response.json()}catch(error){}
  if(!response.ok) throw new Error(data.detail || "Ошибка сервера ("+response.status+")");
  return data;
 }
@@ -703,7 +703,7 @@ function connectSocket(channelId){
  if(!token)return;
  const proto=location.protocol==="https:"?"wss:":"ws:";
  socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channelId+"?token="+encodeURIComponent(token));
- socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node)node.textContent=packet.message.content;}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch{}};
+ socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node)node.textContent=packet.message.content;}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch(error){}};
  socket.onclose=()=>{};
 }
 async function fetchAttachmentBlob(item){
@@ -736,7 +736,7 @@ async function uploadAndSendAttachments(){
    if(file.size>5*1024*1024)throw new Error(file.name+": максимум 5 МБ");
    const form=new FormData();form.append("file",file);
    const response=await fetch(API+"/api/channels/"+channelId+"/uploads",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
-   let data={};try{data=await response.json();}catch{}
+   const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.detail||"Не удалось загрузить "+file.name);
    ids.push(data.id);
   }
@@ -839,7 +839,7 @@ async function openCreatePoll(){
 }
 async function loadPollForMessage(messageId,container){
  try{const poll=await api("/api/messages/"+messageId+"/poll");renderPollCard(poll,container);}
- catch{}
+ catch(error){}
 }
 function renderPollCard(poll,container){
  if(!container||container.querySelector('[data-poll-card="'+poll.id+'"]'))return;
@@ -885,7 +885,7 @@ async function loadMessageReactions(id){
  try{const items=await api("/api/messages/"+id+"/reactions");const row=document.querySelector('[data-reactions="'+id+'"]');if(!row)return;
   row.innerHTML=items.map(x=>'<button class="reaction-chip '+(x.mine?'mine':'')+'" data-emoji="'+esc(x.emoji)+'">'+esc(x.emoji)+' '+x.count+'</button>').join("");
   row.querySelectorAll("[data-emoji]").forEach(b=>b.onclick=()=>toggleReaction(id,b.dataset.emoji));
- }catch{}
+ }catch(error){}
 }
 async function toggleReaction(id,emoji){try{await api("/api/messages/"+id+"/reactions",{method:"POST",body:JSON.stringify({emoji})});await loadMessageReactions(id);}catch(e){toast(e.message,true);}}
 async function reactToMessage(id){const emoji=prompt("Введи эмодзи для реакции:","👍");if(emoji?.trim())await toggleReaction(id,emoji.trim());}
@@ -912,7 +912,7 @@ function formatTime(value){const d=new Date(value);return Number.isNaN(d.getTime
 async function uploadImage(path,file){
  const form=new FormData();form.append("file",file);
  const response=await fetch(API+path,{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
- let data={};try{data=await response.json();}catch{}
+ let data={};try{data=await response.json();}catch(error){}
  if(!response.ok)throw new Error(data.detail||"Не удалось загрузить изображение");
  return data;
 }
@@ -1239,7 +1239,7 @@ async function loadProtectedImage(url,element){
   const objectUrl=URL.createObjectURL(blob);
   const img=document.createElement("img");img.src=objectUrl;img.alt="Изображение";
   element.replaceChildren(img);
- }catch{}
+ }catch(error){}
 }
 async function openServerSettings(tab="overview"){
  if(!currentServer)return;
@@ -1476,7 +1476,7 @@ async function openModerationLog(){
   const items=await api("/api/servers/"+currentServer.server.id+"/moderation");
   let bans=[];
   if(currentServer.server.role==="owner"||currentServer.server.role==="admin"){
-   try{bans=await api("/api/servers/"+currentServer.server.id+"/bans");}catch{}
+   try{bans=await api("/api/servers/"+currentServer.server.id+"/bans");}catch(error){}
   }
   const actionRows=items.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.action.toUpperCase())+' · '+esc(item.target.display_name)+'</b><small>'+esc(item.reason||"Причина не указана")+'</small><small>'+formatTime(item.created_at)+' · '+esc(item.actor?.display_name||"Система")+(item.expires_at?" · до "+formatTime(item.expires_at):"")+'</small></div></div>').join("");
   const banRows=bans.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.user.display_name)+'</b><small>'+esc(item.reason||"Причина не указана")+'</small><small>'+(item.expires_at?"До "+formatTime(item.expires_at):"Без срока")+'</small></div><button class="danger" data-unban-user="'+item.user.id+'">Разбанить</button></div>').join("");
@@ -1550,7 +1550,7 @@ async function refreshUnreadBadges(){
  try{
   const unread=await api("/api/me/unread"),ids=new Set(unread.map(item=>Number(item.channel_id)));
   document.querySelectorAll("[data-unread-channel]").forEach(dot=>dot.classList.toggle("hidden",!ids.has(Number(dot.dataset.unreadChannel))));
- }catch{}
+ }catch(error){}
 }
 async function refreshNotificationBadge(){
  try{
@@ -1562,10 +1562,10 @@ async function refreshNotificationBadge(){
    if(!badge){badge=document.createElement("span");badge.className="toolbar-count";button.append(badge);}
    badge.textContent=count>99?"99+":String(count);
   }else if(badge)badge.remove();
- }catch{}
+ }catch(error){}
 }
 async function sendPresenceHeartbeat(){
- try{await api("/api/presence/heartbeat");}catch{}
+ try{await api("/api/presence/heartbeat");}catch(error){}
 }
 async function refreshOnlineFriends(){
  try{
@@ -1576,9 +1576,9 @@ async function refreshOnlineFriends(){
    renderActiveFriends();
   }
   if(currentServer?.server?.id){
-   try{currentServer=await api("/api/servers/"+currentServer.server.id);renderMembers(currentServer.members);}catch{}
+   try{currentServer=await api("/api/servers/"+currentServer.server.id);renderMembers(currentServer.members);}catch(error){}
   }
- }catch{}
+ }catch(error){}
 }
 function startPresence(){
  if(window.presenceTimer)clearInterval(window.presenceTimer);
@@ -1670,7 +1670,7 @@ async function openDM(id){
   $("dmEmojiButton").onclick=()=>openEmojiPicker("messageInput");
   $("dmFileInput").onchange=uploadAndSendDMAttachments;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
   const items=await api("/api/dms/"+id);items.forEach(addDMMessage);scrollMessages();
-  window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch{}},3000);
+  window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch(error){}},3000);
  }catch(e){toast(e.message,true);}
 }
 function addDMMessage(item){
@@ -1688,7 +1688,7 @@ async function uploadAndSendDMAttachments(){
    if(file.size>5*1024*1024)throw new Error(file.name+": максимум 5 МБ");
    const form=new FormData();form.append("file",file);
    const response=await fetch(API+"/api/dms/"+otherId+"/uploads",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
-   let data={};try{data=await response.json();}catch{}
+   let data={};try{data=await response.json();}catch(error){}
    if(!response.ok)throw new Error(data.detail||"Не удалось загрузить "+file.name);
    ids.push(data.id);
   }
@@ -1717,12 +1717,12 @@ async function sendDM(event){
 async function uploadProfileFile(path,file){
  const form=new FormData();form.append("file",file);
  const response=await fetch(API+path,{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
- let data={};try{data=await response.json();}catch{}
+ let data={};try{data=await response.json();}catch(error){}
  if(!response.ok)throw new Error(data.detail||"Не удалось загрузить изображение");
  return data;
 }
 async function editProfile(){
- let banner=null;try{banner=await api("/api/me/banner");}catch{}
+ let banner=null;try{banner=await api("/api/me/banner");}catch(error){}
  showModal("Мой профиль",'<div class="field"><label>Отображаемое имя</label><input id="profileName" maxlength="40" value="'+esc(me.display_name)+'"></div><div class="field"><label>О себе</label><textarea id="profileBio" maxlength="240">'+esc(me.bio||"")+'</textarea></div><div class="field"><label>Статус</label><input id="profileStatus" maxlength="80" value="'+esc(me.status||"В сети")+'"></div><div class="field"><label>Ссылка на аватар (необязательно)</label><input id="profileAvatar" maxlength="500" value="'+esc(me.avatar_url||"")+'" placeholder="https://..."></div><div class="field"><label>Загрузить аватар</label><input id="profileAvatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="field"><label>Баннер профиля</label><input id="profileBannerFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div>'+(banner?.url?'<p class="muted">Баннер уже загружен. Новый файл заменит его.</p>':'')+'<p class="muted">Изображения до 5 МБ. Поддерживаются PNG, JPG, GIF и WEBP.</p><div class="modal-actions"><button class="secondary" onclick="closeModal()">Отмена</button><button class="primary" id="saveProfile">Сохранить</button></div>');
  $("saveProfile").onclick=async()=>{
   const button=$("saveProfile");button.disabled=true;
