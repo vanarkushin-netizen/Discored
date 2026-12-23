@@ -1487,6 +1487,14 @@ def join_server(invite_code: str, accept_rules: bool = Query(False), db: Session
         if advanced["welcome_enabled"]:
             welcome_text = str(advanced["welcome_message"]).replace("{user}", user.display_name).replace("{server}", community.name)
             notify_user(db, user.id, "welcome", "Добро пожаловать на сервер", welcome_text[:300], f"/?server={community.id}")
+            welcome_channel_id = int(advanced.get("welcome_channel_id") or 0)
+            welcome_channel = db.get(Channel, welcome_channel_id) if welcome_channel_id else None
+            if welcome_channel and welcome_channel.community_id == community.id and welcome_channel.channel_type in ("text", "forum"):
+                db.add(Message(
+                    channel_id=welcome_channel.id,
+                    author_id=community.owner_id,
+                    content=welcome_text[:2000],
+                ))
         db.commit()
     return {"ok": True, "server_id": community.id, "already_member": bool(existing)}
 
