@@ -634,7 +634,7 @@ class ServerBoost(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
-    source: Mapped[str] = mapped_column(String(12), default="orbs")
+    source: Mapped[str] = mapped_column(String(12), default="nitro")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -4862,6 +4862,7 @@ def discover_servers(
             .where(
                 Membership.community_id == community.id,
                 UserPresence.last_seen >= now_epoch - 180,
+                UserPresence.presence_status != "invisible",
             )
         ) or 0
         settings = db.get(CommunitySettings, community.id)
