@@ -571,7 +571,7 @@ class Notification(Base):
 class UserWallet(Base):
     __tablename__ = "discored_user_wallets"
     user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
-    balance: Mapped[int] = mapped_column(Integer, default=500)
+    balance: Mapped[int] = mapped_column(Integer, default=0)
     daily_claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -864,13 +864,8 @@ def ensure_shop_catalog(db: Session) -> None:
 def ensure_user_wallet(db: Session, user_id: int) -> UserWallet:
     wallet = db.get(UserWallet, user_id)
     if wallet is None:
-        wallet = UserWallet(user_id=user_id, balance=500)
+        wallet = UserWallet(user_id=user_id, balance=0)
         db.add(wallet)
-        db.flush()
-        db.add(OrbsTransaction(
-            user_id=user_id, amount=500, balance_after=500,
-            kind="welcome", description="Стартовый баланс Discored",
-        ))
         db.flush()
     return wallet
 
@@ -930,19 +925,11 @@ def store_snapshot(db: Session, user: User) -> dict:
     loadout = db.get(UserCosmeticLoadout, user.id)
     equipped = {kind: getattr(loadout, kind) for kind in ("avatar_decoration", "profile_frame", "profile_effect", "nameplate")}
     subscription = active_nitro(db, user.id)
-    now = datetime.now(timezone.utc)
-    last = wallet.daily_claimed_at
-    if last and last.tzinfo is None:
-        last = last.replace(tzinfo=timezone.utc)
-    daily_ready = not last or (now - last).total_seconds() >= 86400
     items = db.scalars(select(CosmeticItem).where(CosmeticItem.active == True).order_by(CosmeticItem.kind, CosmeticItem.price)).all()
     transaction_rows = db.scalars(select(OrbsTransaction).where(OrbsTransaction.user_id == user.id).order_by(desc(OrbsTransaction.created_at)).limit(20)).all()
     nitro_expiry = subscription.expires_at.isoformat() if subscription else None
     return {
         "balance": wallet.balance,
-        "daily_ready": daily_ready,
-        "daily_next_at": (last + timedelta(hours=24)).isoformat() if last and not daily_ready else None,
-        "daily_reward": 100,
         "nitro": {"active": bool(subscription), "plan": subscription.plan if subscription else None, "expires_at": nitro_expiry},
         "cosmetics": user_cosmetics_payload(db, user.id),
         "items": [{
@@ -1679,23 +1666,6 @@ def get_my_economy(db: Session = Depends(get_db), user: User = Depends(current_u
     }
 
 
-@app.post("/api/shop/daily")
-def claim_daily_orbs(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    wallet = ensure_user_wallet(db, user.id)
-    now = datetime.now(timezone.utc)
-    last = wallet.daily_claimed_at
-    if last and last.tzinfo is None:
-        last = last.replace(tzinfo=timezone.utc)
-    if last and (now - last).total_seconds() < 86400:
-        remaining = max(1, int(86400 - (now - last).total_seconds()))
-        raise HTTPException(status_code=429, detail=f"Ежедневные орбсы уже получены. Попробуй снова через {remaining // 3600} ч {(remaining % 3600) // 60} мин.")
-    wallet.balance += 100
-    wallet.daily_claimed_at = now
-    wallet_transaction(db, user.id, 100, wallet.balance, "daily", "Ежедневная награда")
-    db.commit()
-    return {"ok": True, "reward": 100, "balance": wallet.balance}
-
-
 @app.post("/api/shop/items/{item_slug}/purchase")
 def purchase_cosmetic(item_slug: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     ensure_shop_catalog(db)
@@ -1766,43 +1736,6 @@ def equip_cosmetic(body: dict, db: Session = Depends(get_db), user: User = Depen
     loadout.updated_at = datetime.now(timezone.utc)
     db.commit()
     return {"ok": True, "cosmetics": user_cosmetics_payload(db, user.id)}
-
-
-NITRO_PLANS = {"basic": {"price": 2200, "title": "Nitro Basic"}, "plus": {"price": 3800, "title": "Nitro"}}
-
-
-@app.post("/api/nitro/subscribe")
-def subscribe_nitro(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    plan = str(body.get("plan") or "").lower()
-    if plan not in NITRO_PLANS:
-        raise HTTPException(status_code=422, detail="Выбери Nitro Basic или Nitro")
-    wallet = ensure_user_wallet(db, user.id)
-    price = NITRO_PLANS[plan]["price"]
-    if wallet.balance < price:
-        raise HTTPException(status_code=400, detail="Недостаточно орбсов для Nitro")
-    now = datetime.now(timezone.utc)
-    existing = db.get(NitroSubscription, user.id)
-    current_expiry = existing.expires_at if existing else now
-    if current_expiry.tzinfo is None:
-        current_expiry = current_expiry.replace(tzinfo=timezone.utc)
-    start = current_expiry if current_expiry > now else now
-    expires = start + timedelta(days=30)
-    wallet.balance -= price
-    if existing:
-        existing.plan = plan
-        existing.expires_at = expires
-        existing.purchased_at = now
-    else:
-        db.add(NitroSubscription(user_id=user.id, plan=plan, expires_at=expires, purchased_at=now))
-    if plan != "plus":
-        db.query(ServerBoost).filter(ServerBoost.user_id == user.id, ServerBoost.source == "nitro").delete(synchronize_session=False)
-    else:
-        nitro_boosts = db.scalars(select(ServerBoost).where(ServerBoost.user_id == user.id, ServerBoost.source == "nitro")).all()
-        for boost in nitro_boosts:
-            boost.expires_at = expires
-    wallet_transaction(db, user.id, -price, wallet.balance, "nitro", f"{NITRO_PLANS[plan]['title']} на 30 дней")
-    db.commit()
-    return {"ok": True, "balance": wallet.balance, "plan": plan, "expires_at": expires.isoformat()}
 
 
 
@@ -2075,7 +2008,7 @@ def boost_server(community_id: int, body: dict, db: Session = Depends(get_db), u
             raise HTTPException(status_code=409, detail="Ты уже поддерживаешь этот сервер")
         db.delete(existing)
         db.flush()
-    source = str(body.get("source") or "orbs").lower()
+    source = str(body.get("source") or "").lower()
     if source == "nitro":
         subscription = active_nitro(db, user.id)
         if not subscription or subscription.plan != "plus":
@@ -2085,16 +2018,8 @@ def boost_server(community_id: int, body: dict, db: Session = Depends(get_db), u
         if len(used) >= 2:
             raise HTTPException(status_code=400, detail="Оба Nitro-буста уже используются")
         expires = subscription.expires_at
-    elif source == "orbs":
-        wallet = ensure_user_wallet(db, user.id)
-        price = 900
-        if wallet.balance < price:
-            raise HTTPException(status_code=400, detail="Для буста нужно 900 орбсов")
-        wallet.balance -= price
-        wallet_transaction(db, user.id, -price, wallet.balance, "boost", f"Буст сервера #{community_id} на 30 дней")
-        expires = now + timedelta(days=30)
     else:
-        raise HTTPException(status_code=422, detail="Неизвестный способ буста")
+        raise HTTPException(status_code=422, detail="Бусты нельзя покупать за Orbs. Используй слоты активного Nitro.")
     db.add(ServerBoost(community_id=community_id, user_id=user.id, source=source, expires_at=expires))
     db.commit()
     return server_boost_payload(db, community_id, user.id)
