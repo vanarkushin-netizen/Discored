@@ -492,6 +492,25 @@ class EventRSVP(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class CommunityWebhook(Base):
+    __tablename__ = "discored_community_webhooks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    creator_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebhookMessageMeta(Base):
+    __tablename__ = "discored_webhook_message_meta"
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), primary_key=True)
+    webhook_id: Mapped[int] = mapped_column(ForeignKey("discored_community_webhooks.id", ondelete="CASCADE"), index=True)
+    username: Mapped[str] = mapped_column(String(80))
+
+
 class Notification(Base):
     __tablename__ = "discored_notifications"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -953,12 +972,18 @@ def attachment_payload(item: Attachment) -> dict:
 
 def message_payload(message: Message, user: User, db: Optional[Session] = None) -> dict:
     attachments = []
+    author = user_payload(user, db)
     if db is not None:
         rows = db.scalars(select(Attachment).where(Attachment.message_id == message.id).order_by(Attachment.id)).all()
         attachments = [attachment_payload(item) for item in rows]
+        webhook_meta = db.get(WebhookMessageMeta, message.id)
+        if webhook_meta:
+            author = dict(author)
+            author["display_name"] = webhook_meta.username
+            author["is_webhook"] = True
     return {
         "id": message.id, "channel_id": message.channel_id, "content": message.content,
-        "created_at": message.created_at.isoformat(), "author": user_payload(user, db),
+        "created_at": message.created_at.isoformat(), "author": author,
         "attachments": attachments,
     }
 
@@ -1369,6 +1394,9 @@ SERVER_ADVANCED_DEFAULTS = {
     "welcome_screen_description": "",
     "moderation_log_enabled": True,
     "show_channel_topics": True,
+    # Discovery directory
+    "discoverable": False,
+    "discovery_category": "community",
 }
 
 SERVER_ADVANCED_RANGES = {
@@ -1396,6 +1424,7 @@ SERVER_ADVANCED_TEXT_LIMITS = {
 SERVER_ADVANCED_ENUMS = {
     "server_language": {"ru", "en", "fi"},
     "member_list_sort": {"activity", "name", "newest"},
+    "discovery_category": {"community", "gaming", "creators", "study", "support", "other"},
 }
 
 
@@ -2982,6 +3011,15 @@ class CommunityStickerUpdateBody(BaseModel):
     description: str = Field(default="", max_length=100)
 
 
+class WebhookCreateBody(BaseModel):
+    channel_id: int = Field(gt=0)
+    name: str = Field(min_length=2, max_length=80)
+
+
+class WebhookExecuteBody(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
 def community_emoji_payload(item: CommunityEmoji) -> dict:
     return {"id": item.id, "name": item.name, "url": f"/api/attachments/{item.attachment_id}"}
 
@@ -4522,6 +4560,229 @@ def set_server_nickname(community_id: int, target_user_id: int, body: NicknameBo
         db.add(ServerNickname(community_id=community_id, user_id=target_user_id, nickname=nickname))
     db.commit()
     return {"ok": True, "nickname": nickname or None}
+
+
+@app.get("/api/discovery/servers")
+def discover_servers(
+    q: str = Query(default="", max_length=60),
+    category: str = Query(default=""),
+    limit: int = Query(default=30, ge=1, le=60),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    allowed_categories = {"community", "gaming", "creators", "study", "support", "other"}
+    if category and category not in allowed_categories:
+        raise HTTPException(status_code=422, detail="Неизвестная категория каталога")
+    query = q.strip().casefold()
+    now_epoch = int(datetime.now(timezone.utc).timestamp())
+    communities = db.scalars(
+        select(Community).order_by(desc(Community.created_at)).limit(200)
+    ).all()
+    result = []
+    for community in communities:
+        advanced = load_server_advanced_settings(db, community.id)
+        if not advanced["discoverable"]:
+            continue
+        server_category = advanced["discovery_category"]
+        if category and server_category != category:
+            continue
+        searchable = (community.name + " " + (community.description or "")).casefold()
+        if query and query not in searchable:
+            continue
+        member_count = db.scalar(
+            select(func.count(Membership.id)).where(Membership.community_id == community.id)
+        ) or 0
+        online_count = db.scalar(
+            select(func.count(UserPresence.user_id))
+            .join(Membership, Membership.user_id == UserPresence.user_id)
+            .where(
+                Membership.community_id == community.id,
+                UserPresence.last_seen >= now_epoch - 180,
+            )
+        ) or 0
+        settings = db.get(CommunitySettings, community.id)
+        channels = db.scalars(
+            select(Channel).where(Channel.community_id == community.id).order_by(Channel.id).limit(4)
+        ).all()
+        is_member = db.scalar(
+            select(Membership.id).where(
+                Membership.community_id == community.id,
+                Membership.user_id == user.id,
+            )
+        ) is not None
+        result.append({
+            "id": community.id,
+            "name": community.name,
+            "description": community.description or "",
+            "invite_code": community.invite_code,
+            "category": server_category,
+            "member_count": int(member_count),
+            "online_count": int(online_count),
+            "is_member": is_member,
+            "icon_url": f"/api/attachments/{settings.icon_attachment_id}" if settings and settings.icon_attachment_id else None,
+            "channels": [{"name": item.name, "type": item.channel_type} for item in channels],
+            "created_at": community.created_at.isoformat(),
+        })
+    result.sort(key=lambda item: (item["member_count"], item["created_at"]), reverse=True)
+    return result[:limit]
+
+
+@app.get("/api/servers/{community_id}/webhooks")
+def list_server_webhooks(
+    community_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Вебхуками могут управлять только владелец и администраторы")
+    rows = db.scalars(
+        select(CommunityWebhook)
+        .where(CommunityWebhook.community_id == community_id)
+        .order_by(CommunityWebhook.created_at.desc())
+    ).all()
+    result = []
+    for item in rows:
+        channel = db.get(Channel, item.channel_id)
+        result.append({
+            "id": item.id,
+            "name": item.name,
+            "channel_id": item.channel_id,
+            "channel_name": channel.name if channel else "Удалённый канал",
+            "created_at": item.created_at.isoformat(),
+            "last_used_at": item.last_used_at.isoformat() if item.last_used_at else None,
+        })
+    return result
+
+
+@app.post("/api/servers/{community_id}/webhooks")
+def create_server_webhook(
+    community_id: int,
+    body: WebhookCreateBody,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Создавать вебхуки могут только владелец и администраторы")
+    channel = db.get(Channel, body.channel_id)
+    if not channel or channel.community_id != community_id or channel.channel_type != "text":
+        raise HTTPException(status_code=422, detail="Выбери текстовый канал этого сервера")
+    count = db.scalar(
+        select(func.count(CommunityWebhook.id)).where(CommunityWebhook.community_id == community_id)
+    ) or 0
+    if count >= 10:
+        raise HTTPException(status_code=400, detail="На одном сервере можно создать не более 10 вебхуков")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Укажи название вебхука")
+    token = secrets.token_urlsafe(32)
+    webhook = CommunityWebhook(
+        community_id=community_id,
+        channel_id=channel.id,
+        creator_id=user.id,
+        name=name,
+        token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+    )
+    db.add(webhook)
+    db.commit()
+    db.refresh(webhook)
+    return {
+        "id": webhook.id,
+        "name": webhook.name,
+        "channel_id": webhook.channel_id,
+        "token": token,
+        "execute_path": f"/api/webhooks/{webhook.id}/{token}",
+    }
+
+
+@app.post("/api/webhooks/{webhook_id}/rotate")
+def rotate_server_webhook(
+    webhook_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    webhook = db.get(CommunityWebhook, webhook_id)
+    if not webhook:
+        raise HTTPException(status_code=404, detail="Вебхук не найден")
+    membership = membership_for(db, webhook.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Управлять вебхуком могут только владелец и администраторы")
+    token = secrets.token_urlsafe(32)
+    webhook.token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    db.commit()
+    return {
+        "id": webhook.id,
+        "name": webhook.name,
+        "token": token,
+        "execute_path": f"/api/webhooks/{webhook.id}/{token}",
+    }
+
+
+@app.delete("/api/webhooks/{webhook_id}")
+def delete_server_webhook(
+    webhook_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    webhook = db.get(CommunityWebhook, webhook_id)
+    if not webhook:
+        raise HTTPException(status_code=404, detail="Вебхук не найден")
+    membership = membership_for(db, webhook.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять вебхуки могут только владелец и администраторы")
+    db.delete(webhook)
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/webhooks/{webhook_id}/{token}")
+async def execute_server_webhook(
+    webhook_id: int,
+    token: str,
+    body: WebhookExecuteBody,
+    db: Session = Depends(get_db),
+):
+    webhook = db.get(CommunityWebhook, webhook_id)
+    if not webhook:
+        raise HTTPException(status_code=404, detail="Вебхук не найден")
+    supplied_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(webhook.token_hash, supplied_hash):
+        raise HTTPException(status_code=401, detail="Неверный секрет вебхука")
+    channel = db.get(Channel, webhook.channel_id)
+    author = db.get(User, webhook.creator_id)
+    if not channel or not author:
+        raise HTTPException(status_code=410, detail="Канал или создатель вебхука больше недоступен")
+    membership = db.scalar(
+        select(Membership).where(
+            Membership.community_id == webhook.community_id,
+            Membership.user_id == author.id,
+        )
+    )
+    if not membership:
+        raise HTTPException(status_code=403, detail="Создатель вебхука больше не состоит на сервере")
+    content = body.content.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Пустое сообщение")
+    require_channel_permission(db, channel, author.id, "view_channel")
+    require_channel_permission(db, channel, author.id, "send_messages", "У создателя вебхука нет права отправлять сообщения в этот канал")
+    if is_user_timed_out(db, webhook.community_id, author.id):
+        raise HTTPException(status_code=403, detail="Создатель вебхука временно не может отправлять сообщения")
+    enforce_server_message_policy(db, channel, author, content)
+    message = Message(channel_id=channel.id, author_id=author.id, content=content)
+    db.add(message)
+    db.flush()
+    db.add(WebhookMessageMeta(message_id=message.id, webhook_id=webhook.id, username=webhook.name))
+    webhook.last_used_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(message)
+    payload = message_payload(message, author, db)
+    for client in list(channel_sockets.get(channel.id, set())):
+        try:
+            await client.send_json({"type": "message", "message": payload})
+        except Exception:
+            channel_sockets.get(channel.id, set()).discard(client)
+    return payload
 
 
 @app.get("/api/servers/{community_id}/events")
