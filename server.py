@@ -680,11 +680,22 @@ def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer), db
     return user
 
 
+def is_discored_admin(user: User) -> bool:
+    username = str(user.username or "").strip().casefold().lstrip("@")
+    return int(user.id) == 1 or username == "mrmanto"
+
+
+def require_discored_admin(user: User) -> None:
+    if not is_discored_admin(user):
+        raise HTTPException(status_code=403, detail="Нет доступа к панели администратора")
+
+
 def user_payload(user: User, db: Optional[Session] = None) -> dict:
     payload = {
         "id": user.id, "username": user.username, "display_name": user.display_name,
         "avatar_url": user.avatar_url, "bio": user.bio, "status": user.status,
         "created_at": user.created_at.isoformat() if user.created_at else None,
+        "is_discored_admin": is_discored_admin(user),
     }
     if db is not None:
         payload["cosmetics"] = user_cosmetics_payload(db, user.id)
@@ -1589,6 +1600,224 @@ def subscribe_nitro(body: dict, db: Session = Depends(get_db), user: User = Depe
     wallet_transaction(db, user.id, -price, wallet.balance, "nitro", f"{NITRO_PLANS[plan]['title']} на 30 дней")
     db.commit()
     return {"ok": True, "balance": wallet.balance, "plan": plan, "expires_at": expires.isoformat()}
+
+
+
+def admin_item_payload(item: CosmeticItem) -> dict:
+    return {
+        "slug": item.slug, "title": item.title, "description": item.description,
+        "kind": item.kind, "price": item.price, "rarity": item.rarity,
+        "style": item.style_key, "nitro_only": item.nitro_only, "active": item.active,
+    }
+
+
+def admin_user_payload(db: Session, user: User) -> dict:
+    wallet = db.get(UserWallet, user.id)
+    subscription = active_nitro(db, user.id)
+    return {
+        "id": user.id, "username": user.username, "display_name": user.display_name,
+        "balance": wallet.balance if wallet else 0,
+        "nitro": {"active": bool(subscription), "plan": subscription.plan if subscription else None,
+                  "expires_at": subscription.expires_at.isoformat() if subscription else None},
+    }
+
+
+def validate_admin_item(body: dict, existing: Optional[CosmeticItem] = None) -> dict:
+    kinds = {"avatar_decoration", "profile_frame", "profile_effect", "nameplate"}
+    rarities = {"common", "rare", "epic", "legendary"}
+    current = {
+        "title": existing.title if existing else "",
+        "description": existing.description if existing else "",
+        "kind": existing.kind if existing else "avatar_decoration",
+        "price": existing.price if existing else 0,
+        "rarity": existing.rarity if existing else "common",
+        "style": existing.style_key if existing else "aurora",
+        "nitro_only": existing.nitro_only if existing else False,
+        "active": existing.active if existing else True,
+    }
+    for key in current:
+        if key in body:
+            current[key] = body[key]
+    current["title"] = str(current["title"] or "").strip()
+    current["description"] = str(current["description"] or "").strip()
+    current["kind"] = str(current["kind"] or "")
+    current["rarity"] = str(current["rarity"] or "")
+    current["style"] = str(current["style"] or "").strip().lower()
+    if not current["title"] or len(current["title"]) > 80:
+        raise HTTPException(status_code=422, detail="Название предмета: от 1 до 80 символов")
+    if len(current["description"]) > 220:
+        raise HTTPException(status_code=422, detail="Описание не должно превышать 220 символов")
+    if current["kind"] not in kinds:
+        raise HTTPException(status_code=422, detail="Неизвестная категория предмета")
+    if current["rarity"] not in rarities:
+        raise HTTPException(status_code=422, detail="Неизвестная редкость предмета")
+    try:
+        current["price"] = int(current["price"])
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Цена должна быть целым числом")
+    if current["price"] < 0 or current["price"] > 10_000_000:
+        raise HTTPException(status_code=422, detail="Цена должна быть от 0 до 10 000 000 орбсов")
+    if not re.fullmatch(r"[a-z0-9_-]{2,24}", current["style"]):
+        raise HTTPException(status_code=422, detail="Стиль: 2–24 символа a-z, 0-9, _ или -")
+    current["nitro_only"] = bool(current["nitro_only"])
+    current["active"] = bool(current["active"])
+    return current
+
+
+@app.get("/api/admin/overview")
+def admin_overview(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    ensure_shop_catalog(db)
+    items = db.scalars(select(CosmeticItem).order_by(CosmeticItem.created_at.desc())).all()
+    users = db.scalars(select(User).order_by(User.id.desc()).limit(25)).all()
+    active_subscriptions = db.scalars(select(NitroSubscription)).all()
+    now = datetime.now(timezone.utc)
+    active_nitro_count = 0
+    for subscription in active_subscriptions:
+        expiry = subscription.expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if expiry > now:
+            active_nitro_count += 1
+    user_count = db.scalar(select(func.count(User.id))) or 0
+    item_count = len([item for item in items if item.active])
+    return {
+        "stats": {"users": user_count, "active_items": item_count, "total_items": len(items),
+                  "active_nitro": active_nitro_count},
+        "items": [admin_item_payload(item) for item in items],
+        "users": [admin_user_payload(db, row) for row in users],
+    }
+
+
+@app.get("/api/admin/users")
+def admin_search_users(query: str = Query(default="", max_length=80),
+                       db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    search = query.strip().lstrip("@")
+    statement = select(User).order_by(User.id.desc()).limit(50)
+    if search:
+        if search.isdigit():
+            statement = select(User).where(User.id == int(search)).limit(50)
+        else:
+            pattern = f"%{search}%"
+            statement = select(User).where(or_(User.username.ilike(pattern),
+                                               User.display_name.ilike(pattern))).order_by(User.id.desc()).limit(50)
+    rows = db.scalars(statement).all()
+    return {"users": [admin_user_payload(db, row) for row in rows]}
+
+
+@app.post("/api/admin/items")
+def admin_create_item(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    slug = str(body.get("slug") or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_-]{2,48}", slug):
+        raise HTTPException(status_code=422, detail="ID предмета: 2–48 символов a-z, 0-9, _ или -")
+    if db.get(CosmeticItem, slug):
+        raise HTTPException(status_code=409, detail="Предмет с таким ID уже существует")
+    values = validate_admin_item(body)
+    item = CosmeticItem(
+        slug=slug, title=values["title"], description=values["description"],
+        kind=values["kind"], price=values["price"], rarity=values["rarity"],
+        style_key=values["style"], nitro_only=values["nitro_only"], active=values["active"],
+    )
+    db.add(item)
+    db.commit()
+    return {"ok": True, "item": admin_item_payload(item)}
+
+
+@app.put("/api/admin/items/{item_slug}")
+def admin_update_item(item_slug: str, body: dict,
+                      db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    item = db.get(CosmeticItem, item_slug)
+    if not item:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    values = validate_admin_item(body, item)
+    item.title = values["title"]
+    item.description = values["description"]
+    item.kind = values["kind"]
+    item.price = values["price"]
+    item.rarity = values["rarity"]
+    item.style_key = values["style"]
+    item.nitro_only = values["nitro_only"]
+    item.active = values["active"]
+    db.commit()
+    return {"ok": True, "item": admin_item_payload(item)}
+
+
+@app.delete("/api/admin/items/{item_slug}")
+def admin_disable_item(item_slug: str, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)):
+    require_discored_admin(user)
+    item = db.get(CosmeticItem, item_slug)
+    if not item:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    item.active = False
+    db.commit()
+    return {"ok": True, "item": admin_item_payload(item)}
+
+
+@app.post("/api/admin/users/{target_user_id}/orbs")
+def admin_change_orbs(target_user_id: int, body: dict,
+                      db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    target = db.get(User, target_user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    try:
+        amount = int(body.get("amount"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Укажи целое число орбсов")
+    if amount == 0 or abs(amount) > 1_000_000:
+        raise HTTPException(status_code=422, detail="Изменение должно быть от 1 до 1 000 000 орбсов")
+    reason = str(body.get("reason") or "Изменение администратором").strip()[:100]
+    wallet = ensure_user_wallet(db, target.id)
+    if wallet.balance + amount < 0:
+        raise HTTPException(status_code=400, detail="Нельзя списать больше орбсов, чем есть на балансе")
+    wallet.balance += amount
+    wallet_transaction(db, target.id, amount, wallet.balance, "admin", f"Администратор: {reason}")
+    db.commit()
+    return {"ok": True, "user": admin_user_payload(db, target)}
+
+
+@app.post("/api/admin/users/{target_user_id}/nitro")
+def admin_set_nitro(target_user_id: int, body: dict,
+                    db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_discored_admin(user)
+    target = db.get(User, target_user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    plan = str(body.get("plan") or "").strip().lower()
+    existing = db.get(NitroSubscription, target.id)
+    if plan in ("none", "remove", "off"):
+        if existing:
+            db.delete(existing)
+        db.query(ServerBoost).filter(ServerBoost.user_id == target.id, ServerBoost.source == "nitro").delete(synchronize_session=False)
+        db.commit()
+        return {"ok": True, "user": admin_user_payload(db, target)}
+    if plan not in ("basic", "plus"):
+        raise HTTPException(status_code=422, detail="План должен быть basic, plus или none")
+    try:
+        days = int(body.get("days", 30))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Длительность должна быть числом дней")
+    if not 1 <= days <= 365:
+        raise HTTPException(status_code=422, detail="Длительность должна быть от 1 до 365 дней")
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=days)
+    if existing:
+        existing.plan = plan
+        existing.expires_at = expires
+        existing.purchased_at = now
+    else:
+        db.add(NitroSubscription(user_id=target.id, plan=plan, expires_at=expires, purchased_at=now))
+    if plan != "plus":
+        db.query(ServerBoost).filter(ServerBoost.user_id == target.id, ServerBoost.source == "nitro").delete(synchronize_session=False)
+    else:
+        for boost in db.scalars(select(ServerBoost).where(ServerBoost.user_id == target.id, ServerBoost.source == "nitro")).all():
+            boost.expires_at = expires
+    db.commit()
+    return {"ok": True, "user": admin_user_payload(db, target)}
 
 
 def server_boost_payload(db: Session, community_id: int, user_id: int) -> dict:
