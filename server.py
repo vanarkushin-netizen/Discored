@@ -4697,7 +4697,7 @@ async def create_channel_poll(channel_id: int, body: PollBody, db: Session = Dep
     options = [item.strip()[:100] for item in body.options if item.strip()]
     if len(options) < 2 or len(set(options)) != len(options):
         raise HTTPException(status_code=400, detail="Добавь от двух разных вариантов ответа")
-    text_message = Message(channel_id=channel_id, author_id=user.id, content="📊 ОПРОС: " + question)
+    text_message = Message(channel_id=channel_id, author_id=user.id, content="▥ ОПРОС: " + question)
     db.add(text_message)
     db.flush()
     expires = datetime.now(timezone.utc) + timedelta(hours=body.duration_hours)
