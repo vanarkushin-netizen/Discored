@@ -302,6 +302,50 @@ class ChannelSettings(Base):
     announcement: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class ForumChannelConfig(Base):
+    __tablename__ = "discored_forum_channel_config"
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), primary_key=True)
+    layout: Mapped[str] = mapped_column(String(12), default="list")
+    guidelines: Mapped[str] = mapped_column(String(1000), default="")
+    require_tag: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ForumTag(Base):
+    __tablename__ = "discored_forum_tags"
+    __table_args__ = (UniqueConstraint("channel_id", "name", name="uq_discored_forum_tag_name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(20))
+    emoji: Mapped[str] = mapped_column(String(8), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MessageForumTag(Base):
+    __tablename__ = "discored_message_forum_tags"
+    __table_args__ = (UniqueConstraint("message_id", "tag_id", name="uq_discored_message_forum_tag"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), index=True)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("discored_forum_tags.id", ondelete="CASCADE"), index=True)
+
+
+class AnnouncementFollow(Base):
+    __tablename__ = "discored_announcement_follows"
+    __table_args__ = (UniqueConstraint("source_channel_id", "follower_channel_id", name="uq_discored_announcement_follow"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    follower_channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class AnnouncementMirrorMeta(Base):
+    __tablename__ = "discored_announcement_mirror_meta"
+    message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), primary_key=True)
+    original_message_id: Mapped[int] = mapped_column(ForeignKey("discored_messages.id", ondelete="CASCADE"), index=True)
+    source_channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), index=True)
+
+
 class ChannelPermissionOverride(Base):
     __tablename__ = "discored_channel_permission_overrides"
     __table_args__ = (UniqueConstraint("channel_id", "target_type", "target_id", "permission", name="uq_discored_channel_permission"),)
@@ -973,6 +1017,9 @@ def attachment_payload(item: Attachment) -> dict:
 def message_payload(message: Message, user: User, db: Optional[Session] = None) -> dict:
     attachments = []
     author = user_payload(user, db)
+    forum_tags = []
+    is_announcement = False
+    is_announcement_mirror = False
     if db is not None:
         rows = db.scalars(select(Attachment).where(Attachment.message_id == message.id).order_by(Attachment.id)).all()
         attachments = [attachment_payload(item) for item in rows]
@@ -981,10 +1028,19 @@ def message_payload(message: Message, user: User, db: Optional[Session] = None) 
             author = dict(author)
             author["display_name"] = webhook_meta.username
             author["is_webhook"] = True
+        tag_rows = db.execute(
+            select(ForumTag).join(MessageForumTag, MessageForumTag.tag_id == ForumTag.id)
+            .where(MessageForumTag.message_id == message.id).order_by(ForumTag.position, ForumTag.id)
+        ).scalars().all()
+        forum_tags = [{"id": item.id, "name": item.name, "emoji": item.emoji} for item in tag_rows]
+        channel_settings = db.get(ChannelSettings, message.channel_id)
+        is_announcement = bool(channel_settings and channel_settings.announcement)
+        is_announcement_mirror = db.get(AnnouncementMirrorMeta, message.id) is not None
     return {
         "id": message.id, "channel_id": message.channel_id, "content": message.content,
         "created_at": message.created_at.isoformat(), "author": author,
-        "attachments": attachments,
+        "attachments": attachments, "forum_tags": forum_tags,
+        "is_announcement": is_announcement, "is_announcement_mirror": is_announcement_mirror,
     }
 
 
@@ -1296,6 +1352,22 @@ class ChannelBody(BaseModel):
 class MessageBody(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     attachment_ids: list[int] = Field(default_factory=list, max_length=5)
+    tag_ids: list[int] = Field(default_factory=list, max_length=5)
+
+
+class ForumConfigBody(BaseModel):
+    layout: str = Field(default="list", pattern=r"^(list|gallery)$")
+    guidelines: str = Field(default="", max_length=1000)
+    require_tag: bool = False
+
+
+class ForumTagBody(BaseModel):
+    name: str = Field(min_length=1, max_length=20)
+    emoji: str = Field(default="", max_length=8)
+
+
+class AnnouncementFollowBody(BaseModel):
+    follower_channel_id: int = Field(gt=0)
 
 
 class DMGroupCreateBody(BaseModel):
@@ -2966,6 +3038,15 @@ def delete_channel(channel_id: int, db: Session = Depends(get_db), user: User = 
     db.query(ChannelMute).filter(ChannelMute.channel_id == channel_id).delete(synchronize_session=False)
     db.query(ChannelReadState).filter(ChannelReadState.channel_id == channel_id).delete(synchronize_session=False)
     db.query(ChannelSettings).filter(ChannelSettings.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(ForumChannelConfig).filter(ForumChannelConfig.channel_id == channel_id).delete(synchronize_session=False)
+    forum_tag_ids = db.scalars(select(ForumTag.id).where(ForumTag.channel_id == channel_id)).all()
+    if forum_tag_ids:
+        db.query(MessageForumTag).filter(MessageForumTag.tag_id.in_(forum_tag_ids)).delete(synchronize_session=False)
+    db.query(ForumTag).filter(ForumTag.channel_id == channel_id).delete(synchronize_session=False)
+    db.query(AnnouncementFollow).filter(or_(
+        AnnouncementFollow.source_channel_id == channel_id,
+        AnnouncementFollow.follower_channel_id == channel_id,
+    )).delete(synchronize_session=False)
     db.query(ChannelCategoryLink).filter(ChannelCategoryLink.channel_id == channel_id).delete(synchronize_session=False)
     db.query(Attachment).filter(Attachment.channel_id == channel_id).delete(synchronize_session=False)
     db.query(Message).filter(Message.channel_id == channel_id).delete(synchronize_session=False)
@@ -3335,6 +3416,190 @@ def kick_server_member(community_id: int, target_user_id: int, db: Session = Dep
     return {"ok": True}
 
 
+@app.get("/api/channels/{channel_id}/forum-config")
+def get_forum_config(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_permission(db, channel, user.id, "view_channel")
+    config = db.get(ForumChannelConfig, channel_id)
+    return {
+        "layout": config.layout if config else "list",
+        "guidelines": config.guidelines if config else "",
+        "require_tag": config.require_tag if config else False,
+    }
+
+
+@app.patch("/api/channels/{channel_id}/forum-config")
+def update_forum_config(channel_id: int, body: ForumConfigBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_manager(db, channel, user)
+    config = db.get(ForumChannelConfig, channel_id)
+    if config is None:
+        config = ForumChannelConfig(channel_id=channel_id)
+        db.add(config)
+    config.layout = body.layout
+    config.guidelines = body.guidelines.strip()
+    config.require_tag = body.require_tag
+    db.commit()
+    return {"ok": True, "layout": config.layout, "guidelines": config.guidelines, "require_tag": config.require_tag}
+
+
+@app.get("/api/channels/{channel_id}/forum-tags")
+def list_forum_tags(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_permission(db, channel, user.id, "view_channel")
+    rows = db.scalars(select(ForumTag).where(ForumTag.channel_id == channel_id).order_by(ForumTag.position, ForumTag.id)).all()
+    return [{"id": item.id, "name": item.name, "emoji": item.emoji, "position": item.position} for item in rows]
+
+
+@app.post("/api/channels/{channel_id}/forum-tags")
+def create_forum_tag(channel_id: int, body: ForumTagBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_manager(db, channel, user)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Название тега не может быть пустым")
+    count = db.scalar(select(func.count(ForumTag.id)).where(ForumTag.channel_id == channel_id)) or 0
+    if count >= 20:
+        raise HTTPException(status_code=400, detail="В одном форуме может быть не более 20 тегов")
+    tag = ForumTag(channel_id=channel_id, name=name, emoji=body.emoji.strip(), position=int(count))
+    db.add(tag)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Тег с таким названием уже существует")
+    db.refresh(tag)
+    return {"id": tag.id, "name": tag.name, "emoji": tag.emoji, "position": tag.position}
+
+
+@app.patch("/api/channels/{channel_id}/forum-tags/{tag_id}")
+def update_forum_tag(channel_id: int, tag_id: int, body: ForumTagBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_manager(db, channel, user)
+    tag = db.get(ForumTag, tag_id)
+    if not tag or tag.channel_id != channel_id:
+        raise HTTPException(status_code=404, detail="Тег не найден")
+    tag.name = body.name.strip()
+    tag.emoji = body.emoji.strip()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Тег с таким названием уже существует")
+    return {"ok": True, "id": tag.id, "name": tag.name, "emoji": tag.emoji}
+
+
+@app.delete("/api/channels/{channel_id}/forum-tags/{tag_id}")
+def delete_forum_tag(channel_id: int, tag_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    channel = db.get(Channel, channel_id)
+    if not channel or channel.channel_type != "forum":
+        raise HTTPException(status_code=404, detail="Форумный канал не найден")
+    require_channel_manager(db, channel, user)
+    tag = db.get(ForumTag, tag_id)
+    if not tag or tag.channel_id != channel_id:
+        raise HTTPException(status_code=404, detail="Тег не найден")
+    db.query(MessageForumTag).filter(MessageForumTag.tag_id == tag_id).delete(synchronize_session=False)
+    db.delete(tag)
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/channels/{channel_id}/announcement-follows")
+def list_announcement_follows(channel_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    source = db.get(Channel, channel_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    require_channel_permission(db, source, user.id, "view_channel")
+    source_settings = db.get(ChannelSettings, channel_id)
+    if not source_settings or not source_settings.announcement:
+        raise HTTPException(status_code=400, detail="Этот канал не является каналом объявлений")
+    membership = membership_for(db, source.community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Список подписок доступен владельцу и администраторам")
+    follows = db.scalars(select(AnnouncementFollow).where(AnnouncementFollow.source_channel_id == channel_id)).all()
+    result = []
+    for follow in follows:
+        target = db.get(Channel, follow.follower_channel_id)
+        target_community = db.get(Community, target.community_id) if target else None
+        if target and target_community:
+            result.append({
+                "id": follow.id,
+                "channel_id": target.id,
+                "channel_name": target.name,
+                "server_id": target.community_id,
+                "server_name": target_community.name,
+            })
+    return result
+
+
+@app.post("/api/channels/{channel_id}/announcement-follows")
+def create_announcement_follow(channel_id: int, body: AnnouncementFollowBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    source = db.get(Channel, channel_id)
+    target = db.get(Channel, body.follower_channel_id)
+    if not source or not target:
+        raise HTTPException(status_code=404, detail="Исходный или целевой канал не найден")
+    if source.channel_type != "text" or target.channel_type != "text":
+        raise HTTPException(status_code=422, detail="Подписывать можно только текстовые каналы")
+    source_settings = db.get(ChannelSettings, source.id)
+    if not source_settings or not source_settings.announcement:
+        raise HTTPException(status_code=400, detail="Сначала включи режим канала объявлений")
+    membership_for(db, source.community_id, user.id)
+    target_membership = membership_for(db, target.community_id, user.id)
+    if not can_manage(target_membership):
+        raise HTTPException(status_code=403, detail="Управлять подпиской может владелец или администратор целевого сервера")
+    if source.id == target.id:
+        raise HTTPException(status_code=400, detail="Нельзя подписать канал на самого себя")
+    target_settings = db.get(ChannelSettings, target.id)
+    if target_settings and target_settings.announcement:
+        raise HTTPException(status_code=400, detail="Нельзя использовать другой канал объявлений как цель подписки")
+    existing = db.scalar(select(AnnouncementFollow).where(
+        AnnouncementFollow.source_channel_id == source.id,
+        AnnouncementFollow.follower_channel_id == target.id,
+    ))
+    if existing:
+        raise HTTPException(status_code=409, detail="Этот канал уже подписан на объявления")
+    follow = AnnouncementFollow(source_channel_id=source.id, follower_channel_id=target.id, created_by=user.id)
+    db.add(follow)
+    db.commit()
+    db.refresh(follow)
+    return {"id": follow.id, "channel_id": target.id, "channel_name": target.name, "server_id": target.community_id, "server_name": db.get(Community, target.community_id).name}
+
+
+@app.delete("/api/channels/{channel_id}/announcement-follows/{follow_id}")
+def delete_announcement_follow(channel_id: int, follow_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    follow = db.get(AnnouncementFollow, follow_id)
+    if not follow or follow.source_channel_id != channel_id:
+        raise HTTPException(status_code=404, detail="Подписка не найдена")
+    source = db.get(Channel, follow.source_channel_id)
+    target = db.get(Channel, follow.follower_channel_id)
+    allowed = False
+    if source:
+        source_membership = db.scalar(select(Membership).where(
+            Membership.community_id == source.community_id, Membership.user_id == user.id
+        ))
+        allowed = bool(source_membership and can_manage(source_membership))
+    if not allowed and target:
+        target_membership = db.scalar(select(Membership).where(
+            Membership.community_id == target.community_id, Membership.user_id == user.id
+        ))
+        allowed = bool(target_membership and can_manage(target_membership))
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Нет прав для удаления этой подписки")
+    db.delete(follow)
+    db.commit()
+    return {"ok": True}
+
+
 @app.get("/api/channels/{channel_id}/messages")
 def channel_messages(channel_id: int, before: Optional[int] = None, limit: int = 60,
                      db: Session = Depends(get_db), user: User = Depends(current_user)):
@@ -3459,6 +3724,23 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
+    if channel.channel_type != "forum" and body.tag_ids:
+        raise HTTPException(status_code=400, detail="Теги можно выбирать только в форумном канале")
+    if len(set(body.tag_ids)) != len(body.tag_ids):
+        raise HTTPException(status_code=400, detail="Повторяющиеся теги")
+    if body.tag_ids:
+        selected_tags = db.scalars(select(ForumTag).where(
+            ForumTag.channel_id == channel_id,
+            ForumTag.id.in_(body.tag_ids),
+        )).all()
+        if len(selected_tags) != len(body.tag_ids):
+            raise HTTPException(status_code=400, detail="Один из тегов не принадлежит этому форуму")
+    else:
+        selected_tags = []
+    if channel.channel_type == "forum":
+        forum_config = db.get(ForumChannelConfig, channel_id)
+        if forum_config and forum_config.require_tag and not selected_tags:
+            raise HTTPException(status_code=400, detail="Перед публикацией выбери хотя бы один тег")
     enforce_server_message_policy(db, channel, user, content)
     advanced = load_server_advanced_settings(db, channel.community_id)
     membership = membership_for(db, channel.community_id, user.id)
@@ -3489,6 +3771,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
             channel_id=channel_id, parent_message_id=message.id,
             title=content[:100].strip() or "Обсуждение", created_by=user.id,
         ))
+        for tag in selected_tags:
+            db.add(MessageForumTag(message_id=message.id, tag_id=tag.id))
     for attachment in attachments:
         attachment.message_id = message.id
     db.commit()
@@ -3509,6 +3793,49 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
         if mentioned_users:
             db.commit()
     payload = message_payload(message, user, db)
+    source_channel_settings = db.get(ChannelSettings, channel_id)
+    if source_channel_settings and source_channel_settings.announcement and is_server_staff(membership):
+        follows = db.scalars(select(AnnouncementFollow).where(
+            AnnouncementFollow.source_channel_id == channel_id
+        )).all()
+        for follow in follows:
+            target_channel = db.get(Channel, follow.follower_channel_id)
+            if not target_channel:
+                continue
+            target_membership = db.scalar(select(Membership).where(
+                Membership.community_id == target_channel.community_id,
+                Membership.user_id == user.id,
+            ))
+            if not target_membership:
+                continue
+            mirror = Message(channel_id=target_channel.id, author_id=user.id, content=content)
+            db.add(mirror)
+            db.flush()
+            db.add(AnnouncementMirrorMeta(
+                message_id=mirror.id,
+                original_message_id=message.id,
+                source_channel_id=channel_id,
+            ))
+            source_attachments = db.scalars(select(Attachment).where(Attachment.message_id == message.id)).all()
+            for source_attachment in source_attachments:
+                db.add(Attachment(
+                    owner_id=user.id,
+                    channel_id=target_channel.id,
+                    message_id=mirror.id,
+                    purpose="channel",
+                    filename=source_attachment.filename,
+                    content_type=source_attachment.content_type,
+                    size=source_attachment.size,
+                    data=source_attachment.data,
+                ))
+            db.flush()
+            mirror_payload = message_payload(mirror, user, db)
+            for client in list(channel_sockets.get(target_channel.id, set())):
+                try:
+                    await client.send_json({"type": "message", "message": mirror_payload})
+                except Exception:
+                    channel_sockets.get(target_channel.id, set()).discard(client)
+        db.commit()
     for client in list(channel_sockets.get(channel_id, set())):
         try:
             await client.send_json({"type": "message", "message": payload})
