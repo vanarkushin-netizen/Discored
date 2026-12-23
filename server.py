@@ -1294,6 +1294,10 @@ def leave_server(community_id: int, db: Session = Depends(get_db), user: User = 
     membership = membership_for(db, community_id, user.id)
     if membership.role == "owner":
         raise HTTPException(status_code=400, detail="Владелец не может покинуть сервер. Передай владение или удали сервер.")
+    db.query(MembershipCommunityRole).filter(
+        MembershipCommunityRole.community_id == community_id,
+        MembershipCommunityRole.user_id == user.id,
+    ).delete(synchronize_session=False)
     db.delete(membership)
     db.commit()
     return {"ok": True}
@@ -1898,7 +1902,6 @@ def create_community_role(community_id: int, body: CommunityRoleBody, db: Sessio
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Укажи название роли")
-    count = db.scalar(select(CommunityRole.id).where(CommunityRole.community_id == community_id).limit(100))
     role_count = len(db.scalars(select(CommunityRole.id).where(CommunityRole.community_id == community_id)).all())
     if role_count >= 100:
         raise HTTPException(status_code=400, detail="На сервере уже создано максимальное количество ролей (100)")
@@ -2032,6 +2035,10 @@ def kick_server_member(community_id: int, target_user_id: int, db: Session = Dep
         raise HTTPException(status_code=403, detail="Недостаточно прав")
     if target.role == "owner" or target_user_id == user.id or power.get(actor.role, 0) <= power.get(target.role, 0):
         raise HTTPException(status_code=403, detail="Нельзя исключить этого участника")
+    db.query(MembershipCommunityRole).filter(
+        MembershipCommunityRole.community_id == community_id,
+        MembershipCommunityRole.user_id == target_user_id,
+    ).delete(synchronize_session=False)
     db.delete(target)
     db.commit()
     return {"ok": True}
@@ -2498,7 +2505,7 @@ def get_category_permissions(category_id: int, db: Session = Depends(get_db), us
             ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
             ("admin", "Администратор"), ("owner", "Владелец"),
         )] + [{"id": role.id, "name": role.name} for role in db.scalars(select(CommunityRole).where(
-            CommunityRole.community_id == channel.community_id
+            CommunityRole.community_id == category.community_id
         ).order_by(CommunityRole.position, CommunityRole.id)).all()],
         "members": [{
             "id": item.id, "name": item.display_name, "username": item.username
