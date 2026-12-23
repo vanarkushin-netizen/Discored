@@ -16,7 +16,7 @@ from jose import jwt, JWTError
 from pydantic import BaseModel, Field
 from sqlalchemy import (
     create_engine, String, Integer, DateTime, Boolean, Text, ForeignKey, LargeBinary,
-    UniqueConstraint, select, or_, desc, func
+    UniqueConstraint, select, or_, desc, func, inspect
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
@@ -180,6 +180,7 @@ class UserPresence(Base):
     __tablename__ = "discored_user_presence"
     user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
     last_seen: Mapped[int] = mapped_column(Integer, index=True, default=0)
+    presence_status: Mapped[str] = mapped_column(String(12), default="online")
 
 
 class UserSettings(Base):
@@ -639,6 +640,14 @@ class ServerBoost(Base):
 
 
 Base.metadata.create_all(bind=engine)
+
+# Additive migration for existing deployments that already have a presence table.
+with engine.begin() as connection:
+    presence_columns = {column["name"] for column in inspect(connection).get_columns("discored_user_presence")}
+    if "presence_status" not in presence_columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE discored_user_presence ADD COLUMN presence_status VARCHAR(12) NOT NULL DEFAULT 'online'"
+        )
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
 app.add_middleware(
@@ -2686,8 +2695,8 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
     ).all()
     member_ids = [member.id for member, _ in member_rows]
     presence_rows = db.scalars(select(UserPresence).where(UserPresence.user_id.in_(member_ids))).all() if member_ids else []
-    presence_by_user = {presence.user_id: presence.last_seen for presence in presence_rows}
-    presence_cutoff = int(datetime.now(timezone.utc).timestamp()) - 90
+    presence_by_user = {presence.user_id: presence for presence in presence_rows}
+    presence_cutoff = int(datetime.now(timezone.utc).timestamp()) - 180
     custom_roles = db.scalars(select(CommunityRole).where(
         CommunityRole.community_id == community_id
     ).order_by(CommunityRole.position, CommunityRole.id)).all()
@@ -2737,7 +2746,8 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "nickname": (db.scalar(select(ServerNickname.nickname).where(
                 ServerNickname.community_id == community_id, ServerNickname.user_id == member.id
             )) or member.display_name),
-            "online": presence_by_user.get(member.id, 0) >= presence_cutoff,
+            "online": bool(presence_by_user.get(member.id) and presence_by_user[member.id].last_seen >= presence_cutoff and presence_by_user[member.id].presence_status != "invisible"),
+            "presence_status": (presence_by_user[member.id].presence_status if presence_by_user.get(member.id) and presence_by_user[member.id].last_seen >= presence_cutoff else "offline"),
         } for member, role in member_rows],
     }
 
@@ -5351,16 +5361,35 @@ def mark_channel_read(channel_id: int, db: Session = Depends(get_db), user: User
     return {"ok": True, "last_read_message_id": latest}
 
 
+@app.patch("/api/presence/status")
+def update_presence_status(payload: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    status = str(payload.get("status", "")).strip().lower()
+    allowed_statuses = {"online", "idle", "dnd", "invisible"}
+    if status not in allowed_statuses:
+        raise HTTPException(status_code=400, detail="Неизвестный статус")
+    now = int(datetime.now(timezone.utc).timestamp())
+    presence = db.get(UserPresence, user.id)
+    if presence is None:
+        presence = UserPresence(user_id=user.id, last_seen=now, presence_status=status)
+        db.add(presence)
+    else:
+        presence.last_seen = now
+        presence.presence_status = status
+    db.commit()
+    return {"ok": True, "last_seen": now, "presence_status": presence.presence_status}
+
+
 @app.post("/api/presence/heartbeat")
 def presence_heartbeat(db: Session = Depends(get_db), user: User = Depends(current_user)):
     now = int(datetime.now(timezone.utc).timestamp())
     presence = db.get(UserPresence, user.id)
     if presence is None:
-        db.add(UserPresence(user_id=user.id, last_seen=now))
+        presence = UserPresence(user_id=user.id, last_seen=now, presence_status="online")
+        db.add(presence)
     else:
         presence.last_seen = now
     db.commit()
-    return {"ok": True, "last_seen": now}
+    return {"ok": True, "last_seen": now, "presence_status": presence.presence_status}
 
 
 @app.get("/api/presence/friends")
@@ -5374,16 +5403,17 @@ def online_friends(db: Session = Depends(get_db), user: User = Depends(current_u
     friend_ids = list(set(outgoing + incoming))
     if not friend_ids:
         return []
-    cutoff = int(datetime.now(timezone.utc).timestamp()) - 90
+    cutoff = int(datetime.now(timezone.utc).timestamp()) - 180
     rows = db.execute(
         select(User, UserPresence)
         .join(UserPresence, UserPresence.user_id == User.id)
-        .where(User.id.in_(friend_ids), UserPresence.last_seen >= cutoff)
+        .where(User.id.in_(friend_ids), UserPresence.last_seen >= cutoff, UserPresence.presence_status != "invisible")
         .order_by(desc(UserPresence.last_seen))
     ).all()
     return [{
         "user": user_payload(person, db),
         "last_seen": presence.last_seen,
+        "presence_status": presence.presence_status,
         "activity": person.status or "В сети",
     } for person, presence in rows]
 
