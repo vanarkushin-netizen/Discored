@@ -1345,7 +1345,8 @@ function renderServerSettingsTab(tab){
   const customHtml=customRoles.map(role=>{const count=currentServer.members.filter(row=>(row.roles||[]).some(item=>Number(item.id)===Number(role.id))).length;return '<div class="settings-list-row"><span style="width:11px;height:11px;border-radius:50%;background:'+esc(role.color)+'"></span><div class="grow"><b>'+esc(role.name)+'</b><small>'+count+' участников'+(role.hoist?' · отдельная группа':'')+(role.mentionable?' · можно упоминать':'')+'</small></div><button data-edit-community-role="'+role.id+'">Изменить</button><button class="danger" data-delete-community-role="'+role.id+'">Удалить</button></div>';}).join("");
   body='<h2>Роли</h2><p class="muted">Создавай собственные роли, назначай их участникам и используй в правах доступа к каналам.</p><div class="settings-save-row"><button class="primary" id="createCommunityRole">＋ Создать роль</button><button class="secondary" id="openMembersFromRoles">Назначить участникам</button></div><div class="settings-card"><div class="settings-card-head"><b>Пользовательские роли · '+customRoles.length+'/100</b><span class="muted">'+currentServer.members.length+' участников</span></div>'+(customHtml||'<div class="friends-empty">Пользовательских ролей пока нет. Создай первую роль.</div>')+'</div><div class="settings-card"><b>Системные роли</b>'+roleInfo.map(role=>'<div class="settings-list-row"><span style="width:10px;height:10px;border-radius:50%;background:'+role.color+'"></span><div class="grow"><b>'+role.name+'</b><small>'+role.desc+'</small></div><span class="muted">'+currentServer.members.filter(row=>row.role===role.key).length+'</span></div>').join("")+'</div><p class="muted">Права пользовательских ролей настраиваются в настройках конкретного канала: выбери роль и разреши или запрети просмотр, отправку сообщений, вложения, реакции и другие действия.</p>';
  }else if(tab==="safety"){
-  body='<h2>Настройки безопасности</h2><p class="muted">Контролируй требования к новым аккаунтам и права участников на создание приглашений.</p><div class="settings-card"><div class="settings-field"><label>Уровень проверки аккаунта</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">Низкий — аккаунт старше 10 минут</option><option value="medium">Средний — аккаунт старше 1 часа</option><option value="high">Высокий — аккаунт старше 24 часов</option></select><small class="muted">Проверяется возраст аккаунта Discored. Проверка электронной почты и телефона пока не подключена.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select><small class="muted">Значение по умолчанию для новых участников.</small></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox"> Участники могут создавать приглашения</label><div class="settings-save-row"><button class="primary" id="saveServerSafety">Сохранить изменения</button></div></div><div class="settings-card"><b>Защита сообщества</b><p class="muted">Автоматическое обнаружение рейдов, фильтр нежелательных сообщений и проверка правил пока не реализованы. Этот экран не включает фиктивные переключатели.</p></div>';
+  const canEditSafety=["owner","admin"].includes(actor);
+  body='<h2>Безопасность и AutoMod</h2><p class="muted">Настрой проверку новых аккаунтов и автоматическую фильтрацию сообщений. Правила применяются сервером при отправке сообщений.</p><div class="settings-card"><h3>Проверка участников</h3><div class="settings-field"><label>Уровень проверки аккаунта</label><select id="serverVerification"><option value="none">Без ограничений</option><option value="low">Низкий — аккаунт старше 10 минут</option><option value="medium">Средний — аккаунт старше 1 часа</option><option value="high">Высокий — аккаунт старше 24 часов</option></select><small class="muted">Проверяется возраст аккаунта Discored.</small></div><div class="settings-field"><label>Уведомления по умолчанию</label><select id="serverNotifications"><option value="all">Все сообщения</option><option value="mentions">Только упоминания</option></select></div><label class="settings-inline"><input id="serverAllowInvites" type="checkbox"> Участники могут создавать приглашения</label></div><div class="settings-card"><div class="settings-card-head"><h3>AutoMod — фильтры сообщений</h3><label class="settings-inline"><input id="autoModEnabled" type="checkbox"> Включить AutoMod</label></div><div class="settings-field"><label>Запрещённые слова</label><textarea id="autoModBlockedWords" maxlength="1000" placeholder="слово1, слово2, фраза"></textarea><small class="muted">Разделяй слова и фразы запятыми. Сообщение с совпадением не будет отправлено.</small></div><label class="settings-inline"><input id="autoModRepeat" type="checkbox"> Блокировать повторяющиеся сообщения</label><div class="settings-field"><label>Окно защиты от повторов (секунды)</label><input id="autoModRepeatWindow" type="number" min="2" max="120" value="10"></div><label class="settings-inline"><input id="autoModBlockInvites" type="checkbox"> Блокировать ссылки-приглашения</label><label class="settings-inline"><input id="autoModAllowExternal" type="checkbox"> Разрешить внешние ссылки</label><label class="settings-inline"><input id="autoModAllowEveryone" type="checkbox"> Разрешить @everyone и @here</label><div class="settings-field"><label>Максимум упоминаний в сообщении</label><input id="autoModMaxMentions" type="number" min="0" max="20" value="5"></div><div class="settings-field"><label>Ограничение для новых участников (минуты)</label><input id="autoModNewMember" type="number" min="0" max="1440" value="0"><small class="muted">0 — без дополнительной задержки.</small></div><div class="settings-field"><label>Максимальная длина сообщения</label><input id="autoModMaxLength" type="number" min="20" max="2000" value="2000"></div></div><div class="settings-card"><h3>Возможности участников</h3><label class="settings-inline"><input id="advAllowAttachments" type="checkbox"> Разрешить вложения</label><label class="settings-inline"><input id="advAllowReactions" type="checkbox"> Разрешить реакции</label><label class="settings-inline"><input id="advAllowPolls" type="checkbox"> Разрешить опросы</label><label class="settings-inline"><input id="advAllowThreads" type="checkbox"> Разрешить ветки сообщений</label><label class="settings-inline"><input id="advAllowEvents" type="checkbox"> Разрешить создание событий</label><label class="settings-inline"><input id="advAllowPinning" type="checkbox"> Разрешить участникам закреплять сообщения</label></div><div class="settings-save-row"><button class="primary" id="saveServerSafety" '+(canEditSafety?"":"disabled")+'>Сохранить настройки безопасности</button></div>'+(canEditSafety?"":'<p class="muted">Изменять настройки безопасности могут только владелец и администраторы сервера.</p>');
  }else if(tab==="bans"){
   body='<h2>Бан-лист</h2><p class="muted">Пользователи, которым запрещён доступ к этому серверу. Снять блокировку можно здесь.</p><div id="serverBansList"><div class="settings-card muted">Загрузка списка блокировок…</div></div>';
  }else if(tab==="audit"){
@@ -1426,6 +1427,23 @@ function renderServerSettingsTab(tab){
   $("serverVerification").value=data.verification_level||"none";
   $("serverNotifications").value=data.default_notifications||"all";
   $("serverAllowInvites").checked=!!data.allow_member_invites;
+  (async()=>{
+   const inputs={
+    auto_mod_enabled:"autoModEnabled",blocked_words:"autoModBlockedWords",repeat_message_protection:"autoModRepeat",
+    duplicate_window_seconds:"autoModRepeatWindow",block_invite_links:"autoModBlockInvites",
+    allow_external_links:"autoModAllowExternal",allow_everyone_mentions:"autoModAllowEveryone",
+    max_mentions_per_message:"autoModMaxMentions",new_member_restriction_minutes:"autoModNewMember",
+    max_message_length:"autoModMaxLength",allow_member_attachments:"advAllowAttachments",
+    allow_member_reactions:"advAllowReactions",allow_member_polls:"advAllowPolls",
+    allow_member_threads:"advAllowThreads",allow_member_events:"advAllowEvents",allow_member_pinning:"advAllowPinning"
+   };
+   try{
+    const result=await api("/api/servers/"+data.id+"/advanced-settings");
+    const values=result.settings||{};
+    Object.entries(inputs).forEach(([key,id])=>{const el=$(id);if(!el)return;const value=values[key];if(el.type==="checkbox")el.checked=!!value;else el.value=value??"";});
+    if(!["owner","admin"].includes(actor))Object.values(inputs).forEach(id=>{const el=$(id);if(el)el.disabled=true;});
+   }catch(error){toast(error.message,true);}
+  })();
   $("saveServerSafety").onclick=async()=>{
    const button=$("saveServerSafety");button.disabled=true;
    try{
@@ -1435,7 +1453,18 @@ function renderServerSettingsTab(tab){
      default_notifications:$("serverNotifications").value,
      allow_member_invites:$("serverAllowInvites").checked
     })});
-    await openServer(data.id);await openServerSettings("safety");toast("Настройки безопасности сохранены");
+    const settings={
+     auto_mod_enabled:$("autoModEnabled").checked,blocked_words:$("autoModBlockedWords").value,
+     repeat_message_protection:$("autoModRepeat").checked,duplicate_window_seconds:Number($("autoModRepeatWindow").value),
+     block_invite_links:$("autoModBlockInvites").checked,allow_external_links:$("autoModAllowExternal").checked,
+     allow_everyone_mentions:$("autoModAllowEveryone").checked,max_mentions_per_message:Number($("autoModMaxMentions").value),
+     new_member_restriction_minutes:Number($("autoModNewMember").value),max_message_length:Number($("autoModMaxLength").value),
+     allow_member_attachments:$("advAllowAttachments").checked,allow_member_reactions:$("advAllowReactions").checked,
+     allow_member_polls:$("advAllowPolls").checked,allow_member_threads:$("advAllowThreads").checked,
+     allow_member_events:$("advAllowEvents").checked,allow_member_pinning:$("advAllowPinning").checked
+    };
+    await api("/api/servers/"+data.id+"/advanced-settings",{method:"PATCH",body:JSON.stringify({settings})});
+    await openServer(data.id);await openServerSettings("safety");toast("Настройки безопасности и AutoMod сохранены");
    }catch(e){toast(e.message,true);button.disabled=false;}
   };
  }else if(tab==="bans"){
