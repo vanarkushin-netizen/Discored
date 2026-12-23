@@ -1154,13 +1154,14 @@ body.shop-open{overflow:hidden}
    <button class="side-action" id="adminPanelButton" hidden><span>⚙</span>Панель администратора</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
-    <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
+    <button class="side-action" id="createGroupDMButton"><span>♧</span>Создать групповой чат</button>
   </div>
   <div class="dm-search-wrap" id="dmSearchWrap"><span class="dm-search-icon">⌕</span><input id="dmListSearch" type="search" placeholder="Поиск бесед" autocomplete="off"></div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
   <div class="sidebar-bottom">
    <div class="avatar" id="selfAvatar">D</div>
+   <button class="self-status-button" id="selfStatusButton" type="button" title="Статус: В сети" aria-label="Изменить статус"><span></span></button>
    <div class="user-mini"><b id="selfName">Пользователь</b><small id="selfTag">@user</small><small class="user-economy-mini"><span id="selfOrbs">500 ◈</span> <b id="selfNitroBadge" class="hidden">NITRO</b></small></div>
    <div class="user-tools"><button id="profileButton" title="Настройки пользователя">⚙</button><button id="logoutButton" title="Выйти">⇥</button></div>
   </div>
@@ -1227,6 +1228,7 @@ let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePee
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", channelSearchQuery = "", memberSearchQuery = "", messagesSeen = new Set(), confirmResolver = null;
+let myPresenceStatus="online",presenceConnected=false;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
@@ -1329,6 +1331,7 @@ $("authForm").onsubmit=async e=>{
  }catch(err){$("authError").textContent=err.message;}finally{$("authSubmit").disabled=false;}
 };
 $("logoutButton").onclick=logout;
+$("selfStatusButton").onclick=openPresenceStatusMenu;
 function logout(){closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}if(window.presenceTimer){clearInterval(window.presenceTimer);window.presenceTimer=null;}token="";me=null;currentDm=null;currentDMGroup=null;dmGroups=[];accountInfo=null;privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};localStorage.removeItem("discored_token");$("app").classList.add("hidden");$("auth").classList.remove("hidden");setAuthMode("login");}
 async function boot(){
  if(!token){$("auth").classList.remove("hidden");$("app").classList.add("hidden");setAuthMode("login");return;}
@@ -1376,7 +1379,7 @@ function renderDMList(){
  const visibleGroups=(dmGroups||[]).filter(group=>!query||(group.name+" "+(group.members||[]).map(person=>person.display_name+" @"+person.username).join(" ")).toLocaleLowerCase().includes(query));
  const onlineDMIds=new Set((onlineFriends||[]).map(item=>Number(item.user?.id)).filter(Boolean));
  const directRows=visibleDMs.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence '+(onlineDMIds.has(Number(u.id))?"online":"")+'" title="'+(onlineDMIds.has(Number(u.id))?"В сети":"Не в сети")+'"></span></button>').join("");
- const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">👥</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
+ const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">♧</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
  const total=dmContacts.length+(dmGroups||[]).length;
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
  $("dmSearchWrap").style.display=currentServer?"none":"flex";
@@ -1617,7 +1620,7 @@ async function openChannel(ch){
   return;
  }
  $("chatColumn").classList.toggle("forum-mode",ch.type==="forum");
- $("chatColumn").innerHTML=(ch.type==="forum"?'<div class="forum-toolbar" id="forumToolbar"><div class="friends-empty">Загружаем форум…</div></div>':'')+'<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div>'+(ch.type==="forum"?'<div class="forum-post-tag-picker hidden" id="forumPostTagPicker"></div>':'')+'<div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="'+(ch.type==="forum"?'Создать публикацию в #':'Написать в #')+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="file-btn" id="stickerButton" type="button" title="Стикеры">▧</button><button class="send-btn" type="submit">➤</button></form></div>';
+ $("chatColumn").innerHTML=(ch.type==="forum"?'<div class="forum-toolbar" id="forumToolbar"><div class="friends-empty">Загружаем форум…</div></div>':'')+'<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div>'+(ch.type==="forum"?'<div class="forum-post-tag-picker hidden" id="forumPostTagPicker"></div>':'')+'<div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="'+(ch.type==="forum"?'Создать публикацию в #':'Написать в #')+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Символы и эмодзи сервера">'+svgIcon("smile",19)+'</button><button class="file-btn" id="stickerButton" type="button" title="Стикеры">▧</button><button class="send-btn" type="submit">➤</button></form></div>';
  $("messageForm").onsubmit=sendChannelMessage;
  $("attachButton").onclick=()=>$("fileInput").click();
  $("emojiButton").onclick=()=>openEmojiPicker("messageInput");
@@ -2066,7 +2069,7 @@ function addMessage(item){
  const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+authorWebhook+announcementBadge+mirrorBadge+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
  const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar msg-avatar">'+esc(initial(item.author?.display_name))+'</div>';
  el.dataset.forumTags=(item.forum_tags||[]).map(tag=>tag.id).join(",");
- el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div>'+((currentChannel?.type==="forum")?renderForumTagBadges(item.forum_tags):"")+'<div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
+ el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div>'+((currentChannel?.type==="forum")?renderForumTagBadges(item.forum_tags):"")+'<div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">✧</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
   box.appendChild(el);
   const messageAvatar=el.querySelector(".msg-avatar");if(messageAvatar&&item.author)setAvatar(messageAvatar,item.author);
   bindMessageSpoilers(el);loadCustomAssetImages(el);
@@ -2199,7 +2202,7 @@ async function loadMessageReactions(id){
  }catch(error){}
 }
 async function toggleReaction(id,emoji){try{await api("/api/messages/"+id+"/reactions",{method:"POST",body:JSON.stringify({emoji})});await loadMessageReactions(id);}catch(e){toast(e.message,true);}}
-async function reactToMessage(id){const emoji=prompt("Введи эмодзи для реакции:","👍");if(emoji?.trim())await toggleReaction(id,emoji.trim());}
+async function reactToMessage(id){const emoji=prompt("Введи символ или эмодзи для реакции:","★");if(emoji?.trim())await toggleReaction(id,emoji.trim());}
 async function editMessage(item){
  showModal("Изменить сообщение",'<form id="editMessageForm"><div class="settings-field"><label>Текст сообщения</label><textarea id="editMessageText" maxlength="2000" rows="5" required>'+esc(item.content)+'</textarea></div><div class="settings-save-row"><button type="button" class="secondary" id="cancelEditMessage">Отмена</button><button type="submit" class="primary" id="saveEditedMessage">Сохранить</button></div></form>');
  $("cancelEditMessage").onclick=closeModal;
@@ -2704,8 +2707,8 @@ function renderServerSettingsTab(tab){
  serverSettingsTab=tab;const data=serverSettingsCache;if(!data)return;
  const actor=currentServer?.server?.role||data.role||"member";
  const groups=[
-  {title:"СЕРВЕР",items:[["overview","✦  Обзор"],["roles","♙  Роли"],["channels","#  Каналы"],["members","♟  Участники"],["invites","♧  Приглашения"]]},
-  {title:"МОДЕРАЦИЯ",items:[["safety","🛡  Безопасность"],["audit","☷  Журнал модерации"]]},
+  {title:"СЕРВЕР",items:[["overview","✦  Обзор"],["roles","♙  Роли"],["channels","#  Каналы"],["members","♙  Участники"],["invites","♧  Приглашения"]]},
+  {title:"МОДЕРАЦИЯ",items:[["safety","⬡  Безопасность"],["audit","☷  Журнал модерации"]]},
   {title:"ПРИЛОЖЕНИЯ",items:[["integrations","▧  Интеграции"],["emojis","☺  Эмодзи"],["stickers","▣  Стикеры"],["community","◇  Сообщество"]]}
  ];
  if(["owner","admin"].includes(actor)){
@@ -3947,7 +3950,7 @@ async function openDMGroup(groupId){
   $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent=group.name;
   $("membersButton").classList.remove("hidden");$("membersButton").innerHTML=svgIcon("users",18);$("membersButton").title="Участники и настройки группы";$("membersButton").onclick=openDMGroupInfo;
   $("inviteButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent=group.member_count+" участника";
-  $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение в '+esc(group.name)+'"></textarea><button class="file-btn" id="groupEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
+  $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение в '+esc(group.name)+'"></textarea><button class="file-btn" id="groupEmojiButton" type="button" title="Символы и эмодзи сервера">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDMGroup;$("groupEmojiButton").onclick=()=>openEmojiPicker("messageInput");
   $("messageInput").onkeydown=event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendDMGroup(event);}};
   let lastTypingAt=0;$("messageInput").oninput=()=>{const composer=$("messageInput");composer.style.height="auto";composer.style.height=Math.min(composer.scrollHeight,150)+"px";const now=Date.now();if(dmGroupSocket&&dmGroupSocket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){dmGroupSocket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;}};
@@ -4011,7 +4014,7 @@ async function openDM(id){
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
-  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
+  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Символы и эмодзи сервера">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDM;
   $("dmAttachButton").onclick=()=>$("dmFileInput").click();
   $("dmEmojiButton").onclick=()=>openEmojiPicker("messageInput");
@@ -4061,9 +4064,9 @@ function insertComposerText(inputId,text){
  input.focus();input.setSelectionRange(start+text.length,start+text.length);
 }
 function openEmojiPicker(inputId){
- const emojis=["😀","😄","😂","🥹","😉","😍","😎","😭","🤔","🙃","😴","😮","👍","👎","👏","🙏","❤️","💜","🔥","🎉","✨","👀","✅","💯"];
+ const symbols=["★","☆","✦","✧","♡","♥","✓","✔","✕","✖","➜","➤","→","←","↑","↓","⌘","⌥","⌂","⌕","⌖","⌗","⊕","⊖","⊗","⊙","⊛","⊞","⊟","◇","◆","◈","○","●","◐","◑","△","▲","▽","▼","□","■","▣","▤","▥","▦","▧","▨","▩","♧","♤","♢","♙","♜","♞","♟","♚","♛","♝","♠","♣","♦","∞","∴","∵","∷","∝","∠","∑","π"];
  const custom=currentChannel?(currentServer?.emojis||[]):[];
- showModal("Эмодзи",'<div class="emoji-picker-grid">'+emojis.map(emoji=>'<button type="button" class="emoji-choice" data-emoji-choice="'+emoji+'">'+emoji+'</button>').join("")+'</div>'+(custom.length?'<h4>Эмодзи сервера</h4><div class="server-emoji-picker">'+custom.map(item=>'<button type="button" class="server-emoji-choice" data-server-emoji="'+esc(item.name)+'"><span id="pickerEmoji'+item.id+'"></span><small>:'+esc(item.name)+':</small></button>').join("")+'</div>':""));
+ showModal("Символы",'<div class="emoji-picker-grid">'+symbols.map(symbol=>'<button type="button" class="emoji-choice" data-emoji-choice="'+symbol+'">'+symbol+'</button>').join("")+'</div>'+(custom.length?'<h4>Эмодзи сервера</h4><div class="server-emoji-picker">'+custom.map(item=>'<button type="button" class="server-emoji-choice" data-server-emoji="'+esc(item.name)+'"><span id="pickerEmoji'+item.id+'"></span><small>:'+esc(item.name)+':</small></button>').join("")+'</div>':""));
  custom.forEach(item=>loadProtectedImage(item.url,$("pickerEmoji"+item.id)));
  $("modalBody").querySelectorAll("[data-emoji-choice]").forEach(button=>button.onclick=()=>{insertComposerText(inputId,button.dataset.emojiChoice);closeModal();});
  $("modalBody").querySelectorAll("[data-server-emoji]").forEach(button=>button.onclick=()=>{insertComposerText(inputId,":"+button.dataset.serverEmoji+":");closeModal();});
