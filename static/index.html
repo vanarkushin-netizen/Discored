@@ -1285,6 +1285,7 @@ function setAuthMode(mode){
 $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
 $("shopButton").onclick=()=>openShop("featured");
 $("shopToolbarButton").onclick=()=>openShop("featured");
+$("nitroButton").onclick=()=>openShop("nitro");
 $("adminPanelButton").onclick=openAdminPanel;
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
@@ -1486,7 +1487,7 @@ async function cloneChannelPrompt(channelId){
 }
 
 function showWelcome(){
- closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;
+ closeShop();closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;
  $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
  $("sideTitleButton").onclick=findUsers;
@@ -1500,6 +1501,7 @@ function showWelcome(){
 }
 async function openServer(id){
  try{
+  closeShop();
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
   currentDm=null;currentDMGroup=null;channelSearchQuery="";memberSearchQuery="";currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
@@ -3875,6 +3877,7 @@ document.addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="p"){event.preventDefault();openToolsCenter();}
  if(event.key==="Escape"){
+  if(document.body.classList.contains("shop-open")){closeShop();return;}
   if(!$("modalBg").classList.contains("hidden"))closeModal();
   else if(!$("settingsScreen").classList.contains("hidden"))closeSettingsScreen();
   else $("contextMenu")?.classList.add("hidden");
@@ -3937,33 +3940,98 @@ function cosmeticKindTitle(kind){
  return ({profile_frame:"Рамка профиля",avatar_decoration:"Украшение аватара",profile_effect:"Эффект профиля",nameplate:"Табличка имени"})[kind]||"Украшение";
 }
 
-function shopItemPreview(item,large=false){
- const name=esc(me?.display_name||"Discored User");
- return '<div class="shop-art '+(large?'shop-art-large ':'')+'kind-'+esc(item.kind)+' style-'+esc(item.style)+'"><div class="shop-art-inner"><div class="shop-demo-avatar">'+esc(initial(me?.display_name||"D"))+'</div><div class="shop-demo-name">'+name+'</div></div></div>';
+
+function shopArtSvg(item){
+ const style=String(item?.style||"aurora");
+ const decorations={
+  aurora:'<path d="M31 77 C48 28 88 20 110 38 C135 17 174 38 188 77" fill="none" stroke="#77e2c7" stroke-width="8" stroke-linecap="round"/><path d="M36 99 C62 53 89 53 110 66 C139 43 171 62 184 96" fill="none" stroke="#b5a2ff" stroke-width="5" stroke-linecap="round"/>',
+  ember:'<path d="M42 119 C18 85 61 74 53 42 C83 55 80 75 94 77 C108 52 115 37 108 20 C151 48 164 93 136 122" fill="none" stroke="#ff8758" stroke-width="10" stroke-linecap="round"/><path d="M147 117 C178 91 161 66 174 54 C194 81 195 104 174 128" fill="none" stroke="#ffc46f" stroke-width="6"/>',
+  nebula:'<ellipse cx="110" cy="82" rx="83" ry="43" fill="none" stroke="#a88aff" stroke-width="9" transform="rotate(-24 110 82)"/><ellipse cx="110" cy="82" rx="91" ry="51" fill="none" stroke="#54c5e8" stroke-width="3" transform="rotate(25 110 82)"/><circle cx="185" cy="42" r="8" fill="#f3c4ff"/>',
+  royal:'<path d="M57 56 L75 81 L100 43 L119 80 L151 47 L158 115 L59 115 Z" fill="#edc66d" stroke="#fff0b0" stroke-width="4" stroke-linejoin="round"/><path d="M66 126 H153" stroke="#d99d3e" stroke-width="8" stroke-linecap="round"/>',
+  neon:'<circle cx="110" cy="82" r="58" fill="none" stroke="#5df6ea" stroke-width="9"/><circle cx="110" cy="82" r="69" fill="none" stroke="#8d7aff" stroke-width="3" stroke-dasharray="14 12"/>',
+  orbit:'<ellipse cx="110" cy="82" rx="88" ry="39" fill="none" stroke="#a48dff" stroke-width="6" transform="rotate(-28 110 82)"/><ellipse cx="110" cy="82" rx="85" ry="43" fill="none" stroke="#7ee8f5" stroke-width="4" transform="rotate(33 110 82)"/><circle cx="187" cy="35" r="9" fill="#fff0a7"/><circle cx="30" cy="119" r="6" fill="#a5eaff"/>',
+  flora:'<g fill="#f79bc9"><ellipse cx="54" cy="46" rx="11" ry="20" transform="rotate(-28 54 46)"/><ellipse cx="54" cy="46" rx="11" ry="20" transform="rotate(42 54 46)"/><ellipse cx="54" cy="46" rx="11" ry="20" transform="rotate(112 54 46)"/><circle cx="54" cy="46" r="7" fill="#ffe6a1"/></g><g fill="#f79bc9"><ellipse cx="173" cy="116" rx="10" ry="18"/><ellipse cx="173" cy="116" rx="10" ry="18" transform="rotate(72 173 116)"/><ellipse cx="173" cy="116" rx="10" ry="18" transform="rotate(144 173 116)"/><circle cx="173" cy="116" r="7" fill="#ffe6a1"/></g>',
+  crystal:'<path d="M110 20 L151 67 L127 139 L93 139 L69 67 Z" fill="#80d8ff44" stroke="#9be5ff" stroke-width="5"/><path d="M110 20 L110 139 M69 67 L151 67 M93 139 L110 67 L127 139" fill="none" stroke="#d8f6ff" stroke-width="3"/>',
+  stars:'<path d="M51 34 L58 55 L79 62 L58 69 L51 90 L44 69 L23 62 L44 55 Z M169 87 L175 104 L192 110 L175 116 L169 133 L163 116 L146 110 L163 104 Z" fill="#d2bcff"/><circle cx="151" cy="36" r="5" fill="#fff0aa"/><circle cx="37" cy="120" r="4" fill="#8de8ff"/>',
+  glitch:'<path d="M35 42 H74 V53 H45 V65 H69 V78 H35 Z M149 94 H185 V107 H160 V119 H185 V133 H149 Z" fill="#ff66c9"/><path d="M29 103 H72 M143 44 H189" stroke="#5ce5ff" stroke-width="6"/><path d="M53 28 L166 137" stroke="#a98aff" stroke-width="3" stroke-dasharray="6 8"/>',
+  sakura:'<g fill="#f4a7d1"><circle cx="48" cy="53" r="10"/><circle cx="61" cy="42" r="10"/><circle cx="73" cy="54" r="10"/><circle cx="61" cy="67" r="10"/><circle cx="61" cy="54" r="6" fill="#ffe5a7"/></g><g fill="#f4a7d1"><circle cx="166" cy="116" r="9"/><circle cx="178" cy="105" r="9"/><circle cx="190" cy="116" r="9"/><circle cx="178" cy="128" r="9"/><circle cx="178" cy="116" r="5" fill="#ffe5a7"/></g>',
+  comet:'<path d="M34 132 C49 59 113 12 193 31 C129 34 80 75 58 142" fill="none" stroke="#8cdcff" stroke-width="8" stroke-linecap="round"/><path d="M42 143 C79 90 129 54 181 40" fill="none" stroke="#b59aff" stroke-width="5" stroke-linecap="round"/><circle cx="189" cy="28" r="11" fill="#fff1b1"/>',
+  ice:'<path d="M110 19 V145 M45 56 L175 108 M45 108 L175 56" stroke="#9ee8ff" stroke-width="6" stroke-linecap="round"/><path d="M110 19 L96 37 M110 19 L124 37 M110 145 L96 127 M110 145 L124 127 M45 56 L68 57 M45 56 L54 78 M175 108 L152 107 M175 108 L166 86" stroke="#e1faff" stroke-width="4"/>',
+  gold:'<path d="M47 48 L76 77 L104 38 L129 78 L169 43 L159 119 H60 Z" fill="#d9b45e" stroke="#ffecaa" stroke-width="4"/><circle cx="47" cy="48" r="7" fill="#ffefb0"/><circle cx="104" cy="38" r="7" fill="#ffefb0"/><circle cx="169" cy="43" r="7" fill="#ffefb0"/>',
+  synth:'<path d="M32 44 H188 M27 59 H193 M33 125 H187 M42 139 H178" stroke="#f27fda" stroke-width="5" stroke-linecap="round"/><path d="M40 43 L67 131 M180 43 L153 131" stroke="#64d9ff" stroke-width="4"/>',
+  hyper:'<circle cx="55" cy="54" r="13" fill="none" stroke="#b7a0ff" stroke-width="4"/><circle cx="55" cy="54" r="4" fill="#fff"/><path d="M168 24 L177 50 L203 59 L177 68 L168 94 L159 68 L133 59 L159 50 Z" fill="#a78bff"/><path d="M48 124 L54 140 L70 146 L54 152 L48 168 L42 152 L26 146 L42 140 Z" fill="#73d9ff"/>',
+  impulse:'<path d="M125 20 L69 91 H105 L84 146 L157 72 H119 Z" fill="#f27cda" stroke="#ffd1f4" stroke-width="4" stroke-linejoin="round"/>',
+  blizzard:'<path d="M49 32 V91 M24 45 L74 77 M74 45 L24 77 M170 84 V145 M145 96 L195 132 M195 96 L145 132" stroke="#a7eaff" stroke-width="5" stroke-linecap="round"/><circle cx="49" cy="32" r="6" fill="#fff"/><circle cx="170" cy="84" r="6" fill="#fff"/>',
+  firefly:'<circle cx="45" cy="48" r="13" fill="#b9ff9a" opacity=".8"/><circle cx="45" cy="48" r="24" fill="#a1ff8833"/><circle cx="178" cy="107" r="12" fill="#fff0a1"/><circle cx="178" cy="107" r="24" fill="#fff0a122"/><path d="M56 126 Q100 95 161 48" stroke="#baffae" stroke-width="3" fill="none" stroke-dasharray="4 8"/>',
+  ruby:'<path d="M72 35 H148 L174 70 L110 143 L46 70 Z" fill="#b82c54" stroke="#ff8ca5" stroke-width="5"/><path d="M72 35 L91 70 L110 143 L129 70 L148 35 M46 70 H174" stroke="#ffd0db" stroke-width="3" fill="none"/>',
+  cyber:'<circle cx="110" cy="82" r="69" fill="none" stroke="#45e8f4" stroke-width="6" stroke-dasharray="62 12"/><circle cx="110" cy="82" r="80" fill="none" stroke="#b16aff" stroke-width="3" stroke-dasharray="8 12"/><rect x="28" y="71" width="12" height="22" rx="4" fill="#45e8f4"/><rect x="180" y="71" width="12" height="22" rx="4" fill="#e86bd6"/>',
+  moonlight:'<path d="M154 28 C96 41 85 114 136 145 C66 140 44 66 99 32 C117 21 138 19 154 28 Z" fill="#c6d6ff" stroke="#fff" stroke-width="4"/><circle cx="165" cy="50" r="5" fill="#fff"/>',
+  starlight:'<circle cx="110" cy="82" r="72" fill="none" stroke="#c3a5ff" stroke-width="6" stroke-dasharray="2 12"/><path d="M110 13 L119 43 L149 53 L119 63 L110 93 L101 63 L71 53 L101 43 Z" fill="#fff0b2"/><circle cx="171" cy="117" r="8" fill="#8fe7ff"/>',
+  wave:'<path d="M25 67 C55 25 86 110 115 67 C145 25 170 106 198 65 M25 104 C55 62 86 145 115 104 C145 62 170 142 198 102" fill="none" stroke="#58e3e5" stroke-width="7" stroke-linecap="round"/><path d="M34 134 Q110 170 186 134" fill="none" stroke="#8fbbff" stroke-width="4"/>',
+  sparks:'<path d="M53 30 L61 53 L84 61 L61 69 L53 92 L45 69 L22 61 L45 53 Z M174 91 L181 110 L200 117 L181 124 L174 143 L167 124 L148 117 L167 110 Z" fill="#ffdd86"/><circle cx="152" cy="36" r="7" fill="#fff3c1"/><circle cx="39" cy="122" r="5" fill="#ffc36d"/>',
+  holo:'<circle cx="110" cy="82" r="74" fill="none" stroke="#65deed" stroke-width="9" opacity=".9"/><circle cx="110" cy="82" r="62" fill="none" stroke="#d18cff" stroke-width="4" stroke-dasharray="22 9"/><circle cx="110" cy="82" r="50" fill="none" stroke="#ff9ed6" stroke-width="3" opacity=".8"/>',
+  pulse:'<circle cx="110" cy="82" r="58" fill="none" stroke="#59e5f2" stroke-width="7"/><circle cx="110" cy="82" r="75" fill="none" stroke="#6b9bff" stroke-width="3" opacity=".8"/><path d="M23 82 H57 L71 60 L91 105 L108 69 L124 91 H198" fill="none" stroke="#b4f8ff" stroke-width="4"/>',
+  celestial:'<circle cx="110" cy="82" r="73" fill="none" stroke="#c9a8ff" stroke-width="8"/><path d="M47 54 Q110 -10 173 54" fill="none" stroke="#ffedb5" stroke-width="7" stroke-linecap="round"/><circle cx="48" cy="54" r="7" fill="#fff"/><circle cx="173" cy="54" r="7" fill="#fff"/>',
+  meteor:'<path d="M37 139 Q86 33 191 20 Q142 75 64 154" fill="none" stroke="#ffa66a" stroke-width="11" stroke-linecap="round"/><path d="M25 145 Q89 74 176 27" fill="none" stroke="#ffe0a6" stroke-width="4"/><circle cx="190" cy="20" r="13" fill="#fff0ad"/>'
+ };
+ const deco=decorations[style]||decorations.aurora;
+ const base='<circle cx="110" cy="82" r="44" fill="#292b31" stroke="#5a5d69" stroke-width="3"/><path d="M79 79 Q76 60 93 59 Q107 58 110 72 Q113 58 127 59 Q144 60 141 79 Q139 111 110 116 Q81 111 79 79 Z" fill="#5c6270"/><ellipse cx="96" cy="82" rx="5" ry="8" fill="#23252b"/><ellipse cx="124" cy="82" rx="5" ry="8" fill="#23252b"/><path d="M96 99 Q110 108 124 99" stroke="#23252b" stroke-width="4" fill="none" stroke-linecap="round"/>';
+ return '<svg viewBox="0 0 220 165" role="img" aria-label="'+esc(item?.title||"Украшение")+'" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="shopGlow-'+esc(item?.slug||"x")+'"><stop stop-color="#ffffff" stop-opacity=".14"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><ellipse cx="110" cy="82" rx="100" ry="78" fill="url(#shopGlow-'+esc(item?.slug||"x")+')"/>'+deco+base+'</svg>';
 }
-function shopItemAction(item,detail=false){
- const nitroLocked=!!item.nitro_only&&!storeData?.nitro?.active;
- if(nitroLocked)return '<button class="secondary" data-open-nitro>Требуется Nitro</button>';
+function shopItemPreview(item,large=false){
+ return '<div class="ds-shop-art '+(large?'large':'')+'">'+shopArtSvg(item)+'</div>';
+}
+function shopItemAction(item){
+ if(item.nitro_only&&!storeData?.nitro?.active)return '<button class="secondary" data-open-nitro>Требуется Nitro</button>';
  if(item.owned){
-  if(item.equipped)return '<button class="secondary" disabled>Надето</button><button class="secondary" data-shop-remove="'+esc(item.kind)+'">Снять</button>';
-  return '<button class="primary" data-shop-equip="'+esc(item.slug)+'">Надеть</button>';
+  if(item.equipped)return '<button class="secondary" disabled>Надето</button>';
+  return '<button class="primary" data-shop-equip="'+esc(item.slug)+'">Применить</button>';
  }
- return '<button class="primary" data-shop-buy="'+esc(item.slug)+'">Купить · '+(item.nitro_only?'Nitro':Number(item.price||0).toLocaleString("ru-RU")+' ◈')+'</button>';
+ return '<button class="primary" data-shop-buy="'+esc(item.slug)+'">Buy Decoration</button>';
+}
+function shopItemCard(item){
+ const tags=(item.is_new?'<span class="ds-shop-tag new">NEW</span>':'')+(item.orbs_exclusive?'<span class="ds-shop-tag orbs">ORBS EXCLUSIVE</span>':'')+(item.nitro_only?'<span class="ds-shop-tag">NITRO</span>':'');
+ const price=item.owned?(item.equipped?'Надето':'В коллекции'):(Number(item.price||0).toLocaleString("ru-RU")+' ◈');
+ return '<article class="ds-shop-card"><button class="ds-shop-card-hit" type="button" data-shop-preview="'+esc(item.slug)+'">'+shopItemPreview(item)+'</button><div class="ds-shop-card-info"><div class="ds-shop-card-title">'+esc(item.title)+'</div><div class="ds-shop-card-desc">'+esc(item.description)+'</div><div class="ds-shop-tags">'+tags+'</div><div class="ds-shop-card-footer"><span class="ds-shop-price"><i>◈</i>'+price+'</span><button class="ds-shop-open-item" type="button" data-shop-preview="'+esc(item.slug)+'">Подробнее</button></div></div></article>';
+}
+function shopBundleArt(bundle){
+ const infos=(bundle.items_info||[]).slice(0,3);
+ return '<div class="ds-shop-bundle-art">'+infos.map(item=>'<div class="mini">'+shopArtSvg(item)+'</div>').join("")+'</div>';
+}
+function shopBundleCard(bundle){
+ const discount=Math.max(0,Math.round((1-Number(bundle.price)/Math.max(1,Number(bundle.original_price)))*100));
+ const label=bundle.owned?'В коллекции':bundle.partially_owned?'Часть уже есть':Number(bundle.price).toLocaleString("ru-RU")+' ◈';
+ return '<article class="ds-shop-card bundle"><button class="ds-shop-card-hit" type="button" data-shop-preview="bundle:'+esc(bundle.slug)+'">'+shopBundleArt(bundle)+'</button><div class="ds-shop-card-info"><div class="ds-shop-card-title">'+esc(bundle.title)+'</div><div class="ds-shop-card-desc">'+esc(bundle.description)+'</div><div class="ds-shop-tags"><span class="ds-shop-tag">BUNDLE</span><span class="ds-shop-tag">'+(bundle.items||[]).length+' предмета</span></div><div class="ds-shop-card-footer"><span class="ds-shop-price"><i>◈</i>'+label+(discount&&!bundle.owned&&!bundle.partially_owned?'<del>'+Number(bundle.original_price).toLocaleString("ru-RU")+'</del><span class="ds-shop-discount">-'+discount+'%</span>':'')+'</span><button class="ds-shop-open-item" type="button" data-shop-preview="bundle:'+esc(bundle.slug)+'">Подробнее</button></div></div></article>';
 }
 function shopItemsMarkup(items){
- if(!items.length)return '<div class="shop-empty"><h3>Здесь пока пусто</h3>Новые украшения появятся в магазине позже.</div>';
- return '<div class="shop-items-grid">'+items.map(item=>{
-  const price=item.owned?(item.equipped?'Надето':'В коллекции'):(item.nitro_only?'Nitro':Number(item.price||0).toLocaleString("ru-RU")+' ◈');
-  return '<article class="shop-store-card"><button class="shop-store-open" type="button" data-shop-preview="'+esc(item.slug)+'">'+shopItemPreview(item)+'</button><div class="shop-store-info"><div class="shop-store-title">'+esc(item.title)+(item.nitro_only?'<span class="nitro-profile-badge">NITRO</span>':'')+'</div><div class="shop-store-desc">'+esc(item.description)+'</div><div class="shop-store-meta"><span>'+esc(cosmeticKindTitle(item.kind))+' · <span class="shop-rarity '+esc(item.rarity)+'">'+esc(item.rarity)+'</span></span><b class="shop-store-price">'+price+'</b></div><div class="shop-store-actions">'+shopItemAction(item)+'</div></div></article>';
- }).join("")+'</div>';
+ if(!items.length)return '<div class="ds-shop-empty">По выбранным фильтрам ничего не найдено.</div>';
+ return '<div class="ds-shop-grid">'+items.map(shopItemCard).join("")+'</div>';
+}
+function shopBundlesMarkup(items){
+ if(!items.length)return "";
+ return '<div class="ds-shop-grid">'+items.map(shopBundleCard).join("")+'</div>';
+}
+function shopFiltersMarkup(){
+ const types=[["avatar_decoration","Avatar Decorations"],["profile_effect","Profile Effects"],["nameplate","Nameplates"],["profile_frame","Profile Frames"],["bundles","Bundles"]];
+ const colors=[["purple","Фиолетовый"],["blue","Синий"],["green","Зелёный"],["gold","Золотой"],["orange","Оранжевый"],["red","Красный"],["pink","Розовый"],["cyan","Бирюзовый"]];
+ const themes=[["anime","Anime"],["cyber","Cyber"],["cute","Cute & Cozy"],["fantasy","Fantasy"],["nature","Nature"],["space","Space"],["dark","Dark & Moody"]];
+ return '<aside class="ds-shop-filters"><div class="ds-shop-filters-head"><b>Filters</b><button type="button" id="dsClearFilters">Clear all</button></div><section class="ds-shop-filter-group"><div class="ds-shop-filter-title">Show only</div>'+types.map(([id,label])=>'<label class="ds-shop-check"><input type="checkbox" data-shop-kind-filter="'+id+'" '+(shopFilters.kinds.includes(id)?'checked':'')+'> '+label+'</label>').join("")+'<label class="ds-shop-check"><input type="checkbox" id="dsOrbsEligible" '+(shopFilters.orbsEligible?'checked':'')+'> Orbs Eligible</label></section><section class="ds-shop-filter-group"><div class="ds-shop-filter-title">Color</div><div class="ds-shop-color-list">'+colors.map(([id,label])=>'<button type="button" class="ds-shop-color '+id+'" title="'+label+'" aria-label="'+label+'" aria-pressed="'+shopFilters.colors.includes(id)+'" data-shop-color-filter="'+id+'"></button>').join("")+'</div></section><section class="ds-shop-filter-group"><div class="ds-shop-filter-title">Themes</div><div class="ds-shop-theme-list">'+themes.map(([id,label])=>'<button type="button" class="ds-shop-theme '+(shopFilters.themes.includes(id)?'active':'')+'" data-shop-theme-filter="'+id+'">'+label+'</button>').join("")+'</div></section></aside>';
 }
 async function openShop(tab="featured"){
  try{
-  await reloadStore();storeTab=tab;storeItemView=null;
-  showModal("Магазин Discored",'<div id="shopRoot"></div>',true);
-  $("modal").classList.add("shop-modal");
-  await renderShopTab(tab);
+  await reloadStore();
+  if(!$("modalBg").classList.contains("hidden"))closeModal();
+  storeTab=tab;storeItemView=null;storeSearch="";storeSort="featured";
+  shopFilters={kinds:[],colors:[],themes:[],orbsEligible:false,bundles:false};
+  $("shopPage").classList.remove("hidden");
+  document.body.classList.add("shop-open");
+  await renderShopContent();
  }catch(error){toast(error.message,true);}
+}
+function closeShop(){
+ document.body.classList.remove("shop-open");
+ $("shopPage")?.classList.add("hidden");
+ $("shopButton")?.classList.remove("active");
 }
 async function renderShopTab(tab=storeTab){
  storeTab=tab;storeItemView=null;
@@ -3973,93 +4041,117 @@ async function renderShopItem(slug){
  storeItemView=slug;
  await renderShopContent();
 }
-
+function shopFilterResults(){
+ const all=storeData.items||[];
+ let items=all.filter(item=>!item.nitro_only||storeData.nitro?.active);
+ if(storeTab==="orbs")items=items.filter(item=>item.orbs_exclusive||item.orbs_eligible);
+ if(storeFilters.kinds.length){
+  const kinds=shopFilters.kinds.filter(id=>id!=="bundles");
+  if(kinds.length)items=items.filter(item=>kinds.includes(item.kind));
+  else if(shopFilters.kinds.includes("bundles"))items=[];
+ }
+ if(shopFilters.orbsEligible)items=items.filter(item=>item.orbs_eligible);
+ if(shopFilters.colors.length)items=items.filter(item=>shopFilters.colors.includes(item.color));
+ if(shopFilters.themes.length)items=items.filter(item=>shopFilters.themes.includes(item.theme));
+ if(storeSearch.trim()){
+  const query=storeSearch.trim().toLocaleLowerCase();
+  items=items.filter(item=>(item.title+" "+item.description+" "+item.kind+" "+item.style).toLocaleLowerCase().includes(query));
+ }
+ if(storeSort==="price_up")items.sort((a,b)=>a.price-b.price);
+ else if(storeSort==="price_down")items.sort((a,b)=>b.price-a.price);
+ else if(storeSort==="name")items.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
+ return items;
+}
 async function renderShopContent(){
  if(!storeData)await reloadStore();
  const serverId=Number(currentServer?.server?.id||currentServer?.id||0);
  let boostInfo=null;
  if(storeTab==="boosts"&&serverId){try{boostInfo=await api("/api/servers/"+serverId+"/boosts");}catch(error){boostInfo={error:error.message};}}
- const nitro=storeData.nitro||{};
- const nav=[["featured","Featured"],["browse","Просмотр"],["orbs","Orbs Shop"],["collection","Моя коллекция"],["nitro","Nitro"],["boosts","Бусты"],["history","История"]];
- const tabs=nav.map(([id,label])=>'<button type="button" class="'+(storeTab===id?'active ':'')+(id==="orbs"?'orbs-tab':'')+'" data-shop-tab="'+id+'">'+label+'</button>').join("");
- const dailyButton='<button class="secondary shop-daily-button" id="claimDailyOrbs" '+(!storeData.daily_ready?'disabled':'')+'>'+(storeData.daily_ready?'Забрать +100 ◈':'Награда получена')+'</button>';
- const top='<div class="shop-content-top"><div class="shop-discord-brand"><div class="shop-discord-logo">D</div><b>Discored Shop</b></div><nav class="shop-main-tabs">'+tabs+'</nav><div class="shop-top-actions"><div class="shop-balance-pill"><span>◈</span> '+Number(storeData.balance||0).toLocaleString("ru-RU")+'</div>'+dailyButton+'</div></div>';
+ const bundles=storeData.bundles||[];
+ const activeMain=["featured","browse","orbs"].includes(storeTab);
+ const tabs=[["featured","Featured"],["browse","Browse"],["orbs","Orbs Exclusives"]];
+ const nav=tabs.map(([id,label])=>'<button type="button" class="ds-shop-tab '+(storeTab===id?'active ':'')+(id==="orbs"?'orbs':'')+'" data-shop-tab="'+id+'">'+label+'</button>').join("");
+ const header='<header class="ds-shop-header"><div class="ds-shop-brand"><span class="ds-shop-brand-mark">D</span><b>Discored Shop</b></div><nav class="ds-shop-tabs">'+nav+'</nav><div class="ds-shop-tools">'+(activeMain?'<label class="ds-shop-search">⌕ <input id="dsShopSearch" type="search" maxlength="80" placeholder="Search the shop" value="'+esc(storeSearch)+'"></label>':'')+'<div class="ds-shop-orbs"><span>◈</span>'+Number(storeData.balance||0).toLocaleString("ru-RU")+'</div><button class="ds-shop-utility" id="dsShopCollection" title="Моя коллекция">▤</button><button class="ds-shop-utility" id="dsShopMore" title="Другие разделы">•••</button><button class="ds-shop-exit" id="dsShopClose" title="Вернуться в Discored">×</button></div><div class="ds-shop-utility-menu hidden" id="dsShopUtilityMenu"><button data-shop-tab="collection">Моя коллекция</button><button data-shop-tab="nitro">Nitro</button><button data-shop-tab="boosts">Бусты серверов</button><button data-shop-tab="history">История орбсов</button></div></header>';
  let content="";
  if(storeItemView){
-  const item=(storeData.items||[]).find(entry=>entry.slug===storeItemView);
-  if(!item){storeItemView=null;return renderShopContent();}
-  content='<button class="shop-detail-back" id="shopDetailBack">← Назад в магазин</button><div class="shop-detail-grid"><div>'+shopItemPreview(item,true)+'</div><div class="shop-detail-copy"><div class="shop-detail-kicker">'+esc(cosmeticKindTitle(item.kind).toUpperCase())+' · '+esc(item.rarity.toUpperCase())+'</div><h2>'+esc(item.title)+'</h2><p>'+esc(item.description)+'</p><div class="shop-detail-price">'+(item.owned?(item.equipped?'Уже надето':'Уже в коллекции'):(item.nitro_only?'Эксклюзив Nitro':Number(item.price||0).toLocaleString("ru-RU")+' ◈'))+'</div><div class="shop-note">Предмет после покупки остаётся в коллекции. Его можно надевать и снимать в любое время.</div><div class="shop-detail-actions">'+shopItemAction(item,true)+'</div></div></div>';
+  if(storeItemView.startsWith("bundle:")){
+   const slug=storeItemView.slice(7),bundle=bundles.find(row=>row.slug===slug);
+   if(!bundle){storeItemView=null;return renderShopContent();}
+   const discount=Math.max(0,Math.round((1-Number(bundle.price)/Math.max(1,Number(bundle.original_price)))*100));
+   const action=bundle.owned?'<button class="secondary" disabled>Уже в коллекции</button>':bundle.partially_owned?'<button class="secondary" disabled>Часть набора уже принадлежит тебе</button>':'<button class="primary" id="dsBuyBundle">Buy Bundle · '+Number(bundle.price).toLocaleString("ru-RU")+' ◈</button>';
+   content='<button class="ds-shop-back" id="dsShopBack">← Назад в магазин</button><div class="ds-shop-detail"><div>'+shopBundleArt(bundle)+'</div><div><div class="ds-shop-eyebrow">DISCORED SHOP · BUNDLE</div><h1>'+esc(bundle.title)+'</h1><p>'+esc(bundle.description)+'</p><p>'+bundle.items.length+' предмета в наборе</p><div class="ds-shop-detail-price">◈ '+Number(bundle.price).toLocaleString("ru-RU")+(discount?' <del style="font-size:12px;color:#969ba5">'+Number(bundle.original_price).toLocaleString("ru-RU")+'</del>':'')+'</div><div class="ds-shop-detail-actions">'+action+'</div></div></div>';
+  }else{
+   const item=(storeData.items||[]).find(entry=>entry.slug===storeItemView);
+   if(!item){storeItemView=null;return renderShopContent();}
+   content='<button class="ds-shop-back" id="dsShopBack">← Назад в магазин</button><div class="ds-shop-detail"><div>'+shopItemPreview(item,true)+'</div><div><div class="ds-shop-eyebrow">'+esc(cosmeticKindTitle(item.kind).toUpperCase())+(item.orbs_exclusive?' · ORBS EXCLUSIVE':'')+'</div><h1>'+esc(item.title)+'</h1><p>'+esc(item.description)+'</p><div class="ds-shop-detail-price">'+(item.owned?'В твоей коллекции':'◈ '+Number(item.price).toLocaleString("ru-RU"))+'</div><p>После покупки предмет навсегда останется в коллекции. Ты сможешь применить его в настройках профиля.</p><div class="ds-shop-detail-actions">'+shopItemAction(item)+'</div></div></div>';
+  }
+ }else if(storeTab==="featured"){
+  const all=storeData.items||[];
+  const featured=all.filter(item=>!item.nitro_only).slice(0,4);
+  const recent=all.filter(item=>item.is_new).slice(0,4);
+  content='<section class="ds-shop-banner"><div class="ds-shop-banner-copy"><div class="ds-shop-eyebrow">DISCORED SHOP · NEW COLLECTION</div><h1>Make it yours.</h1><p>Украшения для аватара, эффекты профиля, таблички и рамки. Собери собственный стиль.</p><button type="button" data-shop-tab="browse">Browse Shop</button></div><div class="ds-shop-banner-art"><div class="ds-floating-orb one">'+shopArtSvg(featured[0]||all[0]||{})+'</div><div class="ds-floating-orb two">'+shopArtSvg(featured[1]||all[0]||{})+'</div><div class="ds-floating-orb three">'+shopArtSvg(featured[2]||all[0]||{})+'</div></div></section>'+
+  '<section class="ds-shop-section"><div class="ds-shop-section-head"><div><h2>Featured</h2><p>Подборка предметов для твоего профиля.</p></div><button data-shop-tab="browse">Browse all →</button></div>'+shopItemsMarkup(featured)+'</section>'+
+  (recent.length?'<section class="ds-shop-section"><div class="ds-shop-section-head"><div><h2>New & Trending</h2><p>Недавно добавленные предметы.</p></div><button data-shop-tab="browse">View all →</button></div>'+shopItemsMarkup(recent)+'</section>':'')+
+  (bundles.length?'<section class="ds-shop-section"><div class="ds-shop-section-head"><div><h2>Bundles</h2><p>Подобранные комплекты по сниженной цене.</p></div></div>'+shopBundlesMarkup(bundles)+'</section>':'');
+ }else if(storeTab==="browse"){
+  const items=shopFilterResults();
+  const displayBundles=shopFilters.kinds.includes("bundles")?bundles.filter(bundle=>{
+    const themeOk=!shopFilters.themes.length||shopFilters.themes.includes(bundle.theme);
+    return themeOk;
+  }):[];
+  const total=items.length+displayBundles.length;
+  content='<div class="ds-shop-browse-layout"><main><div class="ds-shop-results-head"><div><h1>Browse</h1><span>Results ('+total+')</span></div><div class="ds-shop-sort">Sort by <select id="dsShopSort"><option value="featured" '+(storeSort==="featured"?'selected':'')+'>Relevance</option><option value="price_up" '+(storeSort==="price_up"?'selected':'')+'>Price: low to high</option><option value="price_down" '+(storeSort==="price_down"?'selected':'')+'>Price: high to low</option><option value="name" '+(storeSort==="name"?'selected':'')+'>Name</option></select></div><button class="ds-shop-mobile-filter" id="dsMobileFilters">Filters</button></div>'+
+  (displayBundles.length?'<section class="ds-shop-section"><div class="ds-shop-section-head"><h2>Bundles</h2></div>'+shopBundlesMarkup(displayBundles)+'</section>':'')+
+  shopItemsMarkup(items)+'</main>'+shopFiltersMarkup()+'</div>';
+ }else if(storeTab==="orbs"){
+  const items=(storeData.items||[]).filter(item=>item.orbs_exclusive);
+  content='<section class="ds-shop-orbs-banner"><div><div class="ds-shop-eyebrow">DISCORED ORBS</div><h1>Orbs Exclusives</h1><p>Редкие украшения, которые можно получить за орбсы. Они останутся в твоей коллекции навсегда.</p></div><div class="orb-big">◈</div></section><div class="ds-shop-section-head"><div><h2>Orbs Exclusive Items</h2><p>Особые предметы только для магазина орбсов.</p></div><span>'+items.length+' предметов</span></div>'+shopItemsMarkup(items);
+ }else if(storeTab==="collection"){
+  const items=(storeData.items||[]).filter(item=>item.owned);
+  content='<div class="ds-shop-section-head"><div><h2>Моя коллекция</h2><p>Предметы, которые уже принадлежат тебе.</p></div></div>'+shopItemsMarkup(items);
  }else if(storeTab==="nitro"){
-  const expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
-  const activePlan=nitro.plan==="plus"?"Nitro":"Nitro Basic";
-  content='<div class="nitro-page"><section class="nitro-hero"><div class="nitro-hero-copy"><div class="nitro-kicker">✦ DISCORED PREMIUM</div><h1>Больше возможностей. Больше тебя.</h1><p>Подчеркни свой стиль, открой эксклюзивные украшения и поддерживай любимые сообщества.</p></div><div class="nitro-hero-art"><div class="nitro-symbol">✦</div></div></section>'+
-  (nitro.active?'<div class="nitro-status">✦ Сейчас у тебя активен <b>'+esc(activePlan)+'</b>'+(expiry?' до '+esc(expiry):'')+'. Подписка Discored действует 30 дней.</div>':'')+
-  '<section><h2 class="nitro-section-title">Преимущества подписки</h2><div class="nitro-benefit-grid"><article class="nitro-benefit"><div class="nitro-benefit-icon">✦</div><b>Значок Nitro</b><p>Специальный значок рядом с твоим именем и в профиле.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">◉</div><b>Премиум-оформление</b><p>Доступ к эксклюзивным рамкам, эффектам и табличкам.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">▣</div><b>Особые предметы</b><p>Украшения с пометкой Nitro в магазине Discored.</p></article><article class="nitro-benefit"><div class="nitro-benefit-icon">⚡</div><b>Бусты серверов</b><p>В плане Nitro доступны два слота для поддержки серверов.</p></article></div></section>'+
-  '<section><h2 class="nitro-section-title">Выбери свой план</h2><div class="nitro-plan-grid"><article class="nitro-plan"><div class="nitro-plan-label">БАЗОВЫЙ ПЛАН</div><h3>Nitro Basic</h3><div class="nitro-plan-price">2 200 ◈ <small>/ 30 дней</small></div><ul><li>Значок Nitro Basic в профиле</li><li>Доступ к премиальным предметам</li><li>Эксклюзивные украшения Nitro</li><li>Коллекция косметики Discored</li></ul><button class="secondary" data-nitro-plan="basic">'+(nitro.active&&nitro.plan==="basic"?'Продлить Nitro Basic':'Выбрать Nitro Basic')+'</button></article><article class="nitro-plan featured"><div class="nitro-plan-label">ПОЛНЫЙ ПЛАН · БОЛЬШЕ ВОЗМОЖНОСТЕЙ</div><h3>Nitro</h3><div class="nitro-plan-price">3 800 ◈ <small>/ 30 дней</small></div><ul><li>Все возможности Nitro Basic</li><li>Два активных слота для бустов серверов</li><li>Особый значок Nitro в профиле</li><li>Доступ к премиальным украшениям</li><li>Поддержка любимых сообществ</li></ul><button class="primary" data-nitro-plan="plus">'+(nitro.active&&nitro.plan==="plus"?'Продлить Nitro':'Получить Nitro')+'</button></article></div></section><div class="nitro-disclaimer">Подписка Discored оплачивается внутренними орбсами и действует 30 дней. Реальные платежи и автоматическое продление не подключены.</div></div>';
+  const nitro=storeData.nitro||{},expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
+  content='<div class="ds-shop-orbs-banner"><div><div class="ds-shop-eyebrow">DISCORED PREMIUM</div><h1>Nitro</h1><p>Эксклюзивное оформление, привилегии профиля и поддержка любимых серверов.</p></div><div class="orb-big">✦</div></div>'+
+  (nitro.active?'<div class="ds-shop-empty">Активен '+(nitro.plan==="plus"?"Nitro":"Nitro Basic")+(expiry?' до '+expiry:'')+'.</div>':'')+
+  '<div class="ds-shop-grid"><article class="ds-shop-card"><div class="ds-shop-card-info"><h2>Nitro Basic</h2><div class="ds-shop-card-desc">Значок Nitro и доступ к эксклюзивным украшениям.</div><div class="ds-shop-price"><i>◈</i>2 200 / 30 дней</div><div class="ds-shop-card-footer"><button class="primary" data-nitro-plan="basic">Выбрать Basic</button></div></div></article><article class="ds-shop-card"><div class="ds-shop-card-info"><h2>Nitro</h2><div class="ds-shop-card-desc">Все преимущества Basic и два слота для бустов серверов.</div><div class="ds-shop-price"><i>◈</i>3 800 / 30 дней</div><div class="ds-shop-card-footer"><button class="primary" data-nitro-plan="plus">Получить Nitro</button></div></div></article></div><p class="ds-shop-card-desc">Оплата выполняется внутренними орбсами Discored. Реальные платежи не подключены.</p>';
  }else if(storeTab==="boosts"){
-  if(!serverId)content='<div class="shop-empty"><h3>Сначала открой сервер</h3>Выбери сервер слева, затем вернись сюда, чтобы поддержать его бустом.</div>';
-  else if(boostInfo?.error)content='<div class="shop-empty">'+esc(boostInfo.error)+'</div>';
+  if(!serverId)content='<div class="ds-shop-empty">Открой сервер, чтобы посмотреть его бусты.</div>';
+  else if(boostInfo?.error)content='<div class="ds-shop-empty">'+esc(boostInfo.error)+'</div>';
   else{
    const count=boostInfo?.boost_count||0,level=boostInfo?.level||0,next=boostInfo?.next_level_at;
    const goal=level===0?2:level===1?7:level===2?14:14;
    const progress=level>=3?100:Math.min(100,Math.round(count/goal*100));
    const nitroAvailable=boostInfo?.nitro_plan==="plus"&&boostInfo.nitro_boosts_used<(boostInfo.nitro_boost_slots||0);
-   content='<div class="shop-section-head"><div><h2>Бусты серверов</h2><p>Поддерживай сообщества и открывай новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-note" style="margin-top:12px">Уровень 1 — 2 буста · Уровень 2 — 7 бустов · Уровень 3 — 14 бустов.</div>'+(boostInfo.my_boost?'<div class="shop-note" style="margin-top:10px">Ты поддерживаешь этот сервер ('+(boostInfo.my_boost.source==="nitro"?"Nitro":"за орбсы")+'). Активен до '+esc(new Date(boostInfo.my_boost.expires_at).toLocaleDateString("ru-RU"))+'.</div><div class="shop-boost-actions"><button class="secondary" id="removeServerBoost">Убрать мой буст</button></div>':'<div class="shop-boost-actions">'+(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button></div>')+'</div>';
-   if(boostInfo.nitro_active)content+='<div class="shop-note" style="margin-top:12px">Nitro '+esc(boostInfo.nitro_plan==="plus"?"активен":"Basic активен")+'. Использовано слотов: '+boostInfo.nitro_boosts_used+' / '+boostInfo.nitro_boost_slots+'.</div>';
+   content='<div class="ds-shop-section-head"><div><h2>Бусты серверов</h2><p>Поддерживай сообщества и открывай новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-boost-actions">'+(boostInfo.my_boost?'<button class="secondary" id="removeServerBoost">Убрать мой буст</button>':(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button>')+'</div></div>';
   }
  }else if(storeTab==="history"){
   const rows=storeData.transactions||[];
-  content='<div class="shop-section-head"><div><h2>История орбсов</h2><p>Последние операции с балансом Discored.</p></div></div>'+(rows.length?'<div class="shop-history">'+rows.map(row=>'<div class="shop-history-row"><span>'+esc(row.description||"Операция")+'<br><span class="muted">'+(row.created_at?new Date(row.created_at).toLocaleString("ru-RU"):"")+'</span></span><b class="'+(row.amount>=0?"positive":"negative")+'">'+(row.amount>0?"+":"")+row.amount+' ◈</b></div>').join("")+'</div>':'<div class="shop-empty">Операций пока нет.</div>');
- }else{
-  const allItems=(storeData.items||[]);
-  const categories=[["all","Все"],["avatar_decoration","Украшения аватара"],["profile_effect","Эффекты"],["nameplate","Таблички"],["profile_frame","Рамки"],["nitro","Nitro"]];
-  let items=allItems;
-  let cat="all";
-  if(storeTab==="collection")items=items.filter(item=>item.owned);
-  if(storeTab==="orbs")items=items.filter(item=>!item.nitro_only&&item.price>0);
-  if(storeTab==="browse"){
-   const filter=window.shopBrowseKind||"all";
-   cat=filter;
-   if(filter==="nitro")items=items.filter(item=>item.nitro_only);else if(filter!=="all")items=items.filter(item=>item.kind===filter);
-   if(storeSearch.trim()){
-    const q=storeSearch.trim().toLocaleLowerCase();
-    items=items.filter(item=>(item.title+" "+item.description+" "+item.kind).toLocaleLowerCase().includes(q));
-   }
-   if(storeSort==="price_up")items.sort((a,b)=>a.price-b.price);
-   else if(storeSort==="price_down")items.sort((a,b)=>b.price-a.price);
-   else if(storeSort==="name")items.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
-  }else if(storeTab==="featured"){
-   items=items.filter(item=>!item.nitro_only);
-  }
-  if(storeTab==="featured"){
-   const newItems=items.slice(0,3);
-   const more=items.slice(3,6);
-   content='<section class="shop-hero"><div class="shop-hero-copy"><div class="shop-eyebrow"><i></i> DISCORED SHOP · НОВАЯ КОЛЛЕКЦИЯ</div><h2>Вырази себя.</h2><p>Украшения для аватара, эффекты профиля и таблички, которые помогут сделать твой профиль узнаваемым.</p><div class="shop-hero-actions"><button class="primary" data-shop-tab="browse">Просмотреть всё</button><button class="secondary" data-shop-tab="orbs">Магазин орбсов</button></div></div><div class="shop-hero-art"><div class="shop-hero-orbit"><div class="shop-hero-avatar">'+esc(initial(me?.display_name||"D"))+'</div></div><div class="shop-hero-name">'+esc(me?.display_name||"Discored User")+'</div></div></section>'+
-   '<div class="shop-section-head"><div><h2>Рекомендуем</h2><p>Подборка предметов для твоего профиля.</p></div><small>'+newItems.length+' предмета</small></div>'+shopItemsMarkup(newItems)+
-   (more.length?'<div class="shop-section-head"><div><h2>Ещё для твоего профиля</h2><p>Открой другие украшения в магазине.</p></div><button class="link" data-shop-tab="browse">Показать всё</button></div>'+shopItemsMarkup(more):"");
-  }else{
-   const sectionTitle=storeTab==="collection"?"Моя коллекция":storeTab==="orbs"?"Orbs Shop — эксклюзивы за орбсы":"Просмотр магазина";
-   content='<div class="shop-section-head"><div><h2>'+sectionTitle+'</h2><p>'+(storeTab==="collection"?"Все приобретённые предметы, которые принадлежат тебе.":storeTab==="orbs"?"Выбирай украшения и покупай их за орбсы Discored.":"Найди украшение, эффект, рамку или табличку для своего профиля.")+'</p></div><small>'+items.length+' предметов</small></div>';
-   if(storeTab==="browse"){
-    content+='<div class="shop-toolbar"><div class="shop-categories">'+categories.map(([id,label])=>'<button type="button" class="'+(cat===id?'active':'')+'" data-shop-kind="'+id+'">'+label+'</button>').join("")+'</div><div class="shop-search-sort"><input type="search" id="shopSearch" value="'+esc(storeSearch)+'" placeholder="Поиск предметов"><select id="shopSort"><option value="featured" '+(storeSort==="featured"?"selected":"")+'>Сначала популярные</option><option value="price_up" '+(storeSort==="price_up"?"selected":"")+'>Сначала дешевле</option><option value="price_down" '+(storeSort==="price_down"?"selected":"")+'>Сначала дороже</option><option value="name" '+(storeSort==="name"?"selected":"")+'>По названию</option></select></div></div>';
-   }
-   content+=shopItemsMarkup(items);
-  }
+  content='<div class="ds-shop-section-head"><div><h2>История орбсов</h2><p>Последние операции с балансом.</p></div></div>'+(rows.length?'<div class="shop-history">'+rows.map(row=>'<div class="shop-history-row"><span>'+esc(row.description||"Операция")+'<br><span class="muted">'+(row.created_at?new Date(row.created_at).toLocaleString("ru-RU"):"")+'</span></span><b class="'+(row.amount>=0?"positive":"negative")+'">'+(row.amount>0?"+":"")+row.amount+' ◈</b></div>').join("")+'</div>':'<div class="ds-shop-empty">Операций пока нет.</div>');
  }
- $("modalBody").innerHTML='<div class="shop-layout"><main class="shop-content">'+top+content+'</main></div>';
- $("modalBody").querySelectorAll("[data-shop-tab]").forEach(button=>button.onclick=()=>{storeSearch="";window.shopBrowseKind="all";renderShopTab(button.dataset.shopTab);});
- $("modalBody").querySelectorAll("[data-shop-preview]").forEach(button=>button.onclick=()=>renderShopItem(button.dataset.shopPreview));
- $("shopDetailBack")?.addEventListener("click",()=>renderShopTab(storeTab));
- $("modalBody").querySelectorAll("[data-shop-kind]").forEach(button=>button.onclick=()=>{window.shopBrowseKind=button.dataset.shopKind;renderShopContent();});
- $("shopSearch")?.addEventListener("input",event=>{const value=event.target.value;storeSearch=value;const pos=value.length;renderShopContent().then(()=>{const input=$("shopSearch");if(input){input.focus();input.setSelectionRange(pos,pos);}});});
- $("shopSort")?.addEventListener("change",event=>{storeSort=event.target.value;renderShopContent();});
- $("claimDailyOrbs")?.addEventListener("click",async()=>{try{const result=await api("/api/shop/daily",{method:"POST"});toast("Получено "+result.reward+" орбсов");await reloadStore();await renderShopContent();}catch(error){toast(error.message,true);}});
- $("modalBody").querySelectorAll("[data-shop-buy]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/shop/items/"+encodeURIComponent(button.dataset.shopBuy)+"/purchase",{method:"POST"});toast("Предмет добавлен в коллекцию");await reloadStore();await renderShopContent();}catch(error){toast(error.message,true);button.disabled=false;}});
- $("modalBody").querySelectorAll("[data-shop-equip]").forEach(button=>button.onclick=async()=>{try{const item=storeData.items.find(entry=>entry.slug===button.dataset.shopEquip);await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:item.kind,item_slug:item.slug})});await refreshMyEconomyProfile();await reloadStore();toast("Украшение надето");await renderShopContent();}catch(error){toast(error.message,true);}});
- $("modalBody").querySelectorAll("[data-shop-remove]").forEach(button=>button.onclick=async()=>{try{await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:button.dataset.shopRemove,item_slug:null})});await refreshMyEconomyProfile();await reloadStore();toast("Украшение снято");await renderShopContent();}catch(error){toast(error.message,true);}});
- $("modalBody").querySelectorAll("[data-open-nitro]").forEach(button=>button.onclick=()=>renderShopTab("nitro"));
- $("modalBody").querySelectorAll("[data-nitro-plan]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/nitro/subscribe",{method:"POST",body:JSON.stringify({plan:button.dataset.nitroPlan})});await reloadStore();await refreshMyEconomyProfile();toast("Подписка Discored активирована");await renderShopTab("nitro");}catch(error){toast(error.message,true);button.disabled=false;}});
- $("modalBody").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:button.dataset.boostSource})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("shopPage").innerHTML='<div class="ds-shop-shell">'+header+'<main class="ds-shop-main" id="dsShopMain"><div class="ds-shop-inner">'+content+'</div></main></div>';
+ $("shopPage").querySelectorAll("[data-shop-tab]").forEach(button=>button.onclick=()=>renderShopTab(button.dataset.shopTab));
+ $("dsShopClose").onclick=closeShop;
+ $("dsShopCollection").onclick=()=>renderShopTab("collection");
+ $("dsShopMore").onclick=()=>$("dsShopUtilityMenu").classList.toggle("hidden");
+ $("dsShopSearch")?.addEventListener("input",event=>{
+  storeSearch=event.target.value;const pos=event.target.selectionStart;
+  renderShopContent().then(()=>{const input=$("dsShopSearch");if(input){input.focus();input.setSelectionRange(pos,pos);}});
+ });
+ $("dsShopSort")?.addEventListener("change",event=>{storeSort=event.target.value;renderShopContent();});
+ $("dsClearFilters")?.addEventListener("click",()=>{shopFilters={kinds:[],colors:[],themes:[],orbsEligible:false,bundles:false};renderShopContent();});
+ $("shopPage").querySelectorAll("[data-shop-kind-filter]").forEach(input=>input.onchange=()=>{const id=input.dataset.shopKindFilter;shopFilters.kinds=input.checked?[...shopFilters.kinds,id]:shopFilters.kinds.filter(x=>x!==id);renderShopContent();});
+ $("dsOrbsEligible")?.addEventListener("change",event=>{shopFilters.orbsEligible=event.target.checked;renderShopContent();});
+ $("shopPage").querySelectorAll("[data-shop-color-filter]").forEach(button=>button.onclick=()=>{const id=button.dataset.shopColorFilter;shopFilters.colors=shopFilters.colors.includes(id)?shopFilters.colors.filter(x=>x!==id):[...shopFilters.colors,id];renderShopContent();});
+ $("shopPage").querySelectorAll("[data-shop-theme-filter]").forEach(button=>button.onclick=()=>{const id=button.dataset.shopThemeFilter;shopFilters.themes=shopFilters.themes.includes(id)?shopFilters.themes.filter(x=>x!==id):[...shopFilters.themes,id];renderShopContent();});
+ $("dsMobileFilters")?.addEventListener("click",()=>$("shopPage").querySelector(".ds-shop-filters")?.classList.toggle("collapsed"));
+ $("shopPage").querySelectorAll("[data-shop-preview]").forEach(button=>button.onclick=()=>renderShopItem(button.dataset.shopPreview));
+ $("dsShopBack")?.addEventListener("click",()=>renderShopContent());
+ $("shopPage").querySelectorAll("[data-shop-buy]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/shop/items/"+encodeURIComponent(button.dataset.shopBuy)+"/purchase",{method:"POST"});await reloadStore();await refreshMyEconomyProfile();toast("Предмет добавлен в коллекцию");await renderShopContent();}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("shopPage").querySelectorAll("[data-shop-equip]").forEach(button=>button.onclick=async()=>{try{const item=storeData.items.find(entry=>entry.slug===button.dataset.shopEquip);await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:item.kind,item_slug:item.slug})});await refreshMyEconomyProfile();await reloadStore();toast("Украшение применено");await renderShopContent();}catch(error){toast(error.message,true);}});
+ $("dsBuyBundle")?.addEventListener("click",async event=>{event.currentTarget.disabled=true;try{const slug=storeItemView.slice(7);await api("/api/shop/bundles/"+encodeURIComponent(slug)+"/purchase",{method:"POST"});await reloadStore();toast("Набор добавлен в коллекцию");await renderShopContent();}catch(error){toast(error.message,true);event.currentTarget.disabled=false;}});
+ $("shopPage").querySelectorAll("[data-open-nitro]").forEach(button=>button.onclick=()=>renderShopTab("nitro"));
+ $("shopPage").querySelectorAll("[data-nitro-plan]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/nitro/subscribe",{method:"POST",body:JSON.stringify({plan:button.dataset.nitroPlan})});await reloadStore();await refreshMyEconomyProfile();toast("Подписка Discored активирована");await renderShopTab("nitro");}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("shopPage").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:button.dataset.boostSource})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
  $("removeServerBoost")?.addEventListener("click",async()=>{try{await api("/api/servers/"+serverId+"/boosts/me",{method:"DELETE"});await renderShopTab("boosts");toast("Буст снят");}catch(error){toast(error.message,true);}});
 }
 async function openAdminPanel(){
