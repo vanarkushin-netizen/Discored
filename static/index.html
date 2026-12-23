@@ -303,6 +303,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .forum-mode .messages{padding-top:26px}.forum-mode .msg{background:#ffffff08;border:1px solid #ffffff0d;border-radius:12px;margin:6px 0;padding:14px}.forum-mode .msg:hover{background:#ffffff0d;border-color:#ffffff20}.forum-mode .composer-wrap:before{content:"Каждая публикация получает отдельное обсуждение";display:block;color:var(--muted);font-size:11px;margin:0 2px 8px}
 
 .onboarding-rules{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#e5e6ef;background:#171820;border:1px solid #ffffff12;border-radius:10px;padding:14px;max-height:250px;overflow:auto}.onboarding-preview{text-align:left}.onboarding-preview>h2{text-align:center;margin:10px 0}.onboarding-preview>.muted{text-align:center;line-height:1.55}.onboarding-server-mark{width:64px;height:64px;display:grid;place-items:center;margin:0 auto 8px;border-radius:20px;background:linear-gradient(145deg,#8992ff,#515fdb);font-size:27px;font-weight:900}.onboarding-accept{margin:15px 0;padding:12px;background:#ffffff08;border-radius:9px}
+
+.voice-room{flex:1;display:grid;place-items:center;padding:25px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#6572f525,transparent 58%)}.voice-room-card{width:min(650px,100%);text-align:center;background:#20212a;border:1px solid #ffffff12;border-radius:22px;padding:34px;box-shadow:0 20px 70px #0003}.voice-room-mark{width:76px;height:76px;border-radius:24px;display:grid;place-items:center;margin:0 auto 15px;background:#6875f526;color:#aab2ff;font-size:36px}.voice-room-kicker{font-size:10px;font-weight:900;letter-spacing:1.6px;color:#aab2ff}.voice-room-card h1{font-size:27px;margin:9px 0}.voice-room-card>p{line-height:1.55}.voice-participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:24px 0}.voice-member{display:flex;align-items:center;gap:10px;padding:11px;background:#ffffff08;border:1px solid #ffffff10;border-radius:11px;text-align:left}.voice-member-avatar{width:34px;height:34px;display:grid;place-items:center;background:#5966d9;border-radius:50%;font-weight:900}.voice-member-name{font-weight:800;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.voice-member-state{color:var(--muted);font-size:10px}.voice-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:18px 0}.voice-room-note{font-size:11px;color:var(--muted);max-width:470px;margin:20px auto 0}.voice-audio-dock{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -399,6 +401,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null;
+let voiceLocalStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
@@ -694,7 +697,11 @@ async function openChannel(ch){
  api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
  api("/api/channels/"+ch.id+"/read",{method:"POST"}).then(refreshUnreadBadges).catch(()=>{});
  if(ch.type==="voice"){
-  $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">◖</div><h1>Голосовой канал</h1><p>Канал уже создан. Голосовые звонки и WebRTC подключим отдельным этапом.</p></div></div>';
+  $("chatColumn").innerHTML='<section class="voice-room"><div class="voice-room-card"><div class="voice-room-mark">◖</div><div class="voice-room-kicker">ГОЛОСОВОЙ КАНАЛ</div><h1>'+esc(ch.name)+'</h1><p class="muted" id="voiceRoomStatus">Ты пока не подключён. Микрофон включится только после нажатия кнопки.</p><div class="voice-participants" id="voiceParticipants"></div><div class="voice-controls"><button class="primary" id="voiceJoinButton">Подключиться</button><button class="secondary hidden" id="voiceMuteButton">Выключить микрофон</button><button class="danger hidden" id="voiceLeaveButton">Отключиться</button></div><p class="voice-room-note">Для голосовой связи браузеру понадобится разрешение на микрофон. Звонки работают через WebRTC; доступность зависит от сети и браузера.</p></div><div id="voiceAudioDock" class="voice-audio-dock"></div></section>';
+  $("voiceJoinButton").onclick=()=>joinVoiceChannel(ch);
+  $("voiceMuteButton").onclick=toggleVoiceMute;
+  $("voiceLeaveButton").onclick=leaveVoiceRoom;
+  renderVoiceParticipants();
   return;
  }
  $("chatColumn").classList.toggle("forum-mode",ch.type==="forum");
@@ -718,7 +725,138 @@ async function openChannel(ch){
  }catch(e){$("messages").innerHTML='<div class="system-note">'+esc(e.message)+'</div>';}
  setTimeout(()=>$("messageInput")?.focus(),50);
 }
-function closeSocket(){if(socket){socket.onclose=null;socket.close();socket=null;}}
+function stopVoiceMedia(){
+ voicePeers.forEach(pc=>{try{pc.close();}catch(error){}});
+ voicePeers.clear();voicePeerNames.clear();
+ if(voiceLocalStream){voiceLocalStream.getTracks().forEach(track=>track.stop());voiceLocalStream=null;}
+ voiceMuted=false;
+}
+function closeSocket(){
+ if(socket){
+  if(voiceActive&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"voice_leave"}));}catch(error){}}
+  socket.onclose=null;socket.close();socket=null;
+ }
+ voiceActive=false;stopVoiceMedia();
+}
+function renderVoiceParticipants(){
+ const root=$("voiceParticipants");if(!root)return;
+ const people=[{id:me?.id,display_name:me?.display_name||"Ты",self:true},...Array.from(voicePeerNames.entries()).map(([id,display_name])=>({id,display_name}))];
+ root.innerHTML=people.map(person=>'<div class="voice-member"><div class="voice-member-avatar">'+esc(initial(person.display_name))+'</div><div class="voice-member-name">'+esc(person.display_name)+'</div><span class="voice-member-state">'+(person.self?(voiceMuted?"Микрофон выключен":voiceActive?"Ты подключён":"Ты"):"На связи")+'</span></div>').join("")||'<p class="muted">Участников пока нет.</p>';
+ const status=$("voiceRoomStatus");
+ if(status)status.textContent=voiceActive?"Ты подключён к голосовому каналу. Участники могут присоединяться.":"Ты пока не подключён. Микрофон включится только после нажатия кнопки.";
+ $("voiceJoinButton")?.classList.toggle("hidden",voiceActive);
+ $("voiceMuteButton")?.classList.toggle("hidden",!voiceActive);
+ $("voiceLeaveButton")?.classList.toggle("hidden",!voiceActive);
+ if($("voiceMuteButton"))$("voiceMuteButton").textContent=voiceMuted?"Включить микрофон":"Выключить микрофон";
+}
+function sendVoiceSignal(targetUserId,signal){
+ if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"voice_signal",target_user_id:Number(targetUserId),signal}));
+}
+async function ensureVoicePeer(remoteUserId,initiator=false){
+ remoteUserId=Number(remoteUserId);
+ if(!remoteUserId||remoteUserId===me?.id||!voiceLocalStream)return voicePeers.get(remoteUserId)||null;
+ let pc=voicePeers.get(remoteUserId);
+ if(pc)return pc;
+ pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ pc.pendingVoiceCandidates=[];
+ voicePeers.set(remoteUserId,pc);
+ voiceLocalStream.getTracks().forEach(track=>pc.addTrack(track,voiceLocalStream));
+ pc.onicecandidate=event=>{if(event.candidate)sendVoiceSignal(remoteUserId,{candidate:event.candidate.toJSON()});};
+ pc.ontrack=event=>{
+  const dock=$("voiceAudioDock");if(!dock)return;
+  let audio=dock.querySelector('[data-voice-audio="'+remoteUserId+'"]');
+  if(!audio){audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.dataset.voiceAudio=String(remoteUserId);dock.appendChild(audio);}
+  audio.srcObject=event.streams[0];
+  audio.play().catch(()=>{const status=$("voiceRoomStatus");if(status)status.textContent="Звук заблокирован браузером. Нажми на страницу, чтобы разрешить воспроизведение.";});
+ };
+ pc.onconnectionstatechange=()=>{
+  if(pc.connectionState==="failed"||pc.connectionState==="closed"){
+   if(pc.connectionState==="failed")toast("Не удалось соединиться с участником. Возможно, сети нужен TURN-сервер.",true);
+  }
+ };
+ if(initiator){
+  try{
+   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+   sendVoiceSignal(remoteUserId,{description:pc.localDescription.toJSON()});
+  }catch(error){toast("Не удалось начать голосовое соединение: "+error.message,true);}
+ }
+ return pc;
+}
+async function handleVoiceSignal(fromUserId,signal){
+ try{
+  let pc=voicePeers.get(Number(fromUserId));
+  if(!pc)pc=await ensureVoicePeer(Number(fromUserId),false);
+  if(!pc)return;
+  if(signal?.description){
+   await pc.setRemoteDescription(new RTCSessionDescription(signal.description));
+   if(signal.description.type==="offer"){
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    sendVoiceSignal(fromUserId,{description:pc.localDescription.toJSON()});
+   }
+   for(const candidate of pc.pendingVoiceCandidates.splice(0)){
+    try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(error){}
+   }
+  }
+  if(signal?.candidate){
+   if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+   else pc.pendingVoiceCandidates.push(signal.candidate);
+  }
+ }catch(error){toast("Ошибка голосового соединения: "+error.message,true);}
+}
+async function joinVoiceChannel(channel){
+ if(voiceActive)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Этот браузер не поддерживает голосовые звонки WebRTC",true);return;}
+ const joinButton=$("voiceJoinButton");if(joinButton)joinButton.disabled=true;
+ try{
+  voiceLocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  voiceActive=true;voiceMuted=false;
+  const proto=location.protocol==="https:"?"wss:":"ws:";
+  socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channel.id+"?token="+encodeURIComponent(token));
+  socket.onopen=()=>socket.send(JSON.stringify({type:"voice_join"}));
+  socket.onmessage=async event=>{
+   let packet;try{packet=JSON.parse(event.data);}catch(error){return;}
+   if(packet.type==="voice_peers"){
+    (packet.users||[]).forEach(person=>{voicePeerNames.set(Number(person.id),person.display_name||"Участник");});
+    renderVoiceParticipants();
+    for(const person of packet.users||[])await ensureVoicePeer(person.id,Number(me.id)<Number(person.id));
+   }else if(packet.type==="voice_peer_joined"){
+    voicePeerNames.set(Number(packet.user_id),packet.display_name||"Участник");
+    renderVoiceParticipants();
+    await ensureVoicePeer(packet.user_id,Number(me.id)<Number(packet.user_id));
+   }else if(packet.type==="voice_peer_left"){
+    const id=Number(packet.user_id),pc=voicePeers.get(id);
+    if(pc){pc.close();voicePeers.delete(id);}
+    voicePeerNames.delete(id);
+    $("voiceAudioDock")?.querySelector('[data-voice-audio="'+id+'"]')?.remove();
+    renderVoiceParticipants();
+   }else if(packet.type==="voice_signal"){
+    await handleVoiceSignal(packet.from_user_id,packet.signal||{});
+   }
+  };
+  socket.onclose=()=>{
+   if(voiceActive){voiceActive=false;stopVoiceMedia();renderVoiceParticipants();toast("Соединение с голосовой комнатой закрыто",true);}
+  };
+  socket.onerror=()=>toast("Не удалось подключиться к голосовой комнате",true);
+  renderVoiceParticipants();
+ }catch(error){
+  voiceActive=false;stopVoiceMedia();if(joinButton)joinButton.disabled=false;
+  toast(error.name==="NotAllowedError"?"Нет разрешения на микрофон. Разреши доступ в настройках браузера.":error.message||"Не удалось включить микрофон",true);
+  renderVoiceParticipants();
+ }
+ if(joinButton)joinButton.disabled=false;
+}
+function toggleVoiceMute(){
+ if(!voiceLocalStream)return;
+ voiceMuted=!voiceMuted;
+ voiceLocalStream.getAudioTracks().forEach(track=>{track.enabled=!voiceMuted;});
+ renderVoiceParticipants();
+}
+function leaveVoiceRoom(){
+ if(socket&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"voice_leave"}));}catch(error){}}
+ voiceActive=false;
+ if(socket){socket.onclose=null;socket.close();socket=null;}
+ stopVoiceMedia();renderVoiceParticipants();
+}
 function connectSocket(channelId){
  if(!token)return;
  const proto=location.protocol==="https:"?"wss:":"ws:";
