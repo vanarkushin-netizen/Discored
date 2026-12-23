@@ -1,5 +1,6 @@
 import os
 import re
+import json
 import hmac
 import secrets
 import hashlib
@@ -152,6 +153,13 @@ class CommunitySettings(Base):
     default_notifications: Mapped[str] = mapped_column(String(16), default="all")
     allow_member_invites: Mapped[bool] = mapped_column(Boolean, default=True)
     system_channel_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class CommunityAdvancedSettings(Base):
+    __tablename__ = "discored_community_advanced_settings"
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), primary_key=True)
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class ChannelCategory(Base):
@@ -735,6 +743,141 @@ class ServerSettingsBody(BaseModel):
     allow_member_invites: bool = True
 
 
+class ServerAdvancedSettingsBody(BaseModel):
+    settings: dict[str, object] = Field(default_factory=dict)
+
+
+SERVER_ADVANCED_DEFAULTS = {
+    # Welcome and server presentation (10)
+    "welcome_enabled": False,
+    "welcome_message": "Добро пожаловать, {user}!",
+    "welcome_channel_id": 0,
+    "leave_enabled": False,
+    "leave_message": "{user} покинул сервер.",
+    "leave_channel_id": 0,
+    "server_language": "ru",
+    "show_member_count": True,
+    "show_online_count": True,
+    "default_slowmode_seconds": 0,
+    # Messages and channel features (10)
+    "allow_member_attachments": True,
+    "allow_images": True,
+    "allow_documents": True,
+    "allow_gifs": True,
+    "allow_embeds": True,
+    "allow_member_reactions": True,
+    "allow_member_polls": True,
+    "allow_member_threads": True,
+    "allow_member_events": True,
+    "max_message_length": 2000,
+    # Safety and automod (10)
+    "max_attachment_size_mb": 5,
+    "max_mentions_per_message": 5,
+    "allow_everyone_mentions": False,
+    "allow_external_links": True,
+    "block_invite_links": False,
+    "auto_mod_enabled": False,
+    "blocked_words": "",
+    "repeat_message_protection": False,
+    "duplicate_window_seconds": 10,
+    "new_member_restriction_minutes": 0,
+    # Member management (10)
+    "allow_member_nicknames": True,
+    "notify_member_joins": False,
+    "notify_member_leaves": False,
+    "show_member_presence": True,
+    "show_member_join_dates": False,
+    "member_list_sort": "activity",
+    "allow_member_message_editing": True,
+    "allow_member_message_deleting": True,
+    "allow_member_pinning": True,
+    "allow_member_status": True,
+    # Invites and community (10)
+    "invite_default_expiry_hours": 24,
+    "invite_default_max_uses": 0,
+    "allow_permanent_invites": True,
+    "require_rules_acceptance": False,
+    "server_rules_text": "",
+    "welcome_screen_enabled": False,
+    "welcome_screen_title": "Добро пожаловать!",
+    "welcome_screen_description": "",
+    "moderation_log_enabled": True,
+    "show_channel_topics": True,
+}
+
+SERVER_ADVANCED_RANGES = {
+    "welcome_channel_id": (0, 2147483647),
+    "leave_channel_id": (0, 2147483647),
+    "default_slowmode_seconds": (0, 21600),
+    "max_message_length": (20, 2000),
+    "max_attachment_size_mb": (1, 5),
+    "max_mentions_per_message": (0, 20),
+    "duplicate_window_seconds": (2, 120),
+    "new_member_restriction_minutes": (0, 1440),
+    "invite_default_expiry_hours": (0, 8760),
+    "invite_default_max_uses": (0, 100),
+}
+
+SERVER_ADVANCED_TEXT_LIMITS = {
+    "welcome_message": 300,
+    "leave_message": 300,
+    "blocked_words": 1000,
+    "server_rules_text": 3000,
+    "welcome_screen_title": 80,
+    "welcome_screen_description": 500,
+}
+
+SERVER_ADVANCED_ENUMS = {
+    "server_language": {"ru", "en", "fi"},
+    "member_list_sort": {"activity", "name", "newest"},
+}
+
+
+def load_server_advanced_settings(db: Session, community_id: int) -> dict:
+    row = db.get(CommunityAdvancedSettings, community_id)
+    values = dict(SERVER_ADVANCED_DEFAULTS)
+    if row and row.payload:
+        try:
+            stored = json.loads(row.payload)
+            if isinstance(stored, dict):
+                values.update({key: value for key, value in stored.items() if key in SERVER_ADVANCED_DEFAULTS})
+        except (TypeError, ValueError):
+            pass
+    return values
+
+
+def validate_server_advanced_settings(payload: dict, db: Session, community_id: int) -> dict:
+    if not isinstance(payload, dict) or len(payload) > len(SERVER_ADVANCED_DEFAULTS):
+        raise HTTPException(status_code=400, detail="Некорректный набор настроек сервера")
+    clean = {}
+    for key, value in payload.items():
+        if key not in SERVER_ADVANCED_DEFAULTS:
+            raise HTTPException(status_code=400, detail=f"Неизвестная настройка: {key}")
+        default = SERVER_ADVANCED_DEFAULTS[key]
+        if isinstance(default, bool):
+            if type(value) is not bool:
+                raise HTTPException(status_code=422, detail=f"Для {key} требуется переключатель")
+        elif isinstance(default, int):
+            if type(value) is not int:
+                raise HTTPException(status_code=422, detail=f"Для {key} требуется целое число")
+            low, high = SERVER_ADVANCED_RANGES[key]
+            if value < low or value > high:
+                raise HTTPException(status_code=422, detail=f"Значение {key} должно быть от {low} до {high}")
+        elif isinstance(default, str):
+            if not isinstance(value, str):
+                raise HTTPException(status_code=422, detail=f"Для {key} требуется текст")
+            if len(value) > SERVER_ADVANCED_TEXT_LIMITS.get(key, 100):
+                raise HTTPException(status_code=422, detail=f"Слишком длинное значение {key}")
+        if key in SERVER_ADVANCED_ENUMS and value not in SERVER_ADVANCED_ENUMS[key]:
+            raise HTTPException(status_code=422, detail=f"Недопустимое значение {key}")
+        if key in ("welcome_channel_id", "leave_channel_id") and value:
+            channel = db.get(Channel, value)
+            if not channel or channel.community_id != community_id:
+                raise HTTPException(status_code=422, detail="Канал должен принадлежать этому серверу")
+        clean[key] = value
+    return clean
+
+
 class CategoryBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
@@ -1312,6 +1455,31 @@ def get_server_settings(community_id: int, db: Session = Depends(get_db), user: 
         "allow_member_invites": settings.allow_member_invites,
         "system_channel_id": settings.system_channel_id,
     }
+
+
+@app.get("/api/servers/{community_id}/advanced-settings")
+def get_server_advanced_settings(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    return {"settings": load_server_advanced_settings(db, community_id), "count": len(SERVER_ADVANCED_DEFAULTS)}
+
+
+@app.patch("/api/servers/{community_id}/advanced-settings")
+def update_server_advanced_settings(community_id: int, body: ServerAdvancedSettingsBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Расширенные настройки доступны владельцу и администраторам")
+    clean = validate_server_advanced_settings(body.settings, db, community_id)
+    values = load_server_advanced_settings(db, community_id)
+    values.update(clean)
+    row = db.get(CommunityAdvancedSettings, community_id)
+    if row is None:
+        row = CommunityAdvancedSettings(community_id=community_id, payload=json.dumps(values, ensure_ascii=False))
+        db.add(row)
+    else:
+        row.payload = json.dumps(values, ensure_ascii=False)
+        row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "settings": values, "updated": len(clean)}
 
 
 @app.patch("/api/servers/{community_id}/settings")
