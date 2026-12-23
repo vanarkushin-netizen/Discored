@@ -571,6 +571,106 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
  .msg-tools button{background:#383a40;border:1px solid #45474d}
  .channel-group-head .category-head-action{opacity:1}
 }
+
+/* Orbs, Shop, Nitro and cosmetics */
+.shop-orbs-badge{margin-left:auto;font-size:10px;color:#c9c4ff;background:#7566df22;border:1px solid #8277f055;padding:3px 7px;border-radius:20px;white-space:nowrap}
+.user-economy-mini{display:flex!important;align-items:center;gap:6px;color:#c9c4ff!important;font-size:10px!important}
+#selfNitroBadge,.nitro-profile-badge{font-size:9px;letter-spacing:.7px;color:#d9ceff;background:linear-gradient(90deg,#6452c9,#8b58c9);padding:3px 6px;border-radius:5px;font-weight:900}
+#shopButton{position:relative}
+.shop-shell{display:flex;flex-direction:column;gap:15px}
+.shop-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid #ffffff12;background:linear-gradient(120deg,#45418a44,#282b3944);border-radius:14px}
+.shop-balance{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:#e5ddff}
+.shop-balance small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:3px}
+.shop-orb-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#b7a3ff,#6b5ad1);color:white;font-size:21px;box-shadow:0 6px 24px #7865e755}
+.shop-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ffffff14;padding-bottom:10px}
+.shop-tab{border:0;background:transparent;color:#aaaabd;border-radius:8px;padding:8px 11px;font-size:12px}
+.shop-tab:hover,.shop-tab.active{background:#6265c62a;color:#fff}
+.shop-section-title{font-size:18px;margin:2px 0 4px}
+.shop-section-subtitle{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 8px}
+.shop-items-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.shop-item-card{min-width:0;background:#292b36;border:1px solid #ffffff12;border-radius:13px;overflow:hidden;display:flex;flex-direction:column}
+.shop-item-card:hover{border-color:#8584dd88;transform:translateY(-2px)}
+.cosmetic-preview{height:126px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 20%,#55527a,#262936 65%)}
+.cosmetic-preview:before{content:"";position:absolute;width:185px;height:185px;border-radius:50%;border:1px solid #ffffff12}
+.cosmetic-preview-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cosmetic-demo-avatar{width:51px;height:51px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#8992ff,#4751a6);color:#fff;font-size:22px;font-weight:900;position:relative;border:3px solid #ffffff33}
+.cosmetic-demo-name{font-size:11px;font-weight:800;color:#f0efff;padding:4px 11px;border-radius:7px;background:#ffffff12}
+.cosmetic-preview.style-aurora{background:radial-gradient(circle at 30% 20%,#437d87,#272b42 70%)}
+.cosmetic-preview.style-ember{background:radial-gradient(circle at 50% 30%,#974c3c,#292330 70%)}
+.cosmetic-preview.style-nebula{background:radial-gradient(circle at 50% 30%,#6951a0,#252438 70%)}
+.cosmetic-preview.style-royal{background:radial-gradient(circle at 50% 30%,#8d743c,#2c2930 70%)}
+.cosmetic-preview.style-neon{background:radial-gradient(circle at 50% 30%,#245e69,#242b36 70%)}
+.cosmetic-preview.style-orbit{background:radial-gradient(circle at 50% 30%,#315d89,#222638 70%)}
+.cosmetic-preview.style-flora,.cosmetic-preview.style-sakura{background:radial-gradient(circle at 50% 30%,#9b668c,#312637 70%)}
+.cosmetic-preview.style-crystal,.cosmetic-preview.style-ice{background:radial-gradient(circle at 50% 30%,#548aa3,#252b3b 70%)}
+.cosmetic-preview.style-stars,.cosmetic-preview.style-comet,.cosmetic-preview.style-hyper{background:radial-gradient(circle at 50% 30%,#6454a1,#242439 70%)}
+.cosmetic-preview.style-glitch,.cosmetic-preview.style-synth,.cosmetic-preview.style-impulse{background:radial-gradient(circle at 50% 30%,#9b4a9b,#25243b 70%)}
+.cosmetic-preview.style-gold,.cosmetic-preview.style-royal{background:radial-gradient(circle at 50% 30%,#987b43,#292832 70%)}
+.cosmetic-preview.style-nitro{background:radial-gradient(circle at 50% 30%,#6253c4,#222438 70%)}
+.cosmetic-preview.kind-profile_frame .cosmetic-demo-avatar{box-shadow:0 0 0 5px #8f83f4,0 0 22px #8f83f4aa}
+.cosmetic-preview.kind-avatar_decoration .cosmetic-demo-avatar{box-shadow:0 0 0 4px #75d8d0,0 0 19px #75d8d099}
+.cosmetic-preview.kind-profile_effect .cosmetic-preview-inner{filter:drop-shadow(0 0 10px #a59aff)}
+.cosmetic-preview.kind-nameplate .cosmetic-demo-name{background:linear-gradient(90deg,#8066cd,#3e82a1)}
+.cosmetic-preview.style-ember .cosmetic-demo-avatar{box-shadow:0 0 0 4px #f27b48,0 0 22px #f27b48aa}
+.cosmetic-preview.style-royal .cosmetic-demo-avatar,.cosmetic-preview.style-gold .cosmetic-demo-avatar{box-shadow:0 0 0 4px #dbbd6b,0 0 18px #dbbd6b99}
+.shop-item-info{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.shop-item-title{font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shop-item-desc{color:#a7a9b7;font-size:11px;line-height:1.45;min-height:31px}
+.shop-item-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#b9b9c9;font-size:10px;margin-top:auto;padding-top:5px}
+.shop-rarity{border-radius:20px;padding:3px 7px;background:#ffffff0b;text-transform:uppercase;letter-spacing:.4px}
+.shop-rarity.epic,.shop-rarity.legendary{color:#d8b8ff;background:#9861cb22}
+.shop-rarity.rare{color:#8ed6ff;background:#4f9bd022}
+.shop-item-actions{display:flex;gap:6px;margin-top:7px}
+.shop-item-actions button{flex:1;min-width:0;font-size:11px;padding:8px 7px}
+.shop-empty{padding:30px 16px;text-align:center;border:1px dashed #ffffff22;border-radius:12px;color:var(--muted)}
+.shop-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shop-plan{border:1px solid #ffffff17;background:linear-gradient(150deg,#343044,#272a35);padding:18px;border-radius:14px;display:flex;flex-direction:column;gap:10px}
+.shop-plan.featured{border-color:#8f7cf4aa;box-shadow:inset 0 0 25px #765bd51b}
+.shop-plan h3{margin:0;font-size:18px}
+.shop-plan-price{font-size:23px;font-weight:900;color:#ded6ff}
+.shop-plan ul{margin:0;padding-left:18px;color:#c0c0ce;font-size:12px;line-height:1.85}
+.shop-plan .muted{font-size:11px}
+.shop-note{border-radius:10px;padding:11px 13px;background:#ffffff08;color:#aeb0bf;font-size:11px;line-height:1.5}
+.shop-boost-card{border:1px solid #ffffff16;border-radius:14px;padding:18px;background:linear-gradient(130deg,#3b3261,#282b39)}
+.shop-boost-level{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shop-boost-number{font-size:31px;font-weight:900;color:#dcd4ff}
+.shop-boost-track{height:8px;border-radius:20px;background:#ffffff17;overflow:hidden;margin:13px 0}
+.shop-boost-track span{height:100%;display:block;background:linear-gradient(90deg,#7a68eb,#bd8dff);border-radius:20px}
+.shop-boost-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.shop-history{display:grid;gap:7px}
+.shop-history-row{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;background:#ffffff07;font-size:11px}
+.shop-history-row .positive{color:#72d7a4}.shop-history-row .negative{color:#ff9caa}
+.profile-showcase{position:relative;overflow:hidden;border:1px solid #ffffff16;border-radius:14px;background:#242735}
+.profile-showcase-body{position:relative;padding:14px}
+.profile-identity{display:flex;align-items:center;gap:13px;margin:10px 0 14px}
+.profile-view-avatar{width:68px;height:68px;font-size:24px}
+.profile-view-title{min-width:0}
+.profile-nameplate{display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:7px}
+.profile-nameplate[data-nameplate="ice"]{background:linear-gradient(90deg,#4d92ad66,#8cc4dc22)}
+.profile-nameplate[data-nameplate="gold"]{background:linear-gradient(90deg,#b6924566,#d7c27c22)}
+.profile-nameplate[data-nameplate="synth"]{background:linear-gradient(90deg,#a24aaf66,#455aa566)}
+.profile-nameplate[data-nameplate="impulse"]{background:linear-gradient(90deg,#7257ce99,#d44e9b55)}
+.profile-showcase[data-profile-frame="aurora"]{box-shadow:inset 0 0 0 2px #65c5be,0 0 24px #4cc8bb33}
+.profile-showcase[data-profile-frame="ember"]{box-shadow:inset 0 0 0 2px #ec8455,0 0 24px #ec845533}
+.profile-showcase[data-profile-frame="nebula"]{box-shadow:inset 0 0 0 2px #ad83ed,0 0 24px #ad83ed44}
+.profile-showcase[data-profile-frame="royal"]{box-shadow:inset 0 0 0 2px #d5b35c,0 0 24px #d5b35c33}
+.profile-showcase[data-profile-frame="nitro"]{box-shadow:inset 0 0 0 2px #9a7aff,0 0 28px #8063ff55}
+.profile-showcase[data-profile-effect="stars"],.profile-showcase[data-profile-effect="hyper"]{background-image:radial-gradient(circle at 85% 22%,#bcaaff33 0 2px,transparent 3px),radial-gradient(circle at 76% 34%,#ffffff22 0 1px,transparent 2px)}
+.profile-showcase[data-profile-effect="glitch"]{background-image:linear-gradient(115deg,transparent 20%,#ff58d511 45%,transparent 65%)}
+.profile-showcase[data-profile-effect="sakura"]{background-image:radial-gradient(circle at 90% 15%,#f69ac522 0 24px,transparent 25px)}
+.profile-showcase[data-profile-effect="comet"]{background-image:linear-gradient(130deg,transparent 35%,#9d8aff22 55%,transparent 70%)}
+.profile-avatar-shell{position:relative;display:inline-grid}
+.avatar.has-avatar-decoration{overflow:visible!important;position:relative;z-index:1}
+.avatar.has-avatar-decoration img{border-radius:50%;overflow:hidden}
+.avatar.has-avatar-decoration:after{content:"";position:absolute;inset:-4px;border:3px solid #86d6dc;border-radius:50%;pointer-events:none;box-shadow:0 0 13px #72dce099}
+.avatar.has-avatar-decoration[data-avatar-style="neon"]:after{border-color:#6bf3e7;box-shadow:0 0 15px #6bf3e7aa}
+.avatar.has-avatar-decoration[data-avatar-style="orbit"]:after{border-color:#9c9bff;border-style:dashed;box-shadow:0 0 14px #9c9bff99}
+.avatar.has-avatar-decoration[data-avatar-style="flora"]:after{border-color:#e9a1d0;box-shadow:0 0 14px #e9a1d088}
+.avatar.has-avatar-decoration[data-avatar-style="crystal"]:after{border-color:#8fdbff;box-shadow:0 0 14px #8fdbffaa}
+.profile-cosmetic-caption{font-size:10px;color:#85889b;border-top:1px solid #ffffff10;padding-top:9px;margin-top:11px}
+@media(max-width:850px){.shop-items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.shop-items-grid,.shop-plan-grid{grid-template-columns:1fr}.cosmetic-preview{height:110px}.shop-topline{align-items:flex-start}.shop-tabs{overflow-x:auto;flex-wrap:nowrap}.shop-tab{white-space:nowrap}}
+
 </style>
 </head>
 <body>
@@ -607,6 +707,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
   <div class="side-actions" id="sideActions">
    <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
+   <button class="side-action" id="shopButton"><span>✧</span>Магазин <span id="shopOrbsBadge" class="shop-orbs-badge">500 ◈</span></button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
     <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
@@ -616,7 +717,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
   <div class="channel-list" id="sideList"></div>
   <div class="sidebar-bottom">
    <div class="avatar" id="selfAvatar">D</div>
-   <div class="user-mini"><b id="selfName">Пользователь</b><small id="selfTag">@user</small></div>
+   <div class="user-mini"><b id="selfName">Пользователь</b><small id="selfTag">@user</small><small class="user-economy-mini"><span id="selfOrbs">500 ◈</span> <b id="selfNitroBadge" class="hidden">NITRO</b></small></div>
    <div class="user-tools"><button id="profileButton" title="Настройки пользователя">⚙</button><button id="logoutButton" title="Выйти">⇥</button></div>
   </div>
  </aside>
@@ -674,6 +775,7 @@ body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null, dmSocket = null, dmGroupSocket = null;
+let storeData=null, storeTab="featured", storeBoostInfo=null;
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
@@ -764,6 +866,7 @@ function setAuthMode(mode){
  $("authError").textContent="";
 }
 $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
+$("shopButton").onclick=()=>openShop("featured");
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
  try{
@@ -783,7 +886,7 @@ async function boot(){
 }
 async function enterApp(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
- $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);
+ $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;setAvatar($("selfAvatar"),me);updateEconomyMini();
  await loadUserSettings();await loadServers();
  try{await loadDMGroups();}catch(error){dmGroups=[];}
  renderDMList();showWelcome();startPresence();
@@ -794,6 +897,8 @@ function setAvatar(el, person){
  const version=String((Number(el.dataset.avatarVersion)||0)+1);el.dataset.avatarVersion=version;
  if(el.dataset.avatarObjectUrl){URL.revokeObjectURL(el.dataset.avatarObjectUrl);delete el.dataset.avatarObjectUrl;}
  el.textContent=initial(person.display_name);
+ const decoration=person.cosmetics?.avatar_decoration;
+ if(decoration?.style){el.dataset.avatarStyle=decoration.style;el.classList.add("has-avatar-decoration");}else{delete el.dataset.avatarStyle;el.classList.remove("has-avatar-decoration");}
  const url=person.avatar_url;if(!url)return;
  if(url.startsWith("/api/attachments/")){
   fetch(API+url,{headers:{Authorization:"Bearer "+token}}).then(r=>{if(!r.ok)throw new Error("avatar");return r.blob();}).then(blob=>{
@@ -2935,8 +3040,13 @@ async function showUserProfile(userId){
  try{
   const profile=await api("/api/users/"+userId+"/profile");
   const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("ru-RU"):"—";
+  const cosmetics=profile.cosmetics||{};
+  const frame=cosmetics.profile_frame?.style||"";
+  const effect=cosmetics.profile_effect?.style||"";
+  const plate=cosmetics.nameplate?.style||"";
   const profileDetails=profile.profile_private?'<div class="settings-card"><b>Профиль закрыт</b><p class="muted">Подробности профиля видны только друзьям или участникам общих серверов.</p></div>':'<p>'+esc(profile.bio||"Пользователь пока ничего не рассказал о себе.")+'</p><p class="muted">Статус: '+esc(profile.status||"Не указан")+'</p>';
-  showModal("Профиль пользователя",'<div class="profile-banner" id="viewProfileBanner"></div><div style="display:flex;align-items:center;gap:12px;margin:12px 0"><div class="avatar" id="viewProfileAvatar">'+esc(initial(profile.display_name))+'</div><div><b>'+esc(profile.display_name)+'</b><div class="muted">@'+esc(profile.username)+'</div></div></div>'+profileDetails+'<p class="muted">В Discored с '+esc(joined)+'</p><div class="modal-actions"><button class="secondary" id="profileAddFriend">Добавить в друзья</button><button class="secondary" id="profileBlockUser">Заблокировать</button><button class="primary" id="profileSendMessage">Написать</button></div>');
+  const badge=profile.nitro?.active?'<span class="nitro-profile-badge">✦ NITRO</span>':"";
+  showModal("Профиль пользователя",'<div class="profile-showcase" data-profile-frame="'+esc(frame)+'" data-profile-effect="'+esc(effect)+'"><div class="profile-banner" id="viewProfileBanner"></div><div class="profile-showcase-body"><div class="profile-identity"><div class="avatar profile-view-avatar" id="viewProfileAvatar">'+esc(initial(profile.display_name))+'</div><div class="profile-view-title"><div class="profile-nameplate" data-nameplate="'+esc(plate)+'"><b>'+esc(profile.display_name)+'</b>'+badge+'</div><div class="muted">@'+esc(profile.username)+'</div></div></div>'+profileDetails+'<p class="muted">В Discored с '+esc(joined)+'</p><div class="profile-cosmetic-caption">Украшения профиля'+(frame||effect||plate?" · оформление активно":"")+'</div></div></div><div class="modal-actions"><button class="secondary" id="profileAddFriend">Добавить в друзья</button><button class="secondary" id="profileBlockUser">Заблокировать</button><button class="primary" id="profileSendMessage">Написать</button></div>');
   setAvatar($("viewProfileAvatar"),profile);
   if(profile.banner_url){
    fetchAttachmentBlob({url:profile.banner_url}).then(blob=>{const url=URL.createObjectURL(blob);const img=document.createElement("img");img.className="profile-preview";img.alt="Баннер профиля";img.src=url;$("viewProfileBanner")?.replaceChildren(img);}).catch(()=>{});
@@ -3384,6 +3494,95 @@ async function processInvite(){
 }
 const originalEnterApp=enterApp;
 enterApp=async function(){await originalEnterApp();await processInvite();};
+
+function updateEconomyMini(){
+ if(!me)return;
+ const balance=Number(me.orbs??storeData?.balance??0);
+ const value=balance.toLocaleString("ru-RU")+" ◈";
+ if($("selfOrbs"))$("selfOrbs").textContent=value;
+ if($("shopOrbsBadge"))$("shopOrbsBadge").textContent=value;
+ $("selfNitroBadge")?.classList.toggle("hidden",!me.nitro?.active);
+}
+async function reloadStore(){
+ storeData=await api("/api/shop");
+ if(me){me.orbs=storeData.balance;me.cosmetics=storeData.cosmetics;me.nitro=storeData.nitro;}
+ updateEconomyMini();
+ return storeData;
+}
+function cosmeticKindTitle(kind){
+ return ({profile_frame:"Рамка профиля",avatar_decoration:"Украшение аватара",profile_effect:"Эффект профиля",nameplate:"Табличка имени"})[kind]||"Украшение";
+}
+function shopItemPreview(item){
+ return '<div class="cosmetic-preview kind-'+esc(item.kind)+' style-'+esc(item.style)+'"><div class="cosmetic-preview-inner"><div class="cosmetic-demo-avatar">D</div><div class="cosmetic-demo-name">Discored User</div></div></div>';
+}
+async function openShop(tab="featured"){
+ try{
+  await reloadStore();storeTab=tab;showModal("Магазин Discored",'<div id="shopRoot"></div>',true);await renderShopTab(tab);
+ }catch(error){toast(error.message,true);}
+}
+async function renderShopTab(tab=storeTab){
+ storeTab=tab;
+ if(!storeData)await reloadStore();
+ let boostInfo=null;
+ const serverId=Number(currentServer?.server?.id||currentServer?.id||0);
+ if(tab==="boosts"&&serverId){try{boostInfo=await api("/api/servers/"+serverId+"/boosts");}catch(error){boostInfo={error:error.message};}}
+ const tabs=[["featured","Витрина"],["avatar_decoration","Аватары"],["profile_frame","Рамки профиля"],["profile_effect","Эффекты"],["nameplate","Таблички"],["collection","Коллекция"],["nitro","Nitro"],["boosts","Бусты"],["history","История"]];
+ const nav=tabs.map(([id,label])=>'<button class="shop-tab '+(tab===id?"active":"")+'" data-shop-tab="'+id+'">'+label+'</button>').join("");
+ const daily='<button class="secondary" id="claimDailyOrbs" '+(!storeData.daily_ready?"disabled":"")+'>'+(storeData.daily_ready?"Забрать 100 орбсов":"Ежедневная награда получена")+'</button>';
+ let content="";
+ if(tab==="nitro"){
+  const nitro=storeData.nitro||{};
+  const expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
+  content='<h2 class="shop-section-title">Discored Nitro</h2><p class="shop-section-subtitle">Подписка открывает премиальные украшения профиля. Nitro Plus дополнительно даёт два буст-слота для серверов.</p>'+(nitro.active?'<div class="shop-note">✦ Сейчас активен <b>'+esc(nitro.plan==="plus"?"Nitro Plus":"Nitro Basic")+'</b> до '+esc(expiry)+'. Покупка продлит подписку ещё на 30 дней.</div>':'')+'<div class="shop-plan-grid"><div class="shop-plan"><div class="shop-rarity rare">Подписка · 30 дней</div><h3>Nitro Basic</h3><div class="shop-plan-price">2 200 ◈</div><ul><li>Значок Nitro в профиле</li><li>Доступ к эксклюзивным предметам магазина</li><li>Премиальная настройка оформления профиля</li></ul><button class="primary" data-nitro-plan="basic">Оформить Nitro Basic</button></div><div class="shop-plan featured"><div class="shop-rarity legendary">Расширенный план</div><h3>Nitro Plus</h3><div class="shop-plan-price">3 800 ◈</div><ul><li>Все возможности Nitro Basic</li><li>Два активных Nitro-буста серверов</li><li>Эксклюзивные рамки, эффекты и таблички</li><li>Приоритетный статус Plus</li></ul><button class="primary" data-nitro-plan="plus">Оформить Nitro Plus</button></div></div><div class="shop-note">Покупка списывает только внутренние орбсы Discored. Реальные платежи и автоматическое продление не подключены. Каждая покупка действует 30 дней.</div>';
+ }else if(tab==="boosts"){
+  if(!serverId)content='<div class="shop-empty"><h3>Сначала открой сервер</h3>Выбери сервер слева, затем вернись сюда — здесь можно будет поддержать его бустом.</div>';
+  else if(boostInfo?.error)content='<div class="shop-empty">'+esc(boostInfo.error)+'</div>';
+  else{
+   const count=boostInfo?.boost_count||0,level=boostInfo?.level||0,next=boostInfo?.next_level_at;
+   const goal=level===0?2:level===1?7:level===2?14:14;
+   const progress=level>=3?100:Math.min(100,Math.round(count/goal*100));
+   const nitroAvailable=boostInfo?.nitro_plan==="plus"&&boostInfo.nitro_boosts_used<(boostInfo.nitro_boost_slots||0);
+   content='<h2 class="shop-section-title">Бусты · '+esc(currentServer.server?.name||currentServer.name||"сервер")+'</h2><p class="shop-section-subtitle">Участники могут поддерживать сервер. Каждый буст действует 30 дней, а уровни открываются при достижении порогов.</p><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-note" style="margin-top:12px">Уровень 1 — 2 буста · Уровень 2 — 7 бустов · Уровень 3 — 14 бустов.</div>'+(boostInfo.my_boost?'<div class="shop-note" style="margin-top:10px">Ты поддерживаешь этот сервер ('+(boostInfo.my_boost.source==="nitro"?"Nitro Plus":"за орбсы")+'). Активен до '+esc(new Date(boostInfo.my_boost.expires_at).toLocaleDateString("ru-RU"))+'.</div><div class="shop-boost-actions"><button class="secondary" id="removeServerBoost">Убрать мой буст</button></div>':'<div class="shop-boost-actions">'+(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button></div>')+'</div>';
+   if(boostInfo.nitro_active)content+='<div class="shop-note">Nitro '+esc(boostInfo.nitro_plan==="plus"?"Plus":"Basic")+' активен. Использовано Nitro-слотов: '+boostInfo.nitro_boosts_used+' / '+boostInfo.nitro_boost_slots+'.</div>';
+  }
+ }else if(tab==="history"){
+  const rows=storeData.transactions||[];
+  content='<h2 class="shop-section-title">История орбсов</h2><p class="shop-section-subtitle">Последние операции с балансом.</p>'+(rows.length?'<div class="shop-history">'+rows.map(row=>'<div class="shop-history-row"><span>'+esc(row.description||"Операция")+'<br><span class="muted">'+(row.created_at?new Date(row.created_at).toLocaleString("ru-RU"):"")+'</span></span><b class="'+(row.amount>=0?"positive":"negative")+'">'+(row.amount>0?"+":"")+row.amount+' ◈</b></div>').join("")+'</div>':'<div class="shop-empty">Операций пока нет.</div>');
+ }else{
+  let items=(storeData.items||[]);
+  if(tab==="collection")items=items.filter(item=>item.owned);
+  else if(tab!=="featured")items=items.filter(item=>item.kind===tab);
+  if(tab==="featured")items=items.filter(item=>!item.nitro_only||storeData.nitro?.active);
+  const title=tab==="collection"?"Моя коллекция":tab==="featured"?"Украшения для профиля":cosmeticKindTitle(tab);
+  content='<h2 class="shop-section-title">'+title+'</h2><p class="shop-section-subtitle">'+(tab==="collection"?"Все предметы, которые ты уже получил. Покупки остаются в коллекции навсегда.":"Выбирай оформление, смотри предпросмотр и собирай собственный стиль профиля.")+'</p>'+(items.length?'<div class="shop-items-grid">'+items.map(item=>{
+   let action="";
+   if(item.owned){
+    action=item.equipped?'<button class="secondary" disabled>Надето</button><button class="secondary" data-shop-remove="'+item.kind+'">Снять</button>':'<button class="primary" data-shop-equip="'+item.slug+'">Надеть</button>';
+   }else if(item.nitro_only&&!storeData.nitro?.active){
+    action='<button class="secondary" data-open-nitro>Требуется Nitro</button>';
+   }else{
+    action='<button class="primary" data-shop-buy="'+item.slug+'">Купить · '+(item.nitro_only?"Бесплатно":item.price+" ◈")+'</button>';
+   }
+   return '<article class="shop-item-card">'+shopItemPreview(item)+'<div class="shop-item-info"><div class="shop-item-title">'+esc(item.title)+(item.nitro_only?'<span class="nitro-profile-badge">NITRO</span>':"")+'</div><div class="shop-item-desc">'+esc(item.description)+'</div><div class="shop-item-meta"><span>'+esc(cosmeticKindTitle(item.kind))+'</span><span class="shop-rarity '+esc(item.rarity)+'">'+esc(item.rarity)+'</span></div><div class="shop-item-actions">'+action+'</div></div></article>';
+  }).join("")+'</div>':'<div class="shop-empty">'+(tab==="collection"?"Коллекция пока пустая. Загляни в витрину и выбери первое украшение.":"В этой категории пока нет предметов.")+'</div>');
+ }
+ $("modalBody").innerHTML='<div class="shop-shell"><div class="shop-topline"><div class="shop-balance"><span class="shop-orb-icon">◈</span><div>'+Number(storeData.balance||0).toLocaleString("ru-RU")+' орбсов<small>Твой баланс Discored</small></div></div>'+daily+'</div><nav class="shop-tabs">'+nav+'</nav><div>'+content+'</div></div>';
+ $("modalBody").querySelectorAll("[data-shop-tab]").forEach(button=>button.onclick=()=>renderShopTab(button.dataset.shopTab));
+ $("claimDailyOrbs")?.addEventListener("click",async()=>{try{const result=await api("/api/shop/daily",{method:"POST"});toast("Получено "+result.reward+" орбсов");await reloadStore();await renderShopTab(storeTab);}catch(error){toast(error.message,true);}});
+ $("modalBody").querySelectorAll("[data-shop-buy]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/shop/items/"+encodeURIComponent(button.dataset.shopBuy)+"/purchase",{method:"POST"});toast("Предмет добавлен в коллекцию");await reloadStore();await renderShopTab(storeTab);}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("modalBody").querySelectorAll("[data-shop-equip]").forEach(button=>button.onclick=async()=>{try{const item=storeData.items.find(entry=>entry.slug===button.dataset.shopEquip);await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:item.kind,item_slug:item.slug})});await refreshMyEconomyProfile();toast("Украшение надето");await renderShopTab(storeTab);}catch(error){toast(error.message,true);}});
+ $("modalBody").querySelectorAll("[data-shop-remove]").forEach(button=>button.onclick=async()=>{try{await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:button.dataset.shopRemove,item_slug:null})});await refreshMyEconomyProfile();toast("Украшение снято");await renderShopTab(storeTab);}catch(error){toast(error.message,true);}});
+ $("modalBody").querySelectorAll("[data-open-nitro]").forEach(button=>button.onclick=()=>renderShopTab("nitro"));
+ $("modalBody").querySelectorAll("[data-nitro-plan]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/nitro/subscribe",{method:"POST",body:JSON.stringify({plan:button.dataset.nitroPlan})});await reloadStore();await refreshMyEconomyProfile();toast("Nitro успешно активирован");await renderShopTab("nitro");}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("modalBody").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:button.dataset.boostSource})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
+ $("removeServerBoost")?.addEventListener("click",async()=>{try{await api("/api/servers/"+serverId+"/boosts/me",{method:"DELETE"});await renderShopTab("boosts");toast("Буст снят");}catch(error){toast(error.message,true);}});
+}
+async function refreshMyEconomyProfile(){
+ me=await api("/api/me");
+ $("selfName").textContent=me.display_name;$("selfTag").textContent="@"+me.username;
+ setAvatar($("selfAvatar"),me);updateEconomyMini();
+}
+
 boot();
 </script>
 </body>
