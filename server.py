@@ -1604,6 +1604,32 @@ def purchase_cosmetic(item_slug: str, db: Session = Depends(get_db), user: User 
     return {"ok": True, "balance": wallet.balance, "item": item.slug}
 
 
+@app.post("/api/shop/bundles/{bundle_slug}/purchase")
+def purchase_shop_bundle(bundle_slug: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    bundle = next((row for row in SHOP_BUNDLES if row["slug"] == bundle_slug), None)
+    if not bundle:
+        raise HTTPException(status_code=404, detail="Набор не найден")
+    ensure_shop_catalog(db)
+    items = [db.get(CosmeticItem, slug) for slug in bundle["items"]]
+    if any(item is None or not item.active for item in items):
+        raise HTTPException(status_code=404, detail="В наборе есть недоступные предметы")
+    owned = set(db.scalars(select(UserCosmetic.item_slug).where(UserCosmetic.user_id == user.id)).all())
+    if any(item.slug in owned for item in items):
+        raise HTTPException(status_code=409, detail="Часть предметов этого набора у тебя уже есть")
+    if any(item.nitro_only for item in items) and not active_nitro(db, user.id):
+        raise HTTPException(status_code=403, detail="Для этого набора нужен активный Nitro")
+    wallet = ensure_user_wallet(db, user.id)
+    price = int(bundle["price"])
+    if wallet.balance < price:
+        raise HTTPException(status_code=400, detail="Недостаточно орбсов")
+    wallet.balance -= price
+    for item in items:
+        db.add(UserCosmetic(user_id=user.id, item_slug=item.slug))
+    wallet_transaction(db, user.id, -price, wallet.balance, "bundle", f"Покупка набора: {bundle['title']}")
+    db.commit()
+    return {"ok": True, "balance": wallet.balance, "bundle": bundle_slug, "items": bundle["items"]}
+
+
 @app.post("/api/shop/equip")
 def equip_cosmetic(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
     kind = str(body.get("kind") or "").strip()
