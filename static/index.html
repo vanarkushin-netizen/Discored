@@ -1016,7 +1016,7 @@ function renderMessageContent(value){
    const item=(currentServer.emojis||[]).find(row=>row.name===name);
    return item?keep('<img class="custom-emoji" data-custom-asset-id="'+item.id+'" alt=":'+esc(item.name)+':">'):match;
   });
-  safe=safe.replace(/[sticker:([a-zA-Z0-9_]{2,32})]/g,(match,name)=>{
+  safe=safe.replace(/\[sticker:([a-zA-Z0-9_]{2,32})\]/g,(match,name)=>{
    const item=(currentServer.stickers||[]).find(row=>row.name===name);
    return item?keep('<img class="custom-sticker" data-custom-asset-id="'+item.id+'" alt="'+esc(item.name)+'">'):match;
   });
