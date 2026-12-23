@@ -613,14 +613,15 @@ def safe_filename(value: Optional[str]) -> str:
     return (name[:160] or "file")
 
 
-async def read_verified_upload(file: UploadFile, image_only: bool = False) -> tuple[bytes, str]:
+async def read_verified_upload(file: UploadFile, image_only: bool = False, max_bytes: int = MAX_UPLOAD_BYTES) -> tuple[bytes, str]:
     filename = safe_filename(file.filename)
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    max_bytes = max(1, min(int(max_bytes), 50 * 1024 * 1024))
+    data = await file.read(max_bytes + 1)
     await file.close()
     if not data:
         raise HTTPException(status_code=400, detail="Файл пустой")
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Максимальный размер файла — 5 МБ")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"Максимальный размер файла — {max(1, max_bytes // (1024 * 1024))} МБ")
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         content_type = "image/png"
     elif data.startswith(b"\xff\xd8\xff"):
@@ -732,6 +733,15 @@ def ensure_user_wallet(db: Session, user_id: int) -> UserWallet:
         ))
         db.flush()
     return wallet
+
+
+
+def user_upload_limit(db: Session, user_id: int) -> int:
+    subscription = active_nitro(db, user_id)
+    if not subscription:
+        return MAX_UPLOAD_BYTES
+    return 25 * 1024 * 1024 if subscription.plan == "plus" else 10 * 1024 * 1024
+
 
 
 def active_nitro(db: Session, user_id: int) -> Optional[NitroSubscription]:
@@ -1619,11 +1629,15 @@ def boost_server(community_id: int, body: dict, db: Session = Depends(get_db), u
         raise HTTPException(status_code=404, detail="Сервер не найден")
     if not db.scalar(select(Membership.id).where(Membership.community_id == community_id, Membership.user_id == user.id)):
         raise HTTPException(status_code=403, detail="Сначала вступи на сервер")
-    existing = db.scalar(select(ServerBoost.id).where(ServerBoost.community_id == community_id, ServerBoost.user_id == user.id))
-    if existing:
-        raise HTTPException(status_code=409, detail="Ты уже поддерживаешь этот сервер")
-    source = str(body.get("source") or "orbs").lower()
+    existing = db.scalar(select(ServerBoost).where(ServerBoost.community_id == community_id, ServerBoost.user_id == user.id))
     now = datetime.now(timezone.utc)
+    if existing:
+        old_expiry = existing.expires_at.replace(tzinfo=timezone.utc) if existing.expires_at.tzinfo is None else existing.expires_at
+        if old_expiry > now:
+            raise HTTPException(status_code=409, detail="Ты уже поддерживаешь этот сервер")
+        db.delete(existing)
+        db.flush()
+    source = str(body.get("source") or "orbs").lower()
     if source == "nitro":
         subscription = active_nitro(db, user.id)
         if not subscription or subscription.plan != "plus":
@@ -1801,7 +1815,9 @@ def get_my_banner(db: Session = Depends(get_db), user: User = Depends(current_us
 
 @app.post("/api/me/avatar")
 async def upload_my_avatar(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    data, content_type = await read_verified_upload(file, image_only=True)
+    data, content_type = await read_verified_upload(file, image_only=True, max_bytes=user_upload_limit(db, user.id))
+    if content_type == "image/gif" and not active_nitro(db, user.id):
+        raise HTTPException(status_code=403, detail="Анимированный GIF-аватар доступен с Nitro")
     old_url = user.avatar_url or ""
     item = Attachment(owner_id=user.id, purpose="profile_avatar", filename=safe_filename(file.filename), content_type=content_type, size=len(data), data=data)
     db.add(item)
@@ -3141,7 +3157,7 @@ async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...),
         raise HTTPException(status_code=404, detail="Получатель не найден")
     if not can_send_direct_message(db, user.id, other_user_id):
         raise HTTPException(status_code=403, detail="Настройки конфиденциальности получателя не разрешают отправлять ему файлы")
-    data, content_type = await read_verified_upload(file, image_only=False)
+    data, content_type = await read_verified_upload(file, image_only=False, max_bytes=user_upload_limit(db, user.id))
     item = Attachment(
         owner_id=user.id, purpose="dm", filename=safe_filename(file.filename),
         content_type=content_type, size=len(data), data=data,
