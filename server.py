@@ -680,12 +680,17 @@ def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer), db
     return user
 
 
-def user_payload(user: User) -> dict:
-    return {
+def user_payload(user: User, db: Optional[Session] = None) -> dict:
+    payload = {
         "id": user.id, "username": user.username, "display_name": user.display_name,
         "avatar_url": user.avatar_url, "bio": user.bio, "status": user.status,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
+    if db is not None:
+        payload["cosmetics"] = user_cosmetics_payload(db, user.id)
+        subscription = active_nitro(db, user.id)
+        payload["nitro"] = {"active": bool(subscription), "plan": subscription.plan if subscription else None}
+    return payload
 
 
 SHOP_CATALOG = [
@@ -875,7 +880,7 @@ def message_payload(message: Message, user: User, db: Optional[Session] = None) 
         attachments = [attachment_payload(item) for item in rows]
     return {
         "id": message.id, "channel_id": message.channel_id, "content": message.content,
-        "created_at": message.created_at.isoformat(), "author": user_payload(user),
+        "created_at": message.created_at.isoformat(), "author": user_payload(user, db),
         "attachments": attachments,
     }
 
@@ -891,7 +896,7 @@ def dm_payload(message: DirectMessage, user: User, db: Optional[Session] = None)
             attachments = [attachment_payload(item) for item in rows]
     return {
         "id": message.id, "content": message.content, "created_at": message.created_at.isoformat(),
-        "sender": user_payload(user), "read": message.read, "attachments": attachments,
+        "sender": user_payload(user, db), "read": message.read, "attachments": attachments,
     }
 
 
@@ -908,7 +913,7 @@ def dm_group_message_payload(message: DMGroupMessage, sender: User) -> dict:
         "group_id": message.group_id,
         "content": message.content,
         "created_at": message.created_at.isoformat(),
-        "sender": user_payload(sender),
+        "sender": user_payload(sender, db),
     }
 
 
@@ -919,7 +924,7 @@ def dm_group_payload(db: Session, group: DMGroup, viewer_id: int) -> dict:
         .where(DMGroupMember.group_id == group.id)
         .order_by(DMGroupMember.joined_at, User.id)
     ).all()
-    members = [user_payload(person) for _, person in member_rows]
+    members = [user_payload(person, db) for _, person in member_rows]
     last_message = db.scalar(
         select(DMGroupMessage)
         .where(DMGroupMessage.group_id == group.id)
@@ -1699,7 +1704,7 @@ def register(body: RegisterBody, db: Session = Depends(get_db)):
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Имя пользователя или электронная почта уже заняты")
-    return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user)}
+    return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user, db)}
 
 
 @app.post("/api/auth/login")
@@ -1711,12 +1716,12 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
         user = db.get(User, account.user_id) if account else None
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Неверный логин/email или пароль")
-    return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user)}
+    return {"access_token": make_token(user.id), "token_type": "bearer", "user": user_payload(user, db)}
 
 
 @app.get("/api/me")
 def me(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    payload = user_payload(user)
+    payload = user_payload(user, db)
     payload["cosmetics"] = user_cosmetics_payload(db, user.id)
     payload["orbs"] = ensure_user_wallet(db, user.id).balance
     subscription = active_nitro(db, user.id)
@@ -1768,7 +1773,7 @@ def update_my_account(body: AccountUpdateBody, db: Session = Depends(get_db), us
         raise HTTPException(status_code=409, detail="Имя пользователя или электронная почта уже заняты")
     db.refresh(user)
     return {
-        "user": user_payload(user),
+        "user": user_payload(user, db),
         "account": {
             "username": user.username, "email": settings.email,
             "email_verified": settings.email_verified,
@@ -1833,7 +1838,7 @@ async def upload_my_avatar(file: UploadFile = File(...), db: Session = Depends(g
             pass
     db.commit()
     db.refresh(user)
-    return user_payload(user)
+    return user_payload(user, db)
 
 
 @app.delete("/api/me/avatar")
@@ -1850,7 +1855,7 @@ def delete_my_avatar(db: Session = Depends(get_db), user: User = Depends(current
             pass
     db.commit()
     db.refresh(user)
-    return user_payload(user)
+    return user_payload(user, db)
 
 
 @app.post("/api/me/banner")
@@ -1928,7 +1933,7 @@ def update_me(body: ProfileBody, db: Session = Depends(get_db), user: User = Dep
     user.avatar_url = body.avatar_url.strip() if body.avatar_url else None
     db.commit()
     db.refresh(user)
-    return user_payload(user)
+    return user_payload(user, db)
 
 
 @app.get("/api/search/messages")
@@ -1963,7 +1968,7 @@ def search_messages(
         "id": message.id,
         "content": message.content,
         "created_at": message.created_at.isoformat(),
-        "author": user_payload(author),
+        "author": user_payload(author, db),
         "server_id": community.id,
         "server_name": community.name,
         "channel_id": channel.id,
@@ -1980,7 +1985,7 @@ def find_users(q: str = Query(default="", max_length=40), db: Session = Depends(
         User.id != user.id,
         or_(User.username.ilike("%" + query + "%"), User.display_name.ilike("%" + query + "%"))
     ).limit(20)).all()
-    return [user_payload(item) for item in rows]
+    return [user_payload(item, db) for item in rows]
 
 
 @app.get("/api/users/{target_user_id}/profile")
@@ -1996,7 +2001,7 @@ def public_user_profile(target_user_id: int, db: Session = Depends(get_db), user
         or is_friend
         or (preferences.profile_visibility == "friends_servers" and is_shared)
     )
-    payload = user_payload(target)
+    payload = user_payload(target, db)
     payload["cosmetics"] = user_cosmetics_payload(db, target.id)
     subscription = active_nitro(db, target.id)
     payload["nitro"] = {"active": bool(subscription), "plan": subscription.plan if subscription else None}
@@ -2303,7 +2308,7 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "can_manage": can_manage_channel_settings(db, ch, membership, user.id),
         } for ch in channels],
         "members": [{
-            "user": user_payload(member), "role": role,
+            "user": user_payload(member, db), "role": role,
             "roles": custom_roles_by_user.get(member.id, []),
             "nickname": (db.scalar(select(ServerNickname.nickname).where(
                 ServerNickname.community_id == community_id, ServerNickname.user_id == member.id
@@ -3934,7 +3939,7 @@ def get_message_thread(thread_id: int, db: Session = Depends(get_db), user: User
         "parent": message_payload(parent, parent_author, db) if parent and parent_author else None,
         "replies": [{
             "id": reply.id, "content": reply.content,
-            "created_at": reply.created_at.isoformat(), "author": user_payload(author),
+            "created_at": reply.created_at.isoformat(), "author": user_payload(author, db),
         } for reply, author in rows],
     }
 
@@ -3961,7 +3966,7 @@ def send_thread_reply(thread_id: int, body: ThreadReplyBody, db: Session = Depen
     if parent and parent.author_id != user.id:
         notify_user(db, parent.author_id, "thread_reply", "Новый ответ в ветке", content[:160], f"/?server={channel.community_id}&channel={channel.id}")
         db.commit()
-    return {"id": reply.id, "content": reply.content, "created_at": reply.created_at.isoformat(), "author": user_payload(user)}
+    return {"id": reply.id, "content": reply.content, "created_at": reply.created_at.isoformat(), "author": user_payload(user, db)}
 
 
 @app.patch("/api/threads/{thread_id}")
@@ -4079,7 +4084,7 @@ def get_server_bans(community_id: int, db: Session = Depends(get_db), user: User
         .order_by(desc(ServerBan.created_at)).limit(200)
     ).all()
     return [{
-        "user": user_payload(person), "reason": ban.reason,
+        "user": user_payload(person, db), "reason": ban.reason,
         "created_at": ban.created_at.isoformat(),
         "expires_at": ban.expires_at.isoformat() if ban.expires_at else None,
     } for ban, person in rows]
@@ -4102,8 +4107,8 @@ def get_moderation_log(community_id: int, db: Session = Depends(get_db), user: U
         "id": action.id, "action": action.action, "reason": action.reason,
         "created_at": action.created_at.isoformat(),
         "expires_at": action.expires_at.isoformat() if action.expires_at else None,
-        "target": user_payload(target),
-        "actor": user_payload(actors[action.actor_id]) if action.actor_id in actors else None,
+        "target": user_payload(target, db),
+        "actor": user_payload(actors[action.actor_id], db) if action.actor_id in actors else None,
     } for action, target in rows]
 
 
@@ -4260,7 +4265,7 @@ def list_blocked_users(db: Session = Depends(get_db), user: User = Depends(curre
     rows = db.execute(select(UserBlock, User).join(User, User.id == UserBlock.blocked_id).where(
         UserBlock.blocker_id == user.id
     )).all()
-    return [user_payload(person) for _, person in rows]
+    return [user_payload(person, db) for _, person in rows]
 
 
 @app.post("/api/users/{target_user_id}/block")
@@ -4383,7 +4388,7 @@ def online_friends(db: Session = Depends(get_db), user: User = Depends(current_u
         .order_by(desc(UserPresence.last_seen))
     ).all()
     return [{
-        "user": user_payload(person),
+        "user": user_payload(person, db),
         "last_seen": presence.last_seen,
         "activity": person.status or "В сети",
     } for person, presence in rows]
@@ -4411,11 +4416,11 @@ def list_friends(db: Session = Depends(get_db), user: User = Depends(current_use
             User, User.id == FriendRequest.recipient_id
         ).where(FriendRequest.sender_id == user.id, FriendRequest.status == "pending")
     ).all()
-    unique_friends = {person.id: user_payload(person) for _, person in accepted}
+    unique_friends = {person.id: user_payload(person, db) for _, person in accepted}
     return {
         "friends": list(unique_friends.values()),
-        "incoming": [{"request_id": req.id, "user": user_payload(person)} for req, person in incoming],
-        "outgoing": [{"request_id": req.id, "user": user_payload(person)} for req, person in outgoing],
+        "incoming": [{"request_id": req.id, "user": user_payload(person, db)} for req, person in incoming],
+        "outgoing": [{"request_id": req.id, "user": user_payload(person, db)} for req, person in outgoing],
     }
 
 
