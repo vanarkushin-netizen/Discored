@@ -671,7 +671,7 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
-let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", messagesSeen = new Set(), confirmResolver = null;
+let authMode = "login", currentDm = null, currentDMGroup = null, dmGroups = [], dmListQuery = "", channelSearchQuery = "", messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
 let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
@@ -817,7 +817,7 @@ function renderDMList(){
  const total=dmContacts.length+(dmGroups||[]).length;
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
  $("dmSearchWrap").style.display=currentServer?"none":"flex";
- const search=$("dmListSearch");if(search){if(search.value!==dmListQuery)search.value=dmListQuery;search.oninput=()=>{dmListQuery=search.value;renderDMList();};}
+ const search=$("dmListSearch");if(search){search.placeholder="Поиск бесед";if(search.value!==dmListQuery)search.value=dmListQuery;search.oninput=()=>{dmListQuery=search.value;renderDMList();};}
  $("sideList").innerHTML=(directRows||groupRows?directRows+(groupRows?'<div class="dm-group-section">ГРУППОВЫЕ ЧАТЫ</div>'+groupRows:""):query?'<div class="members-empty">Совпадений не найдено.</div>':'<div class="members-empty">Здесь появятся твои личные чаты.</div>');
  dmContacts.forEach(person=>{const el=$("sideList").querySelector('[data-dm-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  $("sideList").querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>openDM(Number(b.dataset.dm)));
@@ -838,6 +838,34 @@ async function loadServers(){
  });
 }
 let draggedChannelId=null;
+function applyChannelSidebarSearch(){
+ const query=channelSearchQuery.trim().toLocaleLowerCase(),root=$("sideList");
+ if(!root)return;
+ let total=0;
+ root.querySelectorAll(".channel-group").forEach(group=>{
+  let visible=0;
+  group.querySelectorAll("[data-channel]").forEach(row=>{
+   const channelName=(row.querySelector(".channel-name")?.textContent||"").toLocaleLowerCase();
+   const matches=!query||channelName.includes(query);
+   row.classList.toggle("hidden",!matches);
+   if(matches)visible++;
+  });
+  group.classList.toggle("hidden",visible===0);
+  total+=visible;
+ });
+ let empty=root.querySelector("#channelSearchEmpty");
+ if(query&&!total){
+  if(!empty){empty=document.createElement("div");empty.id="channelSearchEmpty";empty.className="members-empty";empty.textContent="Каналы не найдены.";root.append(empty);}
+ }else empty?.remove();
+}
+function bindChannelSidebarSearch(){
+ const wrap=$("dmSearchWrap"),input=$("dmListSearch");
+ if(!wrap||!input)return;
+ wrap.style.display="flex";input.placeholder="Найти канал";
+ input.value=channelSearchQuery;
+ input.oninput=()=>{channelSearchQuery=input.value;applyChannelSidebarSearch();};
+ applyChannelSidebarSearch();
+}
 function renderServerChannels(){
  if(!currentServer)return;
  const categories=currentServer.categories||[],channels=currentServer.channels||[];
@@ -851,6 +879,7 @@ function renderServerChannels(){
  const loose=channels.filter(channel=>!channel.category_id);
  if(loose.length||!categories.length)output.push('<section class="channel-group" data-channel-group="none"><div class="channel-group-head"><button class="category-collapse"><span class="category-caret">⌄</span><span class="group-title">КАНАЛЫ</span></button>'+(canManage?'<button class="category-head-action" id="addLooseChannel" title="Создать канал">'+svgIcon("plus",14)+'</button>':"")+'</div><div class="channel-group-list" data-category-content="none">'+loose.map(renderChannel).join("")+'</div></section>');
  $("sideList").innerHTML=output.join("");
+ bindChannelSidebarSearch();
  $("sideList").querySelectorAll("[data-channel]").forEach(row=>{
   const channel=currentServer.channels.find(item=>item.id===Number(row.dataset.channel));
   row.onclick=event=>{if(event.target.closest("button"))return;if(channel)openChannel(channel);};
@@ -940,7 +969,7 @@ function showWelcome(){
 async function openServer(id){
  try{
   closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
-  currentDm=null;currentDMGroup=null;currentServer=await api("/api/servers/"+id);currentChannel=null;
+  currentDm=null;currentDMGroup=null;channelSearchQuery="";currentServer=await api("/api/servers/"+id);currentChannel=null;
   $("homeButton").classList.remove("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
   $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';$("membersPanel").classList.remove("hidden");
   $("sideTitle").textContent=currentServer.server.name;$("sideTitleChevron").textContent="⌄";
