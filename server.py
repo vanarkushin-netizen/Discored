@@ -459,6 +459,7 @@ app.add_middleware(
 bearer = HTTPBearer(auto_error=False)
 channel_sockets: dict[int, set[WebSocket]] = {}
 channel_socket_users: dict[WebSocket, int] = {}
+voice_room_users: dict[int, set[int]] = {}
 
 
 def get_db():
@@ -3511,6 +3512,8 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
             )) if channel else None
             user = db.get(User, user_id)
             channel_visible = bool(channel and membership and channel_permission_allowed(db, channel, membership, user_id, "view_channel"))
+            channel_type = channel.channel_type if channel else ""
+            display_name = user.display_name if user else ""
         if not channel or not membership or not user or not channel_visible:
             await websocket.close(code=4403)
             return
@@ -3526,14 +3529,62 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
         await websocket.send_json({"type": "ready"})
         while True:
             data = await websocket.receive_json()
-            if data.get("type") == "ping":
+            packet_type = data.get("type")
+            if packet_type == "ping":
                 await websocket.send_json({"type": "pong"})
-            elif data.get("type") == "typing":
-                packet = {"type": "typing", "user_id": user_id, "display_name": user.display_name}
+            elif packet_type == "typing":
+                packet = {"type": "typing", "user_id": user_id, "display_name": display_name}
                 for client in list(clients):
                     if client is not websocket:
                         try:
                             await client.send_json(packet)
+                        except Exception:
+                            clients.discard(client)
+                            channel_socket_users.pop(client, None)
+            elif packet_type == "voice_join" and channel_type == "voice":
+                participants = voice_room_users.setdefault(channel_id, set())
+                existing_ids = sorted(participants - {user_id})
+                with SessionLocal() as db:
+                    people = db.scalars(select(User).where(User.id.in_(existing_ids))).all() if existing_ids else []
+                    peer_payload = [{"id": person.id, "display_name": person.display_name} for person in people]
+                await websocket.send_json({"type": "voice_peers", "users": peer_payload})
+                if user_id not in participants:
+                    participants.add(user_id)
+                    joined_packet = {"type": "voice_peer_joined", "user_id": user_id, "display_name": display_name}
+                    for client in list(clients):
+                        if client is not websocket and channel_socket_users.get(client) in participants:
+                            try:
+                                await client.send_json(joined_packet)
+                            except Exception:
+                                clients.discard(client)
+                                channel_socket_users.pop(client, None)
+            elif packet_type == "voice_leave" and channel_type == "voice":
+                participants = voice_room_users.get(channel_id, set())
+                if user_id in participants:
+                    participants.discard(user_id)
+                    left_packet = {"type": "voice_peer_left", "user_id": user_id}
+                    for client in list(clients):
+                        if client is not websocket and channel_socket_users.get(client) in participants:
+                            try:
+                                await client.send_json(left_packet)
+                            except Exception:
+                                clients.discard(client)
+                                channel_socket_users.pop(client, None)
+                    if not participants:
+                        voice_room_users.pop(channel_id, None)
+            elif packet_type == "voice_signal" and channel_type == "voice":
+                participants = voice_room_users.get(channel_id, set())
+                target_user_id = data.get("target_user_id")
+                signal = data.get("signal")
+                if not isinstance(target_user_id, int) or target_user_id == user_id or target_user_id not in participants:
+                    continue
+                if not isinstance(signal, dict) or len(json.dumps(signal, ensure_ascii=False)) > 500_000:
+                    continue
+                signal_packet = {"type": "voice_signal", "from_user_id": user_id, "signal": signal}
+                for client in list(clients):
+                    if client is not websocket and channel_socket_users.get(client) == target_user_id:
+                        try:
+                            await client.send_json(signal_packet)
                         except Exception:
                             clients.discard(client)
                             channel_socket_users.pop(client, None)
@@ -3547,6 +3598,20 @@ async def channel_socket(websocket: WebSocket, channel_id: int, token: str = Que
     finally:
         clients.discard(websocket)
         channel_socket_users.pop(websocket, None)
+        if channel_type == "voice":
+            participants = voice_room_users.get(channel_id, set())
+            if user_id in participants and not any(channel_socket_users.get(client) == user_id for client in clients):
+                participants.discard(user_id)
+                left_packet = {"type": "voice_peer_left", "user_id": user_id}
+                for client in list(clients):
+                    if channel_socket_users.get(client) in participants:
+                        try:
+                            await client.send_json(left_packet)
+                        except Exception:
+                            clients.discard(client)
+                            channel_socket_users.pop(client, None)
+                if not participants:
+                    voice_room_users.pop(channel_id, None)
 
 
 app.mount("/", StaticFiles(directory=str(ROOT / "static"), html=True), name="static")
