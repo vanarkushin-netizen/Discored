@@ -1502,8 +1502,6 @@ def purchase_cosmetic(item_slug: str, db: Session = Depends(get_db), user: User 
     if item.nitro_only:
         if not active_nitro(db, user.id):
             raise HTTPException(status_code=403, detail="Этот предмет доступен только с активным Nitro")
-        if not db.get(UserCosmetic, (user.id, item_slug)):
-            pass
     if db.scalar(select(UserCosmetic.id).where(UserCosmetic.user_id == user.id, UserCosmetic.item_slug == item_slug)):
         raise HTTPException(status_code=409, detail="Этот предмет уже есть в коллекции")
     wallet = ensure_user_wallet(db, user.id)
@@ -1706,6 +1704,7 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
 def me(db: Session = Depends(get_db), user: User = Depends(current_user)):
     payload = user_payload(user)
     payload["cosmetics"] = user_cosmetics_payload(db, user.id)
+    payload["orbs"] = ensure_user_wallet(db, user.id).balance
     subscription = active_nitro(db, user.id)
     payload["nitro"] = {"active": bool(subscription), "plan": subscription.plan if subscription else None, "expires_at": subscription.expires_at.isoformat() if subscription else None}
     db.commit()
