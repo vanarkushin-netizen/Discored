@@ -213,6 +213,29 @@ class Attachment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class CommunityEmoji(Base):
+    __tablename__ = "discored_community_emojis"
+    __table_args__ = (UniqueConstraint("community_id", "name", name="uq_discored_community_emoji_name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    attachment_id: Mapped[int] = mapped_column(ForeignKey("discored_attachments.id", ondelete="CASCADE"), unique=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class CommunitySticker(Base):
+    __tablename__ = "discored_community_stickers"
+    __table_args__ = (UniqueConstraint("community_id", "name", name="uq_discored_community_sticker_name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    description: Mapped[str] = mapped_column(String(100), default="")
+    attachment_id: Mapped[int] = mapped_column(ForeignKey("discored_attachments.id", ondelete="CASCADE"), unique=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class ProfileMedia(Base):
     __tablename__ = "discored_profile_media"
     user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
@@ -1562,6 +1585,13 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "id": role.id, "name": role.name, "color": role.color,
             "position": role.position, "hoist": role.hoist, "mentionable": role.mentionable,
         } for role in custom_roles],
+        "emojis": [{
+            "id": item.id, "name": item.name, "url": f"/api/attachments/{item.attachment_id}",
+        } for item in db.scalars(select(CommunityEmoji).where(CommunityEmoji.community_id == community_id).order_by(CommunityEmoji.name)).all()],
+        "stickers": [{
+            "id": item.id, "name": item.name, "description": item.description,
+            "url": f"/api/attachments/{item.attachment_id}",
+        } for item in db.scalars(select(CommunitySticker).where(CommunitySticker.community_id == community_id).order_by(CommunitySticker.name)).all()],
         "categories": [{"id": item.id, "name": item.name, "position": item.position} for item in categories],
         "channels": [{
             "id": ch.id, "name": ch.name, "type": ch.channel_type,
@@ -1916,6 +1946,171 @@ def community_role_payload(role: CommunityRole) -> dict:
     }
 
 
+class CommunityAssetNameBody(BaseModel):
+    name: str = Field(min_length=2, max_length=32, pattern=r"^[a-zA-Z0-9_]{2,32}$")
+
+
+class CommunityStickerUpdateBody(BaseModel):
+    name: str = Field(min_length=2, max_length=32, pattern=r"^[a-zA-Z0-9_]{2,32}$")
+    description: str = Field(default="", max_length=100)
+
+
+def community_emoji_payload(item: CommunityEmoji) -> dict:
+    return {"id": item.id, "name": item.name, "url": f"/api/attachments/{item.attachment_id}"}
+
+
+def community_sticker_payload(item: CommunitySticker) -> dict:
+    return {
+        "id": item.id, "name": item.name, "description": item.description,
+        "url": f"/api/attachments/{item.attachment_id}",
+    }
+
+
+@app.get("/api/servers/{community_id}/emojis")
+def list_community_emojis(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    items = db.scalars(select(CommunityEmoji).where(
+        CommunityEmoji.community_id == community_id
+    ).order_by(CommunityEmoji.name)).all()
+    return [community_emoji_payload(item) for item in items]
+
+
+@app.post("/api/servers/{community_id}/emojis")
+async def upload_community_emoji(community_id: int, name: str = Query(..., min_length=2, max_length=32, pattern=r"^[a-zA-Z0-9_]{2,32}$"), file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Загружать эмодзи могут владелец и администраторы")
+    count = len(db.scalars(select(CommunityEmoji.id).where(CommunityEmoji.community_id == community_id)).all())
+    if count >= 50:
+        raise HTTPException(status_code=400, detail="На сервере уже загружено 50 эмодзи")
+    if db.scalar(select(CommunityEmoji.id).where(CommunityEmoji.community_id == community_id, CommunityEmoji.name == name)):
+        raise HTTPException(status_code=409, detail="Эмодзи с таким именем уже существует")
+    data, content_type = await read_verified_upload(file, image_only=True)
+    if len(data) > 256 * 1024:
+        raise HTTPException(status_code=413, detail="Размер эмодзи не должен превышать 256 КБ")
+    attachment = Attachment(
+        owner_id=user.id, purpose="server_emoji", filename=safe_filename(file.filename),
+        content_type=content_type, size=len(data), data=data,
+    )
+    db.add(attachment)
+    db.flush()
+    item = CommunityEmoji(
+        community_id=community_id, name=name, attachment_id=attachment.id, created_by=user.id,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return community_emoji_payload(item)
+
+
+@app.patch("/api/servers/{community_id}/emojis/{emoji_id}")
+def rename_community_emoji(community_id: int, emoji_id: int, body: CommunityAssetNameBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять эмодзи могут владелец и администраторы")
+    item = db.get(CommunityEmoji, emoji_id)
+    if not item or item.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Эмодзи не найдено")
+    if db.scalar(select(CommunityEmoji.id).where(
+        CommunityEmoji.community_id == community_id, CommunityEmoji.name == body.name, CommunityEmoji.id != emoji_id
+    )):
+        raise HTTPException(status_code=409, detail="Эмодзи с таким именем уже существует")
+    item.name = body.name
+    db.commit()
+    return community_emoji_payload(item)
+
+
+@app.delete("/api/servers/{community_id}/emojis/{emoji_id}")
+def delete_community_emoji(community_id: int, emoji_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять эмодзи могут владелец и администраторы")
+    item = db.get(CommunityEmoji, emoji_id)
+    if not item or item.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Эмодзи не найдено")
+    attachment = db.get(Attachment, item.attachment_id)
+    db.delete(item)
+    db.commit()
+    if attachment:
+        db.delete(attachment)
+        db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/servers/{community_id}/stickers")
+def list_community_stickers(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    items = db.scalars(select(CommunitySticker).where(
+        CommunitySticker.community_id == community_id
+    ).order_by(CommunitySticker.name)).all()
+    return [community_sticker_payload(item) for item in items]
+
+
+@app.post("/api/servers/{community_id}/stickers")
+async def upload_community_sticker(community_id: int, name: str = Query(..., min_length=2, max_length=32, pattern=r"^[a-zA-Z0-9_]{2,32}$"), description: str = Query("", max_length=100), file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Загружать стикеры могут владелец и администраторы")
+    count = len(db.scalars(select(CommunitySticker.id).where(CommunitySticker.community_id == community_id)).all())
+    if count >= 20:
+        raise HTTPException(status_code=400, detail="На сервере уже загружено 20 стикеров")
+    if db.scalar(select(CommunitySticker.id).where(CommunitySticker.community_id == community_id, CommunitySticker.name == name)):
+        raise HTTPException(status_code=409, detail="Стикер с таким именем уже существует")
+    data, content_type = await read_verified_upload(file, image_only=True)
+    if len(data) > 512 * 1024:
+        raise HTTPException(status_code=413, detail="Размер стикера не должен превышать 512 КБ")
+    attachment = Attachment(
+        owner_id=user.id, purpose="server_sticker", filename=safe_filename(file.filename),
+        content_type=content_type, size=len(data), data=data,
+    )
+    db.add(attachment)
+    db.flush()
+    item = CommunitySticker(
+        community_id=community_id, name=name, description=description,
+        attachment_id=attachment.id, created_by=user.id,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return community_sticker_payload(item)
+
+
+@app.patch("/api/servers/{community_id}/stickers/{sticker_id}")
+def update_community_sticker(community_id: int, sticker_id: int, body: CommunityStickerUpdateBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять стикеры могут владелец и администраторы")
+    item = db.get(CommunitySticker, sticker_id)
+    if not item or item.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Стикер не найден")
+    duplicate = db.scalar(select(CommunitySticker.id).where(
+        CommunitySticker.community_id == community_id, CommunitySticker.name == body.name, CommunitySticker.id != sticker_id
+    ))
+    if duplicate:
+        raise HTTPException(status_code=409, detail="Стикер с таким именем уже существует")
+    item.name = body.name
+    item.description = body.description
+    db.commit()
+    return community_sticker_payload(item)
+
+
+@app.delete("/api/servers/{community_id}/stickers/{sticker_id}")
+def delete_community_sticker(community_id: int, sticker_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять стикеры могут владелец и администраторы")
+    item = db.get(CommunitySticker, sticker_id)
+    if not item or item.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Стикер не найден")
+    attachment = db.get(Attachment, item.attachment_id)
+    db.delete(item)
+    db.commit()
+    if attachment:
+        db.delete(attachment)
+        db.commit()
+    return {"ok": True}
+
+
 @app.get("/api/servers/{community_id}/roles")
 def list_community_roles(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     membership_for(db, community_id, user.id)
@@ -2147,6 +2342,14 @@ def get_attachment(attachment_id: int, db: Session = Depends(get_db), user: User
         dm = db.get(DirectMessage, link.dm_message_id) if link else None
         if dm is None or user.id not in (dm.sender_id, dm.recipient_id):
             raise HTTPException(status_code=403, detail="Нет доступа к файлу")
+    elif item.purpose in ("server_emoji", "server_sticker"):
+        if item.purpose == "server_emoji":
+            asset = db.scalar(select(CommunityEmoji).where(CommunityEmoji.attachment_id == item.id))
+        else:
+            asset = db.scalar(select(CommunitySticker).where(CommunitySticker.attachment_id == item.id))
+        if not asset:
+            raise HTTPException(status_code=404, detail="Элемент сообщества не найден")
+        membership_for(db, asset.community_id, user.id)
     elif item.purpose in ("server_icon", "server_banner"):
         settings = db.scalar(select(CommunitySettings).where(
             or_(
