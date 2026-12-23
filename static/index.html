@@ -398,7 +398,7 @@ body.hide-timestamps .msg-meta time,body.hide-timestamps .group-message-meta tim
 .dm-presence.online{background:#23a559;box-shadow:0 0 0 3px #23a55918}
 .sidebar-bottom .avatar{position:relative;overflow:visible}
 .sidebar-bottom .avatar img{border-radius:50%}
-.sidebar-bottom .avatar:after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#23a559;border:3px solid #232428}
+.sidebar-bottom .avatar:after{content:none}
 
 .sidebar-bottom{min-height:54px;padding:8px;background:#232428;border-top:1px solid #1e1f22}
 .sidebar-bottom .avatar{width:32px;height:32px}
@@ -1112,6 +1112,33 @@ body.shop-open{overflow:hidden}
 .forum-mode.forum-gallery .msg{min-width:0;display:block;min-height:150px}.forum-mode.forum-gallery .msg-avatar{display:none}.forum-mode.forum-gallery .msg:not(.msg-continued) .msg-meta{margin-bottom:10px}
 .forum-filter-hidden{display:none!important}.forum-tag-create{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:8px;margin:12px 0}.forum-tag-create input{min-width:0;background:#1e1f22;color:#f2f3f5;border:1px solid #3f4147;border-radius:7px;padding:10px}
 @media(max-width:720px){.forum-toolbar{padding:12px}.forum-toolbar-controls{flex-wrap:wrap}.forum-filter-chips{width:100%;flex-basis:100%}.forum-toolbar-controls input{flex:1;width:auto}.forum-post-tag-picker{padding:8px 12px 0}.forum-mode .messages{padding:12px}.forum-tag-create{grid-template-columns:70px minmax(0,1fr)}.forum-tag-create button{grid-column:1/-1}}
+.emoji-choice{font-size:18px;font-weight:700;min-height:40px}
+.sidebar-bottom{position:relative}
+.self-status-button{position:absolute;left:30px;bottom:7px;z-index:5;width:15px;height:15px;border:3px solid #232428;border-radius:50%;padding:0;background:#80848e;cursor:pointer}
+.self-status-button span{display:block;width:100%;height:100%;border-radius:50%}
+.self-status-button[data-status="online"]{background:#23a559}
+.self-status-button[data-status="idle"]{background:#f0b232}
+.self-status-button[data-status="dnd"]{background:#f23f43}
+.self-status-button[data-status="invisible"],.self-status-button[data-status="offline"]{background:#80848e}
+.presence-status-list{display:grid;gap:6px}
+.presence-status-option{display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:#ffffff08;border:1px solid transparent;border-radius:8px;color:var(--text);text-align:left}
+.presence-status-option:hover,.presence-status-option.selected{background:#ffffff12;border-color:#5865f2}
+.presence-status-option>span:nth-child(2){display:grid;gap:3px;flex:1}
+.presence-status-option small{font-size:11px;color:var(--muted)}
+.presence-status-check{color:#b4c0ff}
+.presence-status-dot{width:11px;height:11px;border-radius:50%;background:#23a559;border:2px solid #2b2d31;flex:0 0 auto}
+.presence-status-dot.idle{background:#f0b232}
+.presence-status-dot.dnd{background:#f23f43}
+.presence-status-dot.invisible{background:#80848e}
+.member-presence.status-online:after{background:#23a559}
+.member-presence.status-idle:after{background:#f0b232}
+.member-presence.status-dnd:after{background:#f23f43}
+.member-presence.status-offline:after{background:#80848e}
+.dm-presence.status-online,.online-dot.status-online{background:#23a559}
+.dm-presence.status-idle,.online-dot.status-idle{background:#f0b232}
+.dm-presence.status-dnd,.online-dot.status-dnd{background:#f23f43}
+.dm-presence.status-offline,.dm-presence.status-invisible,.online-dot.status-offline,.online-dot.status-invisible{background:#80848e}
+.self-status-button:focus-visible{outline:2px solid #b4c0ff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -1377,8 +1404,8 @@ function renderDMList(){
  const query=dmListQuery.trim().toLocaleLowerCase();
  const visibleDMs=dmContacts.filter(person=>!query||(person.display_name+" @"+person.username).toLocaleLowerCase().includes(query));
  const visibleGroups=(dmGroups||[]).filter(group=>!query||(group.name+" "+(group.members||[]).map(person=>person.display_name+" @"+person.username).join(" ")).toLocaleLowerCase().includes(query));
- const onlineDMIds=new Set((onlineFriends||[]).map(item=>Number(item.user?.id)).filter(Boolean));
- const directRows=visibleDMs.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence '+(onlineDMIds.has(Number(u.id))?"online":"")+'" title="'+(onlineDMIds.has(Number(u.id))?"В сети":"Не в сети")+'"></span></button>').join("");
+ const presenceByUserId=new Map((onlineFriends||[]).map(item=>[Number(item.user?.id),item]));
+ const directRows=visibleDMs.map(u=>{const presence=presenceByUserId.get(Number(u.id)),status=presence?.presence_status||"offline";return '<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence status-'+status+'" title="'+presenceStatusLabel(status)+'"></span></button>';}).join("");
  const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">♧</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
  const total=dmContacts.length+(dmGroups||[]).length;
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
@@ -1565,7 +1592,8 @@ function renderMembers(members){
   const modControl=canModerate?'<button data-moderate-user="'+row.user.id+'" data-moderate-name="'+esc(row.nickname||row.user.display_name)+'" title="Модерация">⋯</button>':"";
   const nicknameControl=row.user.id===me.id?'<button data-edit-server-nickname title="Изменить серверное имя">✎</button>':"";
   const displayName=row.nickname||row.user.display_name;
-  return '<div class="member" data-member-name="'+esc((displayName+" @"+row.user.username+" "+label).toLocaleLowerCase())+'"><div class="member-presence '+(row.online?"online":"")+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+(row.roles?.length?' · '+esc(row.roles.map(item=>item.name).join(" · ")):"")+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
+   const presenceStatus=row.online?(row.presence_status||"online"):"offline";
+   return '<div class="member" data-member-name="'+esc((displayName+" @"+row.user.username+" "+label).toLocaleLowerCase())+'"><div class="member-presence status-'+presenceStatus+'"><div class="avatar" data-member-avatar="'+row.user.id+'">'+esc(initial(displayName))+'</div></div><div class="member-info"><b><button class="link member-profile-link" data-profile-user="'+row.user.id+'">'+esc(displayName)+'</button></b><small>'+esc(label||(row.role==="member"?"Участник":row.role))+(row.roles?.length?' · '+esc(row.roles.map(item=>item.name).join(" · ")):"")+'</small></div><div class="member-tools-inline">'+nicknameControl+modControl+'</div></div>'+(roleControl||kickControl?'<div class="member-admin-tools">'+roleControl+kickControl+'</div>':"");
  };
  $("memberList").innerHTML='<div class="member-search-wrap"><input id="memberSearch" type="search" placeholder="Найти участника" autocomplete="off"></div><h4>В СЕТИ — '+online.length+'</h4>'+ (online.length?online.map(renderMember).join(""):'<div class="members-empty">Пока никого нет в сети</div>')+'<h4 style="margin-top:22px">НЕ В СЕТИ — '+offline.length+'</h4>'+ (offline.length?offline.map(renderMember).join(""):'<div class="members-empty">Все участники сейчас в сети</div>');
  members.forEach(row=>{const el=$("memberList").querySelector('[data-member-avatar="'+row.user.id+'"]');if(el)setAvatar(el,row.user);});
@@ -3858,7 +3886,7 @@ async function openFriends(tab="online"){
 function renderActiveFriends(){
  const root=$("activeFriendsList");if(!root)return;
  if(!onlineFriends.length){root.innerHTML='<div class="friends-empty" style="padding:22px 8px">Сейчас никто из друзей не в сети.</div>';return;}
- root.innerHTML=onlineFriends.map(item=>'<div class="active-friend-card" data-active-user="'+item.user.id+'"><div class="avatar" data-user-avatar="'+item.user.id+'">'+esc(initial(item.user.display_name))+'</div><div class="active-friend-copy"><b>'+esc(item.user.display_name)+'</b><small>'+esc(item.activity||"В сети")+'</small></div><span class="online-dot"></span></div>').join("");
+  root.innerHTML=onlineFriends.map(item=>{const status=item.presence_status||"online";return '<div class="active-friend-card" data-active-user="'+item.user.id+'"><div class="avatar" data-user-avatar="'+item.user.id+'">'+esc(initial(item.user.display_name))+'</div><div class="active-friend-copy"><b>'+esc(item.user.display_name)+'</b><small>'+esc(presenceStatusLabel(status))+(item.activity&&item.activity!=="В сети"?" · "+esc(item.activity):"")+'</small></div><span class="online-dot status-'+status+'"></span></div>';}).join("");
  onlineFriends.forEach(item=>{const el=root.querySelector('[data-user-avatar="'+item.user.id+'"]');if(el)setAvatar(el,item.user);});
  root.querySelectorAll("[data-active-user]").forEach(card=>card.onclick=()=>showUserProfile(Number(card.dataset.activeUser)));
 }
@@ -3883,7 +3911,7 @@ function renderFriendsPage(){
  const query=friendsSearch.trim().toLowerCase();
  const filtered=source.filter(u=>!query||u.display_name.toLowerCase().includes(query)||u.username.toLowerCase().includes(query));
  const label=friendsTab==="online"?"В СЕТИ":"ВСЕ ДРУЗЬЯ";
- root.innerHTML='<div class="friends-search"><input id="friendsFilter" placeholder="Поиск" value="'+esc(friendsSearch)+'"></div><div class="friends-section-label">'+label+' — '+filtered.length+'</div>'+(filtered.length?filtered.map(u=>'<div class="friend-row"><div class="avatar" data-user-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</div><div class="friend-copy"><b><button class="link member-profile-link" data-profile-user="'+u.id+'">'+esc(u.display_name)+'</button></b><small>@'+esc(u.username)+(onlineFriends.some(x=>x.user.id===u.id)?" · В сети":"")+'</small></div><div class="friend-actions"><button title="Написать" data-friend-chat="'+u.id+'">▣</button><button title="Ещё" data-friend-more="'+u.id+'">⋯</button></div></div>').join(""):'<div class="friends-empty"><strong>'+(friendsTab==="online"?"Пока никого нет в сети":"Список друзей пуст")+'</strong>'+(friendsTab==="online"?"Когда друзья появятся в сети, они будут здесь.":"Добавь знакомых в друзья, чтобы быстрее находить их в Discored.")+'</div>') ;
+ root.innerHTML='<div class="friends-search"><input id="friendsFilter" placeholder="Поиск" value="'+esc(friendsSearch)+'"></div><div class="friends-section-label">'+label+' — '+filtered.length+'</div>'+(filtered.length?filtered.map(u=>'<div class="friend-row"><div class="avatar" data-user-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</div><div class="friend-copy"><b><button class="link member-profile-link" data-profile-user="'+u.id+'">'+esc(u.display_name)+'</button></b><small>@'+esc(u.username)+(onlineFriends.some(x=>x.user.id===u.id)?" · "+presenceStatusLabel(onlineFriends.find(x=>x.user.id===u.id)?.presence_status||"online"):"")+'</small></div><div class="friend-actions"><button title="Написать" data-friend-chat="'+u.id+'">▣</button><button title="Ещё" data-friend-more="'+u.id+'">⋯</button></div></div>').join(""):'<div class="friends-empty"><strong>'+(friendsTab==="online"?"Пока никого нет в сети":"Список друзей пуст")+'</strong>'+(friendsTab==="online"?"Когда друзья появятся в сети, они будут здесь.":"Добавь знакомых в друзья, чтобы быстрее находить их в Discored.")+'</div>') ;
  const filter=$("friendsFilter");if(filter)filter.oninput=()=>{friendsSearch=filter.value;const pos=filter.selectionStart;renderFriendsPage();const next=$("friendsFilter");next.focus();next.setSelectionRange(pos,pos);};
  filtered.forEach(person=>{const el=root.querySelector('[data-user-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  bindProfileLinks(root);
