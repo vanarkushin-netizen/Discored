@@ -1277,6 +1277,7 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "announcement": channel_settings[ch.id].announcement if ch.id in channel_settings else False,
             "is_private": channel_is_private(db, ch.id),
             "muted": bool(mute_rows.get(ch.id) and mute_rows[ch.id].muted),
+            "can_manage": can_manage_channel_settings(db, ch, membership, user.id),
         } for ch in channels],
         "members": [{
             "user": user_payload(member), "role": role,
@@ -2017,6 +2018,9 @@ def sync_channel_permissions(channel_id: int, db: Session = Depends(get_db), use
     if not category_id:
         raise HTTPException(status_code=400, detail="Сначала помести канал в категорию")
     db.query(ChannelPermissionOverride).filter(ChannelPermissionOverride.channel_id == channel_id).delete(synchronize_session=False)
+    access = db.get(ChannelAccessSettings, channel_id)
+    if access:
+        access.is_private = False
     db.commit()
     return {"ok": True, "synced": True, "category_id": category_id}
 
@@ -2037,6 +2041,11 @@ def get_category_permissions(category_id: int, db: Session = Depends(get_db), us
             ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
             ("admin", "Администратор"), ("owner", "Владелец"),
         )],
+        "members": [{
+            "id": item.id, "name": item.display_name, "username": item.username
+        } for item in db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
+            Membership.community_id == category.community_id
+        ).order_by(User.username).limit(200)).all()],
     }
 
 
