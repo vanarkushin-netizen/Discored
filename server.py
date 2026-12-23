@@ -737,34 +737,36 @@ SHOP_CATALOG = [
     ("orbs_celestial", "Celestial Halo", "Эксклюзивное небесное украшение за орбсы.", "avatar_decoration", 1350, "legendary", "celestial", False),
     ("orbs_meteor", "Meteor Trail", "Эксклюзивный след метеора.", "profile_effect", 1550, "legendary", "meteor", False),
     ("orbs_aurora", "Aurora Frame", "Эксклюзивная рамка сияния.", "profile_frame", 1450, "legendary", "aurora", False),
+    ("avatar_boba", "Bubble Tea", "Милое украшение с пузырьками и цветными акцентами.", "avatar_decoration", 620, "rare", "boba", False),
 ]
 
 
 ORBS_EXCLUSIVE_SLUGS = {"orbs_celestial", "orbs_meteor", "orbs_aurora"}
 
 SHOP_STYLE_META = {
-    "aurora": {"color": "green", "theme": "nature"}, "ember": {"color": "red", "theme": "dark"},
-    "nebula": {"color": "purple", "theme": "space"}, "royal": {"color": "gold", "theme": "dark"},
-    "neon": {"color": "cyan", "theme": "cyber"}, "orbit": {"color": "blue", "theme": "space"},
-    "flora": {"color": "pink", "theme": "cute"}, "crystal": {"color": "blue", "theme": "fantasy"},
-    "stars": {"color": "purple", "theme": "space"}, "glitch": {"color": "pink", "theme": "cyber"},
-    "sakura": {"color": "pink", "theme": "anime"}, "comet": {"color": "blue", "theme": "space"},
-    "ice": {"color": "blue", "theme": "nature"}, "gold": {"color": "gold", "theme": "fantasy"},
-    "synth": {"color": "pink", "theme": "cyber"}, "hyper": {"color": "purple", "theme": "cyber"},
-    "impulse": {"color": "pink", "theme": "cyber"}, "blizzard": {"color": "blue", "theme": "nature"},
-    "firefly": {"color": "green", "theme": "nature"}, "ruby": {"color": "red", "theme": "fantasy"},
-    "cyber": {"color": "cyan", "theme": "cyber"}, "moonlight": {"color": "purple", "theme": "fantasy"},
-    "starlight": {"color": "purple", "theme": "space"}, "wave": {"color": "cyan", "theme": "nature"},
-    "sparks": {"color": "gold", "theme": "fantasy"}, "holo": {"color": "pink", "theme": "cyber"},
-    "pulse": {"color": "cyan", "theme": "cyber"}, "celestial": {"color": "purple", "theme": "space"},
-    "meteor": {"color": "orange", "theme": "space"},
+    "aurora": {"color": "green", "theme": "animals_pets"}, "ember": {"color": "red", "theme": "dark_moody"},
+    "nebula": {"color": "purple", "theme": "movies_tv"}, "royal": {"color": "gold", "theme": "dark_moody"},
+    "neon": {"color": "cyan", "theme": "games"}, "orbit": {"color": "blue", "theme": "movies_tv"},
+    "flora": {"color": "pink", "theme": "cute_cozy"}, "crystal": {"color": "blue", "theme": "movies_tv"},
+    "stars": {"color": "purple", "theme": "movies_tv"}, "glitch": {"color": "pink", "theme": "games"},
+    "sakura": {"color": "pink", "theme": "anime"}, "comet": {"color": "blue", "theme": "movies_tv"},
+    "ice": {"color": "blue", "theme": "animals_pets"}, "gold": {"color": "gold", "theme": "movies_tv"},
+    "synth": {"color": "pink", "theme": "games"}, "hyper": {"color": "purple", "theme": "games"},
+    "impulse": {"color": "pink", "theme": "games"}, "blizzard": {"color": "blue", "theme": "animals_pets"},
+    "firefly": {"color": "green", "theme": "animals_pets"}, "ruby": {"color": "red", "theme": "movies_tv"},
+    "cyber": {"color": "cyan", "theme": "games"}, "moonlight": {"color": "purple", "theme": "movies_tv"},
+    "starlight": {"color": "purple", "theme": "movies_tv"}, "wave": {"color": "cyan", "theme": "animals_pets"},
+    "sparks": {"color": "gold", "theme": "movies_tv"}, "holo": {"color": "pink", "theme": "games"},
+    "pulse": {"color": "cyan", "theme": "games"}, "celestial": {"color": "purple", "theme": "movies_tv"},
+    "meteor": {"color": "orange", "theme": "movies_tv"},
+    "boba": {"color": "pink", "theme": "food_drinks"},
 }
 
 SHOP_BUNDLES = [
     {"slug": "nebula_bundle", "title": "Nebula Collection",
      "description": "Космическое украшение аватара, рамка и эффект профиля.",
      "items": ["avatar_orbit", "frame_nebula", "effect_stars"], "price": 1650,
-     "original_price": 2000, "theme": "space"},
+     "original_price": 2000, "theme": "movies_tv"},
     {"slug": "sakura_bundle", "title": "Sakura Collection",
      "description": "Цветочное оформление для всего профиля.",
      "items": ["avatar_flora", "effect_sakura", "plate_synth"], "price": 1450,
@@ -772,7 +774,7 @@ SHOP_BUNDLES = [
     {"slug": "royal_bundle", "title": "Royal Collection",
      "description": "Золотая рамка, украшение и табличка имени.",
      "items": ["frame_royal", "avatar_crystal", "plate_gold"], "price": 1950,
-     "original_price": 2400, "theme": "fantasy"},
+     "original_price": 2400, "theme": "movies_tv"},
 ]
 
 
