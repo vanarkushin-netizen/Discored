@@ -800,7 +800,7 @@ class CommunityBody(BaseModel):
 
 class ChannelBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    channel_type: str = Field(default="text", pattern=r"^(text|voice)$")
+    channel_type: str = Field(default="text", pattern=r"^(text|voice|forum)$")
     category_id: Optional[int] = None
 
 
@@ -1697,7 +1697,7 @@ def create_channel(community_id: int, body: ChannelBody, db: Session = Depends(g
     channel = Channel(community_id=community_id, name=clean_channel_name(body.name), channel_type=body.channel_type)
     db.add(channel)
     db.flush()
-    if body.channel_type == "text":
+    if body.channel_type in ("text", "forum"):
         default_slowmode = load_server_advanced_settings(db, community_id)["default_slowmode_seconds"]
         if default_slowmode:
             db.add(ChannelSettings(channel_id=channel.id, slowmode_seconds=default_slowmode))
@@ -2184,6 +2184,12 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     message = Message(channel_id=channel_id, author_id=user.id, content=content)
     db.add(message)
     db.flush()
+    if channel.channel_type == "forum":
+        # Forum posts are messages with a dedicated discussion thread.
+        db.add(MessageThread(
+            channel_id=channel_id, parent_message_id=message.id,
+            title=content[:100].strip() or "Обсуждение", created_by=user.id,
+        ))
     for attachment in attachments:
         attachment.message_id = message.id
     db.commit()
