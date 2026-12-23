@@ -307,6 +307,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .voice-room{flex:1;display:grid;place-items:center;padding:25px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#6572f525,transparent 58%)}.voice-room-card{width:min(650px,100%);text-align:center;background:#20212a;border:1px solid #ffffff12;border-radius:22px;padding:34px;box-shadow:0 20px 70px #0003}.voice-room-mark{width:76px;height:76px;border-radius:24px;display:grid;place-items:center;margin:0 auto 15px;background:#6875f526;color:#aab2ff;font-size:36px}.voice-room-kicker{font-size:10px;font-weight:900;letter-spacing:1.6px;color:#aab2ff}.voice-room-card h1{font-size:27px;margin:9px 0}.voice-room-card>p{line-height:1.55}.voice-participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:24px 0}.voice-member{display:flex;align-items:center;gap:10px;padding:11px;background:#ffffff08;border:1px solid #ffffff10;border-radius:11px;text-align:left}.voice-member-avatar{width:34px;height:34px;display:grid;place-items:center;background:#5966d9;border-radius:50%;font-weight:900}.voice-member-name{font-weight:800;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.voice-member-state{color:var(--muted);font-size:10px}.voice-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:18px 0}.voice-room-note{font-size:11px;color:var(--muted);max-width:470px;margin:20px auto 0}.voice-audio-dock{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 
 .msg-text a{color:#aab2ff;text-decoration:underline;text-underline-offset:2px}.msg-text a:hover{color:#c4caff}.message-inline-code{background:#171820;padding:2px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}.message-code{overflow:auto;background:#171820;border:1px solid #ffffff12;border-radius:8px;padding:12px;margin:9px 0;color:#e5e6f0}.message-code code{font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}.message-quote{margin:7px 0;padding:4px 10px;border-left:3px solid #777fda;color:#c4c5d0;background:#ffffff05}.message-heading{font-size:1.08em}.message-list-item{display:block;padding-left:9px}.message-spoiler{background:#666;color:transparent;border-radius:4px;padding:0 4px;cursor:pointer;user-select:none}.message-spoiler.revealed{background:#454653;color:inherit}
+
+.voice-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}.voice-video-tile{position:relative;overflow:hidden;border-radius:12px;background:#11131a;min-height:130px;aspect-ratio:16/9;border:1px solid #ffffff18}.voice-video{width:100%;height:100%;object-fit:contain;display:block}.voice-video-label{position:absolute;left:9px;bottom:8px;background:#11131acc;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:800}
 </style>
 </head>
 <body>
@@ -403,7 +405,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
 let me = null, servers = [], currentServer = null, currentChannel = null, socket = null;
-let voiceLocalStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
+let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
@@ -699,9 +701,11 @@ async function openChannel(ch){
  api("/api/channels/"+ch.id+"/settings").then(settings=>{$("channelTopic").textContent=settings.topic||"";}).catch(()=>{});
  api("/api/channels/"+ch.id+"/read",{method:"POST"}).then(refreshUnreadBadges).catch(()=>{});
  if(ch.type==="voice"){
-  $("chatColumn").innerHTML='<section class="voice-room"><div class="voice-room-card"><div class="voice-room-mark">◖</div><div class="voice-room-kicker">ГОЛОСОВОЙ КАНАЛ</div><h1>'+esc(ch.name)+'</h1><p class="muted" id="voiceRoomStatus">Ты пока не подключён. Микрофон включится только после нажатия кнопки.</p><div class="voice-participants" id="voiceParticipants"></div><div class="voice-controls"><button class="primary" id="voiceJoinButton">Подключиться</button><button class="secondary hidden" id="voiceMuteButton">Выключить микрофон</button><button class="danger hidden" id="voiceLeaveButton">Отключиться</button></div><p class="voice-room-note">Для голосовой связи браузеру понадобится разрешение на микрофон. Звонки работают через WebRTC; доступность зависит от сети и браузера.</p></div><div id="voiceAudioDock" class="voice-audio-dock"></div></section>';
+  $("chatColumn").innerHTML='<section class="voice-room"><div class="voice-room-card"><div class="voice-room-mark">◖</div><div class="voice-room-kicker">ГОЛОСОВОЙ КАНАЛ</div><h1>'+esc(ch.name)+'</h1><p class="muted" id="voiceRoomStatus">Ты пока не подключён. Микрофон включится только после нажатия кнопки.</p><div class="voice-participants" id="voiceParticipants"></div><div class="voice-video-grid" id="voiceVideoGrid"></div><div class="voice-controls"><button class="primary" id="voiceJoinButton">Подключиться</button><button class="secondary hidden" id="voiceMuteButton">Выключить микрофон</button><button class="secondary hidden" id="voiceCameraButton">Включить камеру</button><button class="secondary hidden" id="voiceScreenButton">Поделиться экраном</button><button class="danger hidden" id="voiceLeaveButton">Отключиться</button></div><p class="voice-room-note">Микрофон, камера и демонстрация экрана включаются только по твоему нажатию. Перед показом экрана закрой окна с личными данными. Для голосовой связи используется WebRTC; доступность зависит от сети и браузера.</p></div><div id="voiceAudioDock" class="voice-audio-dock"></div></section>';
   $("voiceJoinButton").onclick=()=>joinVoiceChannel(ch);
   $("voiceMuteButton").onclick=toggleVoiceMute;
+  $("voiceCameraButton").onclick=toggleVoiceCamera;
+  $("voiceScreenButton").onclick=toggleVoiceScreenShare;
   $("voiceLeaveButton").onclick=leaveVoiceRoom;
   renderVoiceParticipants();
   return;
@@ -731,6 +735,9 @@ function stopVoiceMedia(){
  voicePeers.forEach(pc=>{try{pc.close();}catch(error){}});
  voicePeers.clear();voicePeerNames.clear();
  if(voiceLocalStream){voiceLocalStream.getTracks().forEach(track=>track.stop());voiceLocalStream=null;}
+ if(voiceCameraStream){voiceCameraStream.getTracks().forEach(track=>track.stop());voiceCameraStream=null;}
+ if(voiceScreenStream){voiceScreenStream.getTracks().forEach(track=>track.stop());voiceScreenStream=null;}
+ $("voiceVideoGrid")?.replaceChildren();$("voiceAudioDock")?.replaceChildren();
  voiceMuted=false;
 }
 function closeSocket(){
@@ -749,7 +756,11 @@ function renderVoiceParticipants(){
  $("voiceJoinButton")?.classList.toggle("hidden",voiceActive);
  $("voiceMuteButton")?.classList.toggle("hidden",!voiceActive);
  $("voiceLeaveButton")?.classList.toggle("hidden",!voiceActive);
+ $("voiceCameraButton")?.classList.toggle("hidden",!voiceActive);
+ $("voiceScreenButton")?.classList.toggle("hidden",!voiceActive);
  if($("voiceMuteButton"))$("voiceMuteButton").textContent=voiceMuted?"Включить микрофон":"Выключить микрофон";
+ if($("voiceCameraButton"))$("voiceCameraButton").textContent=voiceCameraStream?"Выключить камеру":"Включить камеру";
+ if($("voiceScreenButton"))$("voiceScreenButton").textContent=voiceScreenStream?"Остановить показ":"Поделиться экраном";
 }
 function sendVoiceSignal(targetUserId,signal){
  if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"voice_signal",target_user_id:Number(targetUserId),signal}));
@@ -763,8 +774,18 @@ async function ensureVoicePeer(remoteUserId,initiator=false){
  pc.pendingVoiceCandidates=[];
  voicePeers.set(remoteUserId,pc);
  voiceLocalStream.getTracks().forEach(track=>pc.addTrack(track,voiceLocalStream));
+ const videoTransceiver=pc.addTransceiver("video",{direction:"sendrecv"});
+ const initialVideoTrack=voiceScreenStream?.getVideoTracks()[0]||voiceCameraStream?.getVideoTracks()[0]||null;
+ if(initialVideoTrack)videoTransceiver.sender.replaceTrack(initialVideoTrack).catch(()=>{});
  pc.onicecandidate=event=>{if(event.candidate)sendVoiceSignal(remoteUserId,{candidate:event.candidate.toJSON()});};
  pc.ontrack=event=>{
+  if(event.track.kind==="video"){
+   const grid=$("voiceVideoGrid");if(!grid)return;
+   let tile=grid.querySelector('[data-voice-video="'+remoteUserId+'"]');
+   if(!tile){tile=document.createElement("div");tile.className="voice-video-tile";tile.dataset.voiceVideo=String(remoteUserId);const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.className="voice-video";tile.appendChild(video);const label=document.createElement("span");label.className="voice-video-label";label.textContent=voicePeerNames.get(remoteUserId)||"Участник";tile.appendChild(label);grid.appendChild(tile);}
+   const video=tile.querySelector("video");video.srcObject=event.streams[0];video.play().catch(()=>{});
+   return;
+  }
   const dock=$("voiceAudioDock");if(!dock)return;
   let audio=dock.querySelector('[data-voice-audio="'+remoteUserId+'"]');
   if(!audio){audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.dataset.voiceAudio=String(remoteUserId);dock.appendChild(audio);}
@@ -830,6 +851,7 @@ async function joinVoiceChannel(channel){
     if(pc){pc.close();voicePeers.delete(id);}
     voicePeerNames.delete(id);
     $("voiceAudioDock")?.querySelector('[data-voice-audio="'+id+'"]')?.remove();
+    $("voiceVideoGrid")?.querySelector('[data-voice-video="'+id+'"]')?.remove();
     renderVoiceParticipants();
    }else if(packet.type==="voice_signal"){
     await handleVoiceSignal(packet.from_user_id,packet.signal||{});
@@ -847,11 +869,52 @@ async function joinVoiceChannel(channel){
  }
  if(joinButton)joinButton.disabled=false;
 }
+function currentOutgoingVideoTrack(){
+ return voiceScreenStream?.getVideoTracks()[0]||voiceCameraStream?.getVideoTracks()[0]||null;
+}
+async function setVoiceOutgoingVideo(track){
+ const updates=[];
+ voicePeers.forEach(pc=>{
+  const transceiver=pc.getTransceivers().find(item=>item.receiver.track?.kind==="video");
+  if(transceiver)updates.push(transceiver.sender.replaceTrack(track).catch(error=>toast("Не удалось обновить видеопоток: "+error.message,true)));
+ });
+ await Promise.all(updates);
+}
+function showLocalVoiceVideo(){
+ const grid=$("voiceVideoGrid");if(!grid)return;
+ let tile=grid.querySelector("[data-voice-local]");
+ const stream=voiceScreenStream||voiceCameraStream;
+ if(!stream){tile?.remove();return;}
+ if(!tile){tile=document.createElement("div");tile.className="voice-video-tile";tile.dataset.voiceLocal="true";const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.className="voice-video";tile.appendChild(video);const label=document.createElement("span");label.className="voice-video-label";label.textContent="Ты";tile.appendChild(label);grid.prepend(tile);}
+ const video=tile.querySelector("video");video.srcObject=stream;video.play().catch(()=>{});
+}
 function toggleVoiceMute(){
  if(!voiceLocalStream)return;
  voiceMuted=!voiceMuted;
  voiceLocalStream.getAudioTracks().forEach(track=>{track.enabled=!voiceMuted;});
  renderVoiceParticipants();
+}
+async function toggleVoiceCamera(){
+ if(!voiceActive)return;
+ try{
+  if(voiceCameraStream){voiceCameraStream.getTracks().forEach(track=>track.stop());voiceCameraStream=null;}
+  else voiceCameraStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});
+  await setVoiceOutgoingVideo(currentOutgoingVideoTrack());showLocalVoiceVideo();renderVoiceParticipants();
+ }catch(error){toast(error.name==="NotAllowedError"?"Нет разрешения на камеру. Разреши доступ в настройках браузера.":error.message||"Не удалось включить камеру",true);}
+}
+async function toggleVoiceScreenShare(){
+ if(!voiceActive)return;
+ try{
+  if(voiceScreenStream){
+   voiceScreenStream.getTracks().forEach(track=>track.stop());voiceScreenStream=null;
+  }else{
+   if(!navigator.mediaDevices?.getDisplayMedia){toast("Демонстрация экрана не поддерживается этим браузером",true);return;}
+   voiceScreenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});
+   const screenTrack=voiceScreenStream.getVideoTracks()[0];
+   if(screenTrack)screenTrack.onended=async()=>{if(voiceScreenStream){voiceScreenStream.getTracks().forEach(track=>track.stop());voiceScreenStream=null;}await setVoiceOutgoingVideo(currentOutgoingVideoTrack());showLocalVoiceVideo();renderVoiceParticipants();};
+  }
+  await setVoiceOutgoingVideo(currentOutgoingVideoTrack());showLocalVoiceVideo();renderVoiceParticipants();
+ }catch(error){toast(error.name==="NotAllowedError"?"Демонстрация экрана отменена или запрещена браузером.":error.message||"Не удалось показать экран",true);}
 }
 function leaveVoiceRoom(){
  if(socket&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"voice_leave"}));}catch(error){}}
