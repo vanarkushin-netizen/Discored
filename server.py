@@ -3490,6 +3490,8 @@ def update_forum_tag(channel_id: int, tag_id: int, body: ForumTagBody, db: Sessi
     if not tag or tag.channel_id != channel_id:
         raise HTTPException(status_code=404, detail="Тег не найден")
     tag.name = body.name.strip()
+    if not tag.name:
+        raise HTTPException(status_code=422, detail="Название тега не может быть пустым")
     tag.emoji = body.emoji.strip()
     try:
         db.commit()
@@ -3557,6 +3559,8 @@ def create_announcement_follow(channel_id: int, body: AnnouncementFollowBody, db
     target_membership = membership_for(db, target.community_id, user.id)
     if not can_manage(target_membership):
         raise HTTPException(status_code=403, detail="Управлять подпиской может владелец или администратор целевого сервера")
+    require_channel_permission(db, target, user.id, "view_channel")
+    require_channel_permission(db, target, user.id, "send_messages", "У тебя нет права отправлять сообщения в целевой канал")
     if source.id == target.id:
         raise HTTPException(status_code=400, detail="Нельзя подписать канал на самого себя")
     target_settings = db.get(ChannelSettings, target.id)
@@ -3803,12 +3807,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
             target_channel = db.get(Channel, follow.follower_channel_id)
             if not target_channel:
                 continue
-            target_membership = db.scalar(select(Membership).where(
-                Membership.community_id == target_channel.community_id,
-                Membership.user_id == user.id,
-            ))
-            if not target_membership:
-                continue
+            # The subscription was authorized when it was created. The source publisher
+            # does not need to be a member of every destination community.
             mirror = Message(channel_id=target_channel.id, author_id=user.id, content=content)
             db.add(mirror)
             db.flush()
