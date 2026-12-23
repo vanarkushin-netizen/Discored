@@ -728,24 +728,46 @@ function renderMessageAttachments(item,container){
  container.append(list);
 }
 async function uploadAndSendAttachments(){
- const picker=$("fileInput"),files=Array.from(picker.files||[]);if(!files.length||!currentChannel)return;
- if(files.length>5){toast("За одно сообщение можно прикрепить не больше 5 файлов",true);picker.value="";return;}
- const channelId=currentChannel.id,ids=[];
+ const picker=$("fileInput");
+ const files=Array.from(picker.files||[]);
+ if(!files.length||!currentChannel)return;
+ if(files.length>5){
+  toast("За одно сообщение можно прикрепить не больше 5 файлов",true);
+  picker.value="";
+  return;
+ }
+ const channelId=currentChannel.id;
+ const ids=[];
  try{
   for(const file of files){
    if(file.size>5*1024*1024)throw new Error(file.name+": максимум 5 МБ");
-   const form=new FormData();form.append("file",file);
-   const response=await fetch(API+"/api/channels/"+channelId+"/uploads",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+   const form=new FormData();
+   form.append("file",file);
+   const response=await fetch(API+"/api/channels/"+channelId+"/uploads",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+token},
+    body:form
+   });
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.detail||"Не удалось загрузить "+file.name);
    ids.push(data.id);
   }
-  const input=$("messageInput"),content=input.value.trim()||"Вложение";
-  const item=await api("/api/channels/"+channelId+"/messages",{method:"POST",body:JSON.stringify({content,attachment_ids:ids})});
-  if(currentChannel?.id===channelId){addMessage(item);scrollMessages();input.value="";}
+  const input=$("messageInput");
+  const content=input.value.trim()||"Вложение";
+  const item=await api("/api/channels/"+channelId+"/messages",{
+   method:"POST",
+   body:JSON.stringify({content,attachment_ids:ids})
+  });
+  if(currentChannel?.id===channelId){
+   addMessage(item);
+   scrollMessages();
+   input.value="";
+  }
   toast("Файлы отправлены");
- }catch(e){toast(e.message,true);}
- finally{picker.value="";}
+ }catch(error){
+  toast(error.message,true);
+ }
+ picker.value="";
 }
 async function sendChannelMessage(event){
  event?.preventDefault();if(!currentChannel)return;
