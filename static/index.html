@@ -311,6 +311,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .voice-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}.voice-video-tile{position:relative;overflow:hidden;border-radius:12px;background:#11131a;min-height:130px;aspect-ratio:16/9;border:1px solid #ffffff18}.voice-video{width:100%;height:100%;object-fit:contain;display:block}.voice-video-label{position:absolute;left:9px;bottom:8px;background:#11131acc;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:800}
 
 .community-asset-preview{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#ffffff08}.community-asset-preview img{max-width:44px;max-height:44px;object-fit:contain}.server-emoji-picker,.server-sticker-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;margin:12px 0}.server-emoji-choice,.server-sticker-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:70px;padding:8px;background:#ffffff08;border:1px solid #ffffff12;border-radius:10px;color:var(--text);cursor:pointer}.server-emoji-choice:hover,.server-sticker-choice:hover{border-color:var(--accent);background:#6875f51a}.server-emoji-choice img{width:30px;height:30px;object-fit:contain}.server-emoji-choice small{font-size:9px;color:var(--muted)}.server-sticker-choice img{max-width:72px;max-height:72px;object-fit:contain}.custom-emoji{width:26px;height:26px;object-fit:contain;vertical-align:middle}.custom-sticker{display:block;max-width:180px;max-height:180px;object-fit:contain;margin:8px 0}
+
+.auth-card{width:min(470px,100%);padding:36px 38px}.auth-card h1{margin-top:24px}.auth-card .field{margin:13px 0}.auth-card .field input{min-height:46px}.auth-hint{color:#949ba4;font-size:11px;line-height:1.5;margin:-5px 0 12px}.auth-card .primary{min-height:46px}.auth-switch{font-size:13px}.auth-card .error{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -320,9 +322,13 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
   <h1 id="authTitle">Рады видеть тебя!</h1>
   <p class="muted" id="authSubtitle">Войди, чтобы продолжить общение.</p>
   <form id="authForm">
-   <div class="field" id="displayNameField"><label for="displayName">Отображаемое имя</label><input id="displayName" maxlength="40" autocomplete="nickname" placeholder="Например, Alex"></div>
-   <div class="field"><label for="login">Имя пользователя</label><input id="login" maxlength="24" autocomplete="username" placeholder="alex_123" required></div>
+   <div class="field hidden" id="emailField"><label for="email">Электронная почта</label><input id="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></div>
+   <div class="field hidden" id="displayNameField"><label for="displayName">Отображаемое имя</label><input id="displayName" maxlength="32" autocomplete="nickname" placeholder="Например, Alex"></div>
+   <div class="field"><label for="login" id="loginLabel">Имя пользователя или email</label><input id="login" minlength="2" maxlength="254" autocomplete="username" placeholder="alex_123" required></div>
+   <div class="auth-hint hidden" id="usernameHint">2–24 символа: латинские буквы, цифры, точка и подчёркивание. Имя пользователя должно быть уникальным.</div>
    <div class="field"><label for="password">Пароль</label><input id="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Минимум 8 символов" required></div>
+   <div class="field hidden" id="confirmPasswordField"><label for="confirmPassword">Повтори пароль</label><input id="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Введи пароль ещё раз"></div>
+   <div class="auth-hint hidden" id="emailNotice">Почта будет использоваться для входа. Автоматическая отправка писем подтверждения пока не подключена.</div>
    <button class="primary" id="authSubmit" type="submit">Войти</button>
    <div class="error" id="authError"></div>
   </form>
@@ -412,6 +418,7 @@ const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
+let accountInfo=null,privacySettings={dm_privacy:"friends_servers",profile_visibility:"friends_servers",allow_friend_requests:true,share_activity:true};
 let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
 let collapsedCategories=new Set();
 
@@ -476,9 +483,19 @@ function setAuthMode(mode){
  authMode=mode;
  const registering=mode==="register";
  $("authTitle").textContent=registering?"Создай аккаунт":"Рады видеть тебя!";
- $("authSubtitle").textContent=registering?"Присоединяйся к Discored и общайся с друзьями.":"Войди, чтобы продолжить общение.";
+ $("authSubtitle").textContent=registering?"Зарегистрируйся, чтобы общаться с друзьями и сообществами.":"Войди, чтобы продолжить общение.";
+ $("emailField").classList.toggle("hidden",!registering);
  $("displayNameField").classList.toggle("hidden",!registering);
+ $("confirmPasswordField").classList.toggle("hidden",!registering);
+ $("usernameHint").classList.toggle("hidden",!registering);
+ $("emailNotice").classList.toggle("hidden",!registering);
+ $("email").required=registering;
  $("displayName").required=registering;
+ $("confirmPassword").required=registering;
+ $("loginLabel").textContent=registering?"Имя пользователя":"Имя пользователя или email";
+ $("login").placeholder=registering?"alex_123":"Имя пользователя или email";
+ $("login").minLength=registering?2:2;
+ $("login").maxLength=registering?24:254;
  $("password").autocomplete=registering?"new-password":"current-password";
  $("authSubmit").textContent=registering?"Создать аккаунт":"Войти";
  $("switchText").textContent=registering?"Уже есть аккаунт?":"Нет аккаунта?";
@@ -489,8 +506,9 @@ $("switchAuth").onclick=()=>setAuthMode(authMode==="login"?"register":"login");
 $("authForm").onsubmit=async e=>{
  e.preventDefault();$("authSubmit").disabled=true;$("authError").textContent="";
  try{
+  if(authMode==="register"&&$("password").value!==$("confirmPassword").value)throw new Error("Пароли не совпадают");
   const payload=authMode==="register"
-   ?{username:$("login").value.trim(),display_name:$("displayName").value.trim(),password:$("password").value}
+   ?{email:$("email").value.trim(),username:$("login").value.trim(),display_name:$("displayName").value.trim(),password:$("password").value}
    :{login:$("login").value.trim(),password:$("password").value};
   const data=await api(authMode==="register"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(payload)});
   token=data.access_token;localStorage.setItem("discored_token",token);me=data.user;await enterApp();
