@@ -382,7 +382,7 @@ body.hide-timestamps .msg-meta time,body.hide-timestamps .group-message-meta tim
     <button class="side-action" id="savedMessagesButton"><span>▣</span>Сохранённое</button>
     <button class="side-action" id="createGroupDMButton"><span>👥</span>Создать групповой чат</button>
   </div>
-  <div class="dm-search-wrap" id="dmSearchWrap"><span class="dm-search-icon">${svgIcon("search",15)}</span><input id="dmListSearch" type="search" placeholder="Поиск бесед" autocomplete="off"></div>
+  <div class="dm-search-wrap" id="dmSearchWrap"><span class="dm-search-icon">⌕</span><input id="dmListSearch" type="search" placeholder="Поиск бесед" autocomplete="off"></div>
   <div class="side-label" id="channelLabel">ЛИЧНЫЕ ЧАТЫ</div>
   <div class="channel-list" id="sideList"></div>
   <div class="sidebar-bottom">
@@ -586,11 +586,16 @@ function renderDMList(){
   const cleaned=dmContacts.filter(person=>Number(person.id)!==Number(me.id));
   if(cleaned.length!==dmContacts.length){dmContacts=cleaned;localStorage.setItem("discored_dms",JSON.stringify(dmContacts));}
  }
- const directRows=dmContacts.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("");
- const groupRows=(dmGroups||[]).map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">👥</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
+ const query=dmListQuery.trim().toLocaleLowerCase();
+ const visibleDMs=dmContacts.filter(person=>!query||(person.display_name+" @"+person.username).toLocaleLowerCase().includes(query));
+ const visibleGroups=(dmGroups||[]).filter(group=>!query||(group.name+" "+(group.members||[]).map(person=>person.display_name+" @"+person.username).join(" ")).toLocaleLowerCase().includes(query));
+ const directRows=visibleDMs.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("");
+ const groupRows=visibleGroups.map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">👥</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
  const total=dmContacts.length+(dmGroups||[]).length;
  $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
- $("sideList").innerHTML=(directRows||groupRows?directRows+(groupRows?'<div class="dm-group-section">ГРУППОВЫЕ ЧАТЫ</div>'+groupRows:""):'<div class="members-empty">Здесь появятся твои личные чаты.</div>');
+ $("dmSearchWrap").style.display=currentServer?"none":"flex";
+ const search=$("dmListSearch");if(search){if(search.value!==dmListQuery)search.value=dmListQuery;search.oninput=()=>{dmListQuery=search.value;renderDMList();};}
+ $("sideList").innerHTML=(directRows||groupRows?directRows+(groupRows?'<div class="dm-group-section">ГРУППОВЫЕ ЧАТЫ</div>'+groupRows:""):query?'<div class="members-empty">Совпадений не найдено.</div>':'<div class="members-empty">Здесь появятся твои личные чаты.</div>');
  dmContacts.forEach(person=>{const el=$("sideList").querySelector('[data-dm-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  $("sideList").querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>openDM(Number(b.dataset.dm)));
  $("sideList").querySelectorAll("[data-group-dm]").forEach(b=>b.onclick=()=>openDMGroup(Number(b.dataset.groupDm)));
@@ -702,8 +707,8 @@ function showWelcome(){
  $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
  $("sideTitleButton").onclick=findUsers;
  $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
- $("chatColumn").innerHTML='<div class="welcome"><div class="welcome-inner"><div class="welcome-mark">D</div><h1>Добро пожаловать в Discored</h1><p>Создай свой сервер, пригласи друзей или найди пользователей, чтобы начать общаться.</p><button class="primary" id="welcomeCreate">Создать сервер</button></div></div>';
- $("welcomeCreate").onclick=createServerPrompt;
+ $("chatColumn").innerHTML='<div class="home-dashboard"><section class="home-hero"><div class="home-hero-copy"><div class="home-eyebrow"><span class="home-live-dot"></span> DISCОRED · ТВОЁ ПРОСТРАНСТВО</div><h1>Снова на связи, '+esc(me?.display_name||"друг")+'.</h1><p>Заходи в любимые сообщества, продолжай беседы и находи людей, с которыми интересно общаться.</p><div class="home-hero-actions"><button class="primary" id="welcomeCreate">'+svgIcon("plus",16)+' Создать сервер</button><button class="secondary" id="welcomeFind">'+svgIcon("users",16)+' Найти друзей</button></div></div><div class="home-hero-art"><div class="home-orbit home-orbit-one"></div><div class="home-orbit home-orbit-two"></div><div class="home-brand-emblem">D</div><span class="home-art-tag">DISCОRED</span></div></section><div class="home-section-heading"><div><h2>Быстрый старт</h2><p>Всё необходимое для начала общения.</p></div></div><div class="home-action-grid"><button class="home-action-card" id="welcomeJoin"><span class="home-action-icon violet">'+svgIcon("compass",20)+'</span><span><b>Найти сервер</b><small>Вступи в сообщество по приглашению</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeFriends"><span class="home-action-icon green">'+svgIcon("users",20)+'</span><span><b>Мои друзья</b><small>Посмотри, кто сейчас в сети</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeGroup"><span class="home-action-icon blue">'+svgIcon("chat",20)+'</span><span><b>Групповой чат</b><small>Собери друзей в одной беседе</small></span><span class="home-action-arrow">›</span></button></div><div class="home-tip"><span class="home-tip-icon">⌘</span><span><b>Подсказка</b><small>Нажми <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>, чтобы быстро перейти к серверу, каналу или чату.</small></span><button type="button" id="welcomeQuickSwitch">Открыть переход</button></div></div>';
+ $("welcomeCreate").onclick=createServerPrompt;$("welcomeFind").onclick=findUsers;$("welcomeJoin").onclick=joinServerPrompt;$("welcomeFriends").onclick=()=>openFriends("online");$("welcomeGroup").onclick=createDMGroupPrompt;$("welcomeQuickSwitch").onclick=openQuickSwitcher;
  $("headIcon").innerHTML=svgIcon("chat",20);$("headTitle").textContent="Личные сообщения";$("channelTopic").textContent="";
  $("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
  $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
