@@ -301,6 +301,8 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .category-settings-note{border-radius:5px;background:#1e1f22;padding:12px;color:#949ba4;font-size:11px;line-height:1.5;margin:12px 0}
 
 .forum-mode .messages{padding-top:26px}.forum-mode .msg{background:#ffffff08;border:1px solid #ffffff0d;border-radius:12px;margin:6px 0;padding:14px}.forum-mode .msg:hover{background:#ffffff0d;border-color:#ffffff20}.forum-mode .composer-wrap:before{content:"Каждая публикация получает отдельное обсуждение";display:block;color:var(--muted);font-size:11px;margin:0 2px 8px}
+
+.onboarding-rules{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#e5e6ef;background:#171820;border:1px solid #ffffff12;border-radius:10px;padding:14px;max-height:250px;overflow:auto}.onboarding-preview{text-align:left}.onboarding-preview>h2{text-align:center;margin:10px 0}.onboarding-preview>.muted{text-align:center;line-height:1.55}.onboarding-server-mark{width:64px;height:64px;display:grid;place-items:center;margin:0 auto 8px;border-radius:20px;background:linear-gradient(145deg,#8992ff,#515fdb);font-size:27px;font-weight:900}.onboarding-accept{margin:15px 0;padding:12px;background:#ffffff08;border-radius:9px}
 </style>
 </head>
 <body>
@@ -1361,7 +1363,9 @@ function renderServerSettingsTab(tab){
   const label=tab==="emojis"?"эмодзи":"стикеры";
   body='<h2>'+(tab==="emojis"?"Эмодзи":"Стикеры")+'</h2><p class="muted">Персонализация сервера.</p><div class="settings-card"><h3>Загрузка '+label+' пока недоступна</h3><p class="muted">В Discored ещё нет хранилища пользовательских '+label+' и пикера для их использования в сообщениях.</p></div>';
  }else if(tab==="community"){
-  body='<h2>Настройки сообщества</h2><p class="muted">Инструменты для больших открытых сообществ.</p><div class="settings-card"><h3>Функции сообщества ещё не подключены</h3><p class="muted">Система Onboarding, экран приветствия, правила при вступлении и публичное обнаружение серверов пока отсутствуют. Обычные серверы и приглашения продолжают работать как раньше.</p></div>';
+  const communityChannels=(currentServer?.channels||[]).filter(ch=>["text","forum"].includes(ch.type));
+  const welcomeChannelOptions='<option value="0">Не отправлять приветствие в канал</option>'+communityChannels.map(ch=>'<option value="'+ch.id+'"># '+esc(ch.name)+'</option>').join("");
+  body='<h2>Сообщество и Onboarding</h2><p class="muted">Настрой экран вступления, приветствие и правила, которые участники должны принять перед входом.</p><div class="settings-card"><h3>Экран приветствия</h3><label class="settings-inline"><input id="onboardingScreenEnabled" type="checkbox"> Показывать экран приветствия по ссылке-приглашению</label><div class="settings-field"><label>Заголовок экрана</label><input id="onboardingScreenTitle" maxlength="80" placeholder="Добро пожаловать!"></div><div class="settings-field"><label>Описание</label><textarea id="onboardingScreenDescription" maxlength="500" placeholder="Расскажи, что ждёт участников на сервере"></textarea></div></div><div class="settings-card"><h3>Правила сервера</h3><label class="settings-inline"><input id="onboardingRequireRules" type="checkbox"> Требовать принятия правил перед вступлением</label><div class="settings-field"><label>Текст правил</label><textarea id="onboardingRulesText" maxlength="3000" rows="8" placeholder="1. Уважай участников.&#10;2. Не спамь.&#10;3. Соблюдай правила каналов."></textarea><small class="muted">При включённом обязательном принятии правил пользователь не сможет вступить, пока не подтвердит их.</small></div></div><div class="settings-card"><h3>Приветствие новых участников</h3><label class="settings-inline"><input id="onboardingWelcomeEnabled" type="checkbox"> Отправлять приветствие при вступлении</label><div class="settings-field"><label>Текст приветствия</label><textarea id="onboardingWelcomeMessage" maxlength="300" rows="3" placeholder="Добро пожаловать, {user}, на сервер {server}!"></textarea><small class="muted">Можно использовать {user} и {server}. Приветствие отправится пользователю в уведомления и в выбранный канал.</small></div><div class="settings-field"><label>Канал приветствий</label><select id="onboardingWelcomeChannel">'+welcomeChannelOptions+'</select></div></div><div class="settings-save-row"><button class="primary" id="saveCommunityOnboarding" '+(["owner","admin"].includes(actor)?"":"disabled")+'>Сохранить настройки сообщества</button></div>'+(!["owner","admin"].includes(actor)?'<p class="muted">Изменять настройки сообщества могут только владелец и администраторы.</p>':'');
  }else if(tab==="channels"){
   const categories=currentServer.categories||[],channels=currentServer.channels||[];
   body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":ch.type==="forum"?"Форум":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
@@ -1496,8 +1500,42 @@ function renderServerSettingsTab(tab){
     list.innerHTML=rows.map(row=>'<div class="settings-list-row"><div class="grow"><b>'+esc(labels[row.action]||row.action)+' · '+esc(row.target?.display_name||"Пользователь")+'</b><small>Модератор: '+esc(row.actor?.display_name||"Неизвестно")+' · '+new Date(row.created_at).toLocaleString()+'</small><small>'+esc(row.reason||"Причина не указана")+(row.expires_at?' · До: '+new Date(row.expires_at).toLocaleString():'')+'</small></div></div>').join("");
    }catch(e){list.innerHTML='<div class="settings-card muted">'+esc(e.message)+'</div>';}
   })();
- }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"||tab==="community"){
-  // informational pages only; these features are not connected in this build
+ }else if(tab==="community"){
+  (async()=>{
+   try{
+    const result=await api("/api/servers/"+data.id+"/advanced-settings"),values=result.settings||{};
+    const fields={
+     welcome_screen_enabled:"onboardingScreenEnabled",require_rules_acceptance:"onboardingRequireRules",
+     welcome_enabled:"onboardingWelcomeEnabled"
+    };
+    Object.entries(fields).forEach(([key,id])=>{if($(id))$(id).checked=!!values[key];});
+    $("onboardingScreenTitle").value=values.welcome_screen_title||"Добро пожаловать!";
+    $("onboardingScreenDescription").value=values.welcome_screen_description||"";
+    $("onboardingRulesText").value=values.server_rules_text||"";
+    $("onboardingWelcomeMessage").value=values.welcome_message||"Добро пожаловать, {user}!";
+    $("onboardingWelcomeChannel").value=String(values.welcome_channel_id||0);
+    if(!["owner","admin"].includes(actor))$("settingsContent").querySelectorAll("#onboardingScreenEnabled,#onboardingRequireRules,#onboardingWelcomeEnabled,#onboardingScreenTitle,#onboardingScreenDescription,#onboardingRulesText,#onboardingWelcomeMessage,#onboardingWelcomeChannel").forEach(el=>el.disabled=true);
+   }catch(error){toast(error.message,true);}
+  })();
+  $("saveCommunityOnboarding").onclick=async()=>{
+   const button=$("saveCommunityOnboarding");button.disabled=true;
+   try{
+    const settings={
+     welcome_screen_enabled:$("onboardingScreenEnabled").checked,
+     welcome_screen_title:$("onboardingScreenTitle").value.trim(),
+     welcome_screen_description:$("onboardingScreenDescription").value.trim(),
+     require_rules_acceptance:$("onboardingRequireRules").checked,
+     server_rules_text:$("onboardingRulesText").value.trim(),
+     welcome_enabled:$("onboardingWelcomeEnabled").checked,
+     welcome_message:$("onboardingWelcomeMessage").value.trim(),
+     welcome_channel_id:Number($("onboardingWelcomeChannel").value||0)
+    };
+    await api("/api/servers/"+data.id+"/advanced-settings",{method:"PATCH",body:JSON.stringify({settings})});
+    toast("Настройки Onboarding сохранены");await openServerSettings("community");
+   }catch(error){toast(error.message,true);button.disabled=false;}
+  };
+ }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"){
+  // These external systems are not connected in this build.
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
@@ -2149,6 +2187,11 @@ document.addEventListener("keydown",event=>{
 });
 $("membersButton").classList.add("hidden");
 const params=new URLSearchParams(location.search);
+async function completeServerInviteJoin(invite,acceptRules=false){
+ const result=await api("/api/servers/join/"+encodeURIComponent(invite)+"?accept_rules="+(acceptRules?"true":"false"),{method:"POST"});
+ history.replaceState({},"",location.pathname);await loadServers();await openServer(result.server_id);
+ toast(result.already_member?"Ты уже состоишь на этом сервере":"Ты вступил на сервер!");
+}
 async function processInvite(){
  const invite=params.get("invite"),channelInvite=params.get("channel_invite");
  if(!token)return;
@@ -2160,8 +2203,21 @@ async function processInvite(){
    toast("Доступ к каналу открыт");return;
   }
   if(invite){
-   const result=await api("/api/servers/join/"+encodeURIComponent(invite),{method:"POST"});
-   history.replaceState({},"",location.pathname);await loadServers();await openServer(result.server_id);toast("Ты вступил на сервер!");
+   const preview=await api("/api/invites/"+encodeURIComponent(invite)+"/preview");
+   if(preview.welcome_screen_enabled||preview.require_rules_acceptance){
+    const rules=preview.server_rules_text?'<div class="settings-card"><h3>Правила сервера</h3><div class="onboarding-rules">'+esc(preview.server_rules_text).replace(/\n/g,"<br>")+'</div></div>':"";
+    const intro=preview.welcome_screen_enabled?'<p class="muted">'+esc(preview.welcome_screen_description||preview.server.description||"")+'</p>':(preview.server.description?'<p class="muted">'+esc(preview.server.description)+'</p>':"");
+    const acceptance=preview.require_rules_acceptance?'<label class="settings-inline onboarding-accept"><input id="acceptServerRules" type="checkbox"> Я прочитал(а) и принимаю правила этого сервера</label>':"";
+    showModal(esc(preview.welcome_screen_title||"Добро пожаловать!")+' · '+esc(preview.server.name),'<div class="onboarding-preview"><div class="onboarding-server-mark">'+esc(initial(preview.server.name))+'</div><h2>'+esc(preview.server.name)+'</h2>'+intro+rules+acceptance+'<div class="settings-save-row"><button class="primary" id="acceptServerInvite" '+(preview.require_rules_acceptance?"disabled":"")+'>Присоединиться к серверу</button></div></div>',true);
+    if(preview.require_rules_acceptance)$("acceptServerRules").onchange=event=>$("acceptServerInvite").disabled=!event.target.checked;
+    $("acceptServerInvite").onclick=async()=>{
+     const button=$("acceptServerInvite");button.disabled=true;
+     try{closeModal();await completeServerInviteJoin(invite,!!preview.require_rules_acceptance);}
+     catch(error){toast(error.message,true);button.disabled=false;}
+    };
+    return;
+   }
+   await completeServerInviteJoin(invite,false);
   }
  }catch(e){toast(e.message,true);}
 }
