@@ -759,7 +759,7 @@ function renderVoiceParticipants(){
  $("voiceCameraButton")?.classList.toggle("hidden",!voiceActive);
  $("voiceScreenButton")?.classList.toggle("hidden",!voiceActive);
  if($("voiceMuteButton"))$("voiceMuteButton").textContent=voiceMuted?"Включить микрофон":"Выключить микрофон";
- if($("voiceCameraButton"))$("voiceCameraButton").textContent=voiceCameraStream?"Выключить камеру":"Включить камеру";
+ if($("voiceCameraButton")){$("voiceCameraButton").textContent=voiceCameraStream?"Выключить камеру":"Включить камеру";$("voiceCameraButton").disabled=!!voiceScreenStream;}
  if($("voiceScreenButton"))$("voiceScreenButton").textContent=voiceScreenStream?"Остановить показ":"Поделиться экраном";
 }
 function sendVoiceSignal(targetUserId,signal){
@@ -783,7 +783,7 @@ async function ensureVoicePeer(remoteUserId,initiator=false){
    const grid=$("voiceVideoGrid");if(!grid)return;
    let tile=grid.querySelector('[data-voice-video="'+remoteUserId+'"]');
    if(!tile){tile=document.createElement("div");tile.className="voice-video-tile";tile.dataset.voiceVideo=String(remoteUserId);const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.className="voice-video";tile.appendChild(video);const label=document.createElement("span");label.className="voice-video-label";label.textContent=voicePeerNames.get(remoteUserId)||"Участник";tile.appendChild(label);grid.appendChild(tile);}
-   const video=tile.querySelector("video");video.srcObject=event.streams[0]||new MediaStream([event.track]);video.play().catch(()=>{});
+   const video=tile.querySelector("video");video.srcObject=event.streams[0]||new MediaStream([event.track]);tile.hidden=!!event.track.muted;event.track.onunmute=()=>{tile.hidden=false;};event.track.onmute=()=>{tile.hidden=true;};video.play().catch(()=>{});
    return;
   }
   const dock=$("voiceAudioDock");if(!dock)return;
@@ -896,6 +896,7 @@ function toggleVoiceMute(){
 }
 async function toggleVoiceCamera(){
  if(!voiceActive)return;
+ if(voiceScreenStream){toast("Сначала останови демонстрацию экрана",true);return;}
  try{
   if(voiceCameraStream){voiceCameraStream.getTracks().forEach(track=>track.stop());voiceCameraStream=null;}
   else voiceCameraStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});
@@ -909,6 +910,7 @@ async function toggleVoiceScreenShare(){
    voiceScreenStream.getTracks().forEach(track=>track.stop());voiceScreenStream=null;
   }else{
    if(!navigator.mediaDevices?.getDisplayMedia){toast("Демонстрация экрана не поддерживается этим браузером",true);return;}
+   if(voiceCameraStream){voiceCameraStream.getTracks().forEach(track=>track.stop());voiceCameraStream=null;}
    voiceScreenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});
    const screenTrack=voiceScreenStream.getVideoTracks()[0];
    if(screenTrack)screenTrack.onended=async()=>{if(voiceScreenStream){voiceScreenStream.getTracks().forEach(track=>track.stop());voiceScreenStream=null;}await setVoiceOutgoingVideo(currentOutgoingVideoTrack());showLocalVoiceVideo();renderVoiceParticipants();};
@@ -2438,7 +2440,7 @@ async function processInvite(){
     const rules=preview.server_rules_text?'<div class="settings-card"><h3>Правила сервера</h3><div class="onboarding-rules">'+esc(preview.server_rules_text).replace(/\n/g,"<br>")+'</div></div>':"";
     const intro=preview.welcome_screen_enabled?'<p class="muted">'+esc(preview.welcome_screen_description||preview.server.description||"")+'</p>':(preview.server.description?'<p class="muted">'+esc(preview.server.description)+'</p>':"");
     const acceptance=preview.require_rules_acceptance?'<label class="settings-inline onboarding-accept"><input id="acceptServerRules" type="checkbox"> Я прочитал(а) и принимаю правила этого сервера</label>':"";
-    showModal(esc(preview.welcome_screen_title||"Добро пожаловать!")+' · '+esc(preview.server.name),'<div class="onboarding-preview"><div class="onboarding-server-mark">'+esc(initial(preview.server.name))+'</div><h2>'+esc(preview.server.name)+'</h2>'+intro+rules+acceptance+'<div class="settings-save-row"><button class="primary" id="acceptServerInvite" '+(preview.require_rules_acceptance?"disabled":"")+'>Присоединиться к серверу</button></div></div>',true);
+    showModal((preview.welcome_screen_title||"Добро пожаловать!")+' · '+preview.server.name,'<div class="onboarding-preview"><div class="onboarding-server-mark">'+esc(initial(preview.server.name))+'</div><h2>'+esc(preview.server.name)+'</h2>'+intro+rules+acceptance+'<div class="settings-save-row"><button class="primary" id="acceptServerInvite" '+(preview.require_rules_acceptance?"disabled":"")+'>Присоединиться к серверу</button></div></div>',true);
     if(preview.require_rules_acceptance)$("acceptServerRules").onchange=event=>$("acceptServerInvite").disabled=!event.target.checked;
     $("acceptServerInvite").onclick=async()=>{
      const button=$("acceptServerInvite");button.disabled=true;
