@@ -83,6 +83,27 @@ class Membership(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class CommunityRole(Base):
+    __tablename__ = "discored_community_roles"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    color: Mapped[str] = mapped_column(String(7), default="#6875f5")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    hoist: Mapped[bool] = mapped_column(Boolean, default=False)
+    mentionable: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MembershipCommunityRole(Base):
+    __tablename__ = "discored_membership_community_roles"
+    __table_args__ = (UniqueConstraint("community_id", "user_id", "role_id", name="uq_discored_member_custom_role"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("discored_community_roles.id", ondelete="CASCADE"), index=True)
+
+
 class Channel(Base):
     __tablename__ = "discored_channels"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -674,7 +695,13 @@ def channel_permission_effect(db: Session, channel: Channel, membership: Members
     for source_index, (resource, resource_id) in enumerate(sources):
         model = ChannelPermissionOverride if resource == "channel" else CategoryPermissionOverride
         id_field = model.channel_id if resource == "channel" else model.category_id
-        targets = [("user", str(user_id)), ("role", membership.role)]
+        custom_role_ids = db.scalars(select(MembershipCommunityRole.role_id).where(
+            MembershipCommunityRole.community_id == channel.community_id,
+            MembershipCommunityRole.user_id == user_id,
+        )).all()
+        targets = [("user", str(user_id))]
+        targets.extend(("role", str(role_id)) for role_id in custom_role_ids)
+        targets.append(("role", membership.role))
         if resource == "channel" or not (permission == "view_channel" and channel_is_private(db, channel.id)):
             targets.append(("role", "everyone"))
         for target_type, target_id in targets:
@@ -1027,6 +1054,17 @@ class ScheduledEventBody(BaseModel):
 
 class EventRSVPBody(BaseModel):
     status: str = Field(pattern=r"^(interested|going|not_interested)$")
+
+
+class CommunityRoleBody(BaseModel):
+    name: str = Field(min_length=1, max_length=32)
+    color: str = Field(default="#6875f5", pattern=r"^#[0-9a-fA-F]{6}$")
+    hoist: bool = False
+    mentionable: bool = False
+
+
+class MemberCommunityRolesBody(BaseModel):
+    role_ids: list[int] = Field(default_factory=list, max_length=100)
 
 
 @app.get("/health")
@@ -1464,6 +1502,19 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
     presence_rows = db.scalars(select(UserPresence).where(UserPresence.user_id.in_(member_ids))).all() if member_ids else []
     presence_by_user = {presence.user_id: presence.last_seen for presence in presence_rows}
     presence_cutoff = int(datetime.now(timezone.utc).timestamp()) - 90
+    custom_roles = db.scalars(select(CommunityRole).where(
+        CommunityRole.community_id == community_id
+    ).order_by(CommunityRole.position, CommunityRole.id)).all()
+    custom_role_rows = db.execute(
+        select(MembershipCommunityRole.user_id, CommunityRole.id, CommunityRole.name, CommunityRole.color)
+        .join(CommunityRole, CommunityRole.id == MembershipCommunityRole.role_id)
+        .where(MembershipCommunityRole.community_id == community_id)
+    ).all()
+    custom_roles_by_user: dict[int, list[dict]] = {}
+    for member_id, role_id, role_name, role_color in custom_role_rows:
+        custom_roles_by_user.setdefault(member_id, []).append({
+            "id": role_id, "name": role_name, "color": role_color
+        })
     return {
         "server": {
             "id": community.id, "name": community.name, "description": community.description,
@@ -1472,6 +1523,10 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
             "banner_url": f"/api/attachments/{settings.banner_attachment_id}" if settings and settings.banner_attachment_id else None,
             "allow_member_invites": settings.allow_member_invites if settings else True,
         },
+        "roles": [{
+            "id": role.id, "name": role.name, "color": role.color,
+            "position": role.position, "hoist": role.hoist, "mentionable": role.mentionable,
+        } for role in custom_roles],
         "categories": [{"id": item.id, "name": item.name, "position": item.position} for item in categories],
         "channels": [{
             "id": ch.id, "name": ch.name, "type": ch.channel_type,
@@ -1485,6 +1540,7 @@ def server_details(community_id: int, db: Session = Depends(get_db), user: User 
         } for ch in channels],
         "members": [{
             "user": user_payload(member), "role": role,
+            "roles": custom_roles_by_user.get(member.id, []),
             "nickname": (db.scalar(select(ServerNickname.nickname).where(
                 ServerNickname.community_id == community_id, ServerNickname.user_id == member.id
             )) or member.display_name),
@@ -1816,6 +1872,130 @@ def rotate_invite(community_id: int, db: Session = Depends(get_db), user: User =
     community.invite_code = secrets.token_urlsafe(8)
     db.commit()
     return {"invite_code": community.invite_code}
+
+
+def community_role_payload(role: CommunityRole) -> dict:
+    return {
+        "id": role.id, "name": role.name, "color": role.color,
+        "position": role.position, "hoist": role.hoist, "mentionable": role.mentionable,
+    }
+
+
+@app.get("/api/servers/{community_id}/roles")
+def list_community_roles(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership_for(db, community_id, user.id)
+    roles = db.scalars(select(CommunityRole).where(
+        CommunityRole.community_id == community_id
+    ).order_by(CommunityRole.position, CommunityRole.id)).all()
+    return [community_role_payload(role) for role in roles]
+
+
+@app.post("/api/servers/{community_id}/roles")
+def create_community_role(community_id: int, body: CommunityRoleBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Создавать роли могут владелец и администраторы")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Укажи название роли")
+    count = db.scalar(select(CommunityRole.id).where(CommunityRole.community_id == community_id).limit(100))
+    role_count = len(db.scalars(select(CommunityRole.id).where(CommunityRole.community_id == community_id)).all())
+    if role_count >= 100:
+        raise HTTPException(status_code=400, detail="На сервере уже создано максимальное количество ролей (100)")
+    if db.scalar(select(CommunityRole.id).where(
+        CommunityRole.community_id == community_id,
+        CommunityRole.name == name,
+    )):
+        raise HTTPException(status_code=409, detail="Роль с таким названием уже существует")
+    role = CommunityRole(
+        community_id=community_id, name=name, color=body.color.lower(),
+        position=role_count, hoist=body.hoist, mentionable=body.mentionable,
+    )
+    db.add(role)
+    db.commit()
+    db.refresh(role)
+    return community_role_payload(role)
+
+
+@app.patch("/api/servers/{community_id}/roles/{role_id}")
+def update_community_role(community_id: int, role_id: int, body: CommunityRoleBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Изменять роли могут владелец и администраторы")
+    role = db.get(CommunityRole, role_id)
+    if not role or role.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Роль не найдена")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Укажи название роли")
+    duplicate = db.scalar(select(CommunityRole.id).where(
+        CommunityRole.community_id == community_id,
+        CommunityRole.name == name,
+        CommunityRole.id != role_id,
+    ))
+    if duplicate:
+        raise HTTPException(status_code=409, detail="Роль с таким названием уже существует")
+    role.name = name
+    role.color = body.color.lower()
+    role.hoist = body.hoist
+    role.mentionable = body.mentionable
+    db.commit()
+    return community_role_payload(role)
+
+
+@app.delete("/api/servers/{community_id}/roles/{role_id}")
+def delete_community_role(community_id: int, role_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    membership = membership_for(db, community_id, user.id)
+    if not can_manage(membership):
+        raise HTTPException(status_code=403, detail="Удалять роли могут владелец и администраторы")
+    role = db.get(CommunityRole, role_id)
+    if not role or role.community_id != community_id:
+        raise HTTPException(status_code=404, detail="Роль не найдена")
+    db.query(MembershipCommunityRole).filter(
+        MembershipCommunityRole.community_id == community_id,
+        MembershipCommunityRole.role_id == role_id,
+    ).delete(synchronize_session=False)
+    db.query(ChannelPermissionOverride).filter(
+        ChannelPermissionOverride.target_type == "role",
+        ChannelPermissionOverride.target_id == str(role_id),
+    ).delete(synchronize_session=False)
+    db.query(CategoryPermissionOverride).filter(
+        CategoryPermissionOverride.target_type == "role",
+        CategoryPermissionOverride.target_id == str(role_id),
+    ).delete(synchronize_session=False)
+    db.delete(role)
+    db.commit()
+    return {"ok": True}
+
+
+@app.put("/api/servers/{community_id}/members/{target_user_id}/roles")
+def set_member_community_roles(community_id: int, target_user_id: int, body: MemberCommunityRolesBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    actor = membership_for(db, community_id, user.id)
+    if not can_manage(actor):
+        raise HTTPException(status_code=403, detail="Назначать роли могут владелец и администраторы")
+    if target_user_id == user.id and actor.role != "owner":
+        raise HTTPException(status_code=403, detail="Администратор не может менять собственные роли")
+    target = db.scalar(select(Membership).where(
+        Membership.community_id == community_id, Membership.user_id == target_user_id
+    ))
+    if not target:
+        raise HTTPException(status_code=404, detail="Участник не найден")
+    if target.role == "owner":
+        raise HTTPException(status_code=400, detail="Нельзя менять дополнительные роли владельца")
+    role_ids = list(dict.fromkeys(body.role_ids))
+    roles = db.scalars(select(CommunityRole).where(
+        CommunityRole.community_id == community_id, CommunityRole.id.in_(role_ids)
+    )).all() if role_ids else []
+    if len(roles) != len(role_ids):
+        raise HTTPException(status_code=400, detail="Одна из ролей не принадлежит этому серверу")
+    db.query(MembershipCommunityRole).filter(
+        MembershipCommunityRole.community_id == community_id,
+        MembershipCommunityRole.user_id == target_user_id,
+    ).delete(synchronize_session=False)
+    for role in roles:
+        db.add(MembershipCommunityRole(community_id=community_id, user_id=target_user_id, role_id=role.id))
+    db.commit()
+    return {"ok": True, "roles": [community_role_payload(role) for role in roles]}
 
 
 @app.patch("/api/servers/{community_id}/members/{target_user_id}")
@@ -2181,7 +2361,16 @@ def permission_override_payload(db: Session, model, resource_field, resource_id:
 
 
 def validate_permission_target(db: Session, community_id: int, body: ChannelPermissionBody):
-    if body.target_type != "user":
+    if body.target_type == "role":
+        if body.target_id in ("everyone", "member", "moderator", "admin", "owner"):
+            return
+        try:
+            target_role_id = int(body.target_id)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Некорректный ID роли")
+        role = db.get(CommunityRole, target_role_id)
+        if not role or role.community_id != community_id:
+            raise HTTPException(status_code=404, detail="Роль не найдена на сервере")
         return
     try:
         target_id = int(body.target_id)
@@ -2196,7 +2385,7 @@ def validate_permission_target(db: Session, community_id: int, body: ChannelPerm
 def upsert_permission_override(db: Session, model, resource_field, resource_id: int, body: ChannelPermissionBody):
     if body.permission not in CHANNEL_PERMISSION_LABELS:
         raise HTTPException(status_code=400, detail="Неизвестное право доступа")
-    if body.target_type == "role" and body.target_id not in ("everyone", "member", "moderator", "admin", "owner"):
+    if body.target_type == "role" and body.target_id not in ("everyone", "member", "moderator", "admin", "owner") and not body.target_id.isdigit():
         raise HTTPException(status_code=400, detail="Неизвестная роль")
     existing = db.scalar(select(model).where(
         resource_field == resource_id,
@@ -2235,7 +2424,9 @@ def get_channel_permissions(channel_id: int, db: Session = Depends(get_db), user
         "roles": [{"id": role, "name": name} for role, name in (
             ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
             ("admin", "Администратор"), ("owner", "Владелец"),
-        )],
+        )] + [{"id": role.id, "name": role.name} for role in db.scalars(select(CommunityRole).where(
+            CommunityRole.community_id == channel.community_id
+        ).order_by(CommunityRole.position, CommunityRole.id)).all()],
         "members": [{
             "id": item.id, "name": item.display_name, "username": item.username
         } for item in db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
@@ -2306,7 +2497,9 @@ def get_category_permissions(category_id: int, db: Session = Depends(get_db), us
         "roles": [{"id": role, "name": name} for role, name in (
             ("everyone", "@everyone"), ("member", "Участник"), ("moderator", "Модератор"),
             ("admin", "Администратор"), ("owner", "Владелец"),
-        )],
+        )] + [{"id": role.id, "name": role.name} for role in db.scalars(select(CommunityRole).where(
+            CommunityRole.community_id == channel.community_id
+        ).order_by(CommunityRole.position, CommunityRole.id)).all()],
         "members": [{
             "id": item.id, "name": item.display_name, "username": item.username
         } for item in db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
