@@ -4095,7 +4095,7 @@ async function renderShopContent(){
   (bundles.length?'<section class="ds-shop-section"><div class="ds-shop-section-head"><div><h2>Bundles</h2><p>Подобранные комплекты по сниженной цене.</p></div></div>'+shopBundlesMarkup(bundles)+'</section>':'');
  }else if(storeTab==="browse"){
   const items=shopFilterResults();
-  const displayBundles=shopFilters.kinds.includes("bundles")?bundles.filter(bundle=>{
+  const displayBundles=(shopFilters.kinds.length===0||shopFilters.kinds.includes("bundles"))?bundles.filter(bundle=>{
     const themeOk=!shopFilters.themes.length||shopFilters.themes.includes(bundle.theme);
     return themeOk;
   }):[];
