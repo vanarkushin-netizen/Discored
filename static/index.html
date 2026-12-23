@@ -2180,6 +2180,67 @@ const DISCORED_TOOL_GROUPS=[
   ["copy_channel_id","Скопировать ID канала","Скопировать ID текущего канала."],
   ["help_center","Помощь и горячие клавиши","Открыть подсказки по Discored."]
  ]}
+ ,
+ {title:"Навигация и рабочее пространство",items:[
+  ["quick_switcher","Быстрый переход","Найти сервер, канал, друга или групповой чат."],
+  ["focus_mode","Режим фокуса","Скрыть второстепенную панель участников."],
+  ["toggle_sidebar","Свернуть список каналов","Освободить место для области сообщений."],
+  ["toggle_member_panel","Показать участников","Открыть или закрыть правую панель."],
+  ["show_welcome","Главная страница","Вернуться к стартовой странице личных сообщений."],
+  ["open_friends_page","Открыть друзей","Перейти на страницу списка друзей."],
+  ["open_saved_page","Открыть сохранённое","Показать сохранённые сообщения."],
+  ["open_tools_page","Центр возможностей","Показать все быстрые действия."],
+  ["open_notifications_page","Центр уведомлений","Посмотреть упоминания и новые события."],
+  ["keyboard_shortcuts","Горячие клавиши","Открыть справочник сочетаний клавиш."]
+ ]},
+ {title:"Персонализация интерфейса",items:[
+  ["theme_dark","Тёмная тема","Включить классическую тёмную тему."],
+  ["theme_light","Светлая тема","Включить светлую тему."],
+  ["theme_midnight","Полночная тема","Включить более тёмную тему."],
+  ["toggle_compact","Компактный режим","Переключить плотность отображения сообщений."],
+  ["toggle_reduce_motion","Уменьшить анимации","Отключить часть переходов интерфейса."],
+  ["zoom_in","Увеличить интерфейс","Сделать элементы интерфейса крупнее."],
+  ["zoom_out","Уменьшить интерфейс","Сделать элементы интерфейса компактнее."],
+  ["zoom_reset","Сбросить масштаб","Вернуть стандартный размер интерфейса."],
+  ["toggle_timestamps","Показать время сообщений","Переключить отображение времени у сообщений."],
+  ["reset_layout","Сбросить раскладку","Вернуть локальные настройки расположения."]
+ ]},
+ {title:"Инструменты сообщений",items:[
+  ["scroll_top","В начало переписки","Прокрутить открытый чат к первым загруженным сообщениям."],
+  ["scroll_bottom","К последним сообщениям","Перейти к концу текущей переписки."],
+  ["clear_draft","Очистить черновик","Удалить текст из поля отправки."],
+  ["quote_last_message","Ответить цитатой","Вставить текст последнего сообщения в поле ввода."],
+  ["copy_last_message","Скопировать последнее сообщение","Скопировать текст последнего сообщения."],
+  ["export_channel","Экспортировать историю канала","Сохранить загруженную историю текущего канала в TXT."],
+  ["focus_composer","Перейти к вводу","Поставить курсор в поле отправки сообщения."],
+  ["refresh_current_chat","Обновить переписку","Повторно загрузить историю открытого канала или чата."],
+  ["group_dm_info","Информация о группе","Показать участников и параметры группового чата."],
+  ["leave_group_dm","Покинуть групповой чат","Выйти из текущей группы личных сообщений."]
+ ]},
+ {title:"Расширенные инструменты сервера",items:[
+  ["export_server","Экспортировать данные сервера","Скачать доступные сведения о сервере в JSON."],
+  ["export_members","Экспортировать участников","Сохранить список участников в CSV."],
+  ["copy_server_invite","Скопировать приглашение","Создать и скопировать ссылку приглашения."],
+  ["open_server_roles","Управление ролями","Перейти к ролям сервера."],
+  ["open_server_automod","Настройки AutoMod","Открыть правила безопасности и авто-модерации."],
+  ["open_server_bans","Бан-лист","Показать заблокированных участников."],
+  ["open_server_events","События сообщества","Открыть события и отметки участия."],
+  ["open_server_audit","Журнал модерации","Посмотреть историю действий модераторов."],
+  ["create_forum_post","Создать публикацию","Перейти к полю новой публикации в форуме."],
+  ["copy_server_link","Скопировать ссылку сервера","Скопировать прямую ссылку на текущий сервер."]
+ ]},
+ {title:"Аккаунт, приватность и голос",items:[
+  ["edit_status","Изменить статус","Установить собственный текст статуса профиля."],
+  ["status_online","Статус: В сети","Установить статус профиля «В сети»."],
+  ["status_busy","Статус: Не беспокоить","Установить статус профиля «Не беспокоить»."],
+  ["status_away","Статус: Отошёл","Установить статус профиля «Отошёл»."],
+  ["open_privacy_settings","Настройки приватности","Открыть параметры личных сообщений и видимости."],
+  ["open_security_settings","Безопасность аккаунта","Открыть смену пароля и параметры безопасности."],
+  ["create_group_dm","Создать групповой чат","Выбрать друзей и начать общую переписку."],
+  ["join_voice_now","Подключиться к голосовому каналу","Подключиться к открытому голосовому каналу."],
+  ["toggle_voice_mic","Переключить микрофон","Выключить или включить свой микрофон в звонке."],
+  ["leave_voice_now","Отключиться от голоса","Завершить подключение к голосовой комнате."]
+ ]}
 ];
 async function openBlockedUsers(){
  try{
@@ -2212,6 +2273,140 @@ function renderToolsCenter(){
  };
  $("modalBody").querySelectorAll("[data-tool-action]").forEach(button=>button.onclick=()=>runToolsAction(button.dataset.toolAction));
 }
+function openKeyboardShortcuts(){
+ const shortcuts=[
+  ["Ctrl / ⌘ + K","Поиск по сообщениям"],
+  ["Ctrl / ⌘ + Shift + K","Быстрый переход"],
+  ["Ctrl / ⌘ + ,","Настройки профиля"],
+  ["Ctrl / ⌘ + Shift + P","Центр возможностей"],
+  ["Enter","Отправить сообщение"],
+  ["Shift + Enter","Новая строка"],
+  ["Esc","Закрыть окно или меню"],
+  ["↑ / ↓","Перемещаться по результатам быстрого перехода"],
+  ["ПКМ по сообщению","Контекстное меню сообщения"],
+  ["ПКМ по каналу","Меню канала"]
+ ];
+ showModal("Горячие клавиши",'<div class="settings-list">'+shortcuts.map(([key,label])=>'<div class="settings-list-row"><kbd>'+esc(key)+'</kbd><span>'+esc(label)+'</span></div>').join("")+'</div>',true);
+}
+function openQuickSwitcher(){
+ const items=[];
+ (servers||[]).forEach(server=>items.push({type:"server",title:server.name,sub:"Сервер",icon:initial(server.name),run:()=>openServer(server.id)}));
+ if(currentServer?.channels)(currentServer.channels||[]).forEach(channel=>items.push({type:"channel",title:"# "+channel.name,sub:"Канал · "+currentServer.server.name,icon:"#",run:()=>openChannel(channel)}));
+ (dmContacts||[]).forEach(person=>items.push({type:"dm",title:person.display_name,sub:"Личное сообщение · @"+person.username,icon:initial(person.display_name),run:()=>openDM(person.id)}));
+ (dmGroups||[]).forEach(group=>items.push({type:"group",title:group.name,sub:"Групповой чат · "+group.member_count+" участников",icon:"👥",run:()=>openDMGroup(group.id)}));
+ items.push({type:"page",title:"Друзья",sub:"Открыть список друзей",icon:"♧",run:()=>openFriends("online")});
+ items.push({type:"page",title:"Сохранённое",sub:"Открыть сохранённые сообщения",icon:"▣",run:()=>openSavedMessages()});
+ items.push({type:"page",title:"Центр возможностей",sub:"Все доступные действия",icon:"✦",run:()=>openToolsCenter()});
+ showModal("Быстрый переход",'<input id="quickSwitcherSearch" class="tools-center-search" type="search" placeholder="Куда перейти? Поиск серверов, каналов и чатов…" autocomplete="off"><div class="quick-switcher-list" id="quickSwitcherList"></div><p class="muted">Используй ↑ и ↓ для выбора, Enter для перехода.</p>',true);
+ const input=$("quickSwitcherSearch"),root=$("quickSwitcherList");let visible=[],active=0;
+ const draw=()=>{
+  const q=input.value.trim().toLocaleLowerCase();
+  visible=items.filter(item=>!q||(item.title+" "+item.sub).toLocaleLowerCase().includes(q));
+  active=Math.min(active,Math.max(0,visible.length-1));
+  root.innerHTML=visible.map((item,index)=>'<button type="button" class="quick-switcher-item '+(index===active?"active":"")+'" data-quick-index="'+index+'"><span class="quick-switcher-icon">'+esc(item.icon)+'</span><span class="grow"><b>'+esc(item.title)+'</b><small>'+esc(item.sub)+'</small></span><kbd>↵</kbd></button>').join("")||'<div class="quick-switcher-empty">Ничего не найдено.</div>';
+  root.querySelectorAll("[data-quick-index]").forEach(button=>button.onclick=()=>{const item=visible[Number(button.dataset.quickIndex)];closeModal();item?.run();});
+ };
+ input.oninput=()=>{active=0;draw();};
+ input.onkeydown=event=>{
+  if(event.key==="ArrowDown"){event.preventDefault();active=(active+1)%Math.max(1,visible.length);draw();}
+  if(event.key==="ArrowUp"){event.preventDefault();active=(active-1+Math.max(1,visible.length))%Math.max(1,visible.length);draw();}
+  if(event.key==="Enter"&&visible[active]){event.preventDefault();const item=visible[active];closeModal();item.run();}
+ };
+ draw();setTimeout(()=>input.focus(),30);
+}
+function toggleFocusMode(){
+ document.body.classList.toggle("focus-mode");
+ toast(document.body.classList.contains("focus-mode")?"Режим фокуса включён":"Режим фокуса выключен");
+}
+function toggleMainSidebar(){
+ document.body.classList.toggle("sidebar-collapsed");
+ const collapsed=document.body.classList.contains("sidebar-collapsed");
+ try{localStorage.setItem("discored_sidebar_collapsed",collapsed?"1":"0");}catch(error){}
+ toast(collapsed?"Список каналов скрыт":"Список каналов показан");
+}
+function toggleMemberPanel(){
+ if(currentDMGroup){openDMGroupInfo();return;}
+ if(!currentServer){toast("Открой сервер, чтобы показать участников",true);return;}
+ $("membersPanel").classList.toggle("hidden");
+}
+async function setDiscoredTheme(theme){
+ try{userSettings=await api("/api/me/settings",{method:"PUT",body:JSON.stringify({...userSettings,theme})});applyUserSettings();toast("Тема изменена");}
+ catch(error){toast(error.message,true);}
+}
+async function toggleDiscoredSetting(key){
+ try{userSettings=await api("/api/me/settings",{method:"PUT",body:JSON.stringify({...userSettings,[key]:!userSettings[key]})});applyUserSettings();toast("Настройка обновлена");}
+ catch(error){toast(error.message,true);}
+}
+function changeLocalZoom(delta){
+ const old=Number(localStorage.getItem("discored_ui_zoom")||1),next=Math.max(.85,Math.min(1.2,Math.round((old+delta)*100)/100));
+ localStorage.setItem("discored_ui_zoom",String(next));document.documentElement.style.setProperty("--discored-ui-zoom",String(next));toast("Масштаб интерфейса: "+Math.round(next*100)+"%");
+}
+function applyLocalLayout(){
+ const collapsed=localStorage.getItem("discored_sidebar_collapsed")==="1";
+ const zoom=Number(localStorage.getItem("discored_ui_zoom")||1);
+ const timestamps=localStorage.getItem("discored_hide_timestamps")==="1";
+ document.body.classList.toggle("sidebar-collapsed",collapsed);
+ document.body.classList.toggle("hide-timestamps",timestamps);
+ document.documentElement.style.setProperty("--discored-ui-zoom",String(Math.max(.85,Math.min(1.2,zoom))));
+}
+function toggleTimestamps(){
+ const hide=!document.body.classList.contains("hide-timestamps");
+ document.body.classList.toggle("hide-timestamps",hide);localStorage.setItem("discored_hide_timestamps",hide?"1":"0");
+ toast(hide?"Время сообщений скрыто":"Время сообщений показано");
+}
+function resetLocalLayout(){
+ ["discored_sidebar_collapsed","discored_ui_zoom","discored_hide_timestamps"].forEach(key=>localStorage.removeItem(key));
+ document.body.classList.remove("sidebar-collapsed","hide-timestamps","focus-mode");
+ document.documentElement.style.setProperty("--discored-ui-zoom","1");
+ toast("Локальная раскладка сброшена");
+}
+async function updateOwnStatus(status){
+ try{
+  me=await api("/api/me",{method:"PUT",body:JSON.stringify({display_name:me.display_name,bio:me.bio||"",status,avatar_url:me.avatar_url||null})});
+  $("selfName").textContent=me.display_name;setAvatar($("selfAvatar"),me);toast("Статус обновлён");
+ }catch(error){toast(error.message,true);}
+}
+function openStatusEditor(){
+ showModal("Пользовательский статус",'<div class="settings-field"><label>Текст статуса</label><input id="customStatusInput" maxlength="80" value="'+esc(me?.status||"")+'" placeholder="Например, изучаю JavaScript"></div><div class="settings-save-row"><button class="secondary" onclick="closeModal()">Отмена</button><button class="primary" id="saveCustomStatus">Сохранить статус</button></div>');
+ $("saveCustomStatus").onclick=async()=>{await updateOwnStatus($("customStatusInput").value.trim()||"В сети");closeModal();};
+}
+async function exportTextFile(filename,textContent,type="text/plain;charset=utf-8"){
+ const blob=new Blob([textContent],{type}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+async function exportCurrentChannel(){
+ if(!currentChannel){toast("Открой текстовый канал",true);return;}
+ try{
+  const rows=await api("/api/channels/"+currentChannel.id+"/messages");
+  const content=rows.map(row=>"["+new Date(row.created_at).toLocaleString("ru-RU")+"] "+(row.author?.display_name||"Участник")+": "+row.content).join("\n");
+  await exportTextFile("discored-channel-"+currentChannel.id+".txt",content);toast("История канала сохранена");
+ }catch(error){toast(error.message,true);}
+}
+function exportCurrentServer(format){
+ if(!currentServer){toast("Сначала открой сервер",true);return;}
+ if(format==="json"){
+  exportTextFile("discored-server-"+currentServer.server.id+".json",JSON.stringify(currentServer,null,2),"application/json;charset=utf-8");toast("Данные сервера сохранены");return;
+ }
+ const list=currentServer.members||[];
+ const csv=["id,username,display_name,role",...list.map(row=>{const person=row.user||row.member||row;return [person.id,person.username,person.display_name,row.role||person.role||""].map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",");})].join("\n");
+ exportTextFile("discored-members-"+currentServer.server.id+".csv","\uFEFF"+csv,"text/csv;charset=utf-8");toast("Список участников сохранён");
+}
+async function copyText(value){
+ try{await navigator.clipboard.writeText(String(value));toast("Скопировано в буфер обмена");}
+ catch(error){toast("Браузер не разрешил копирование",true);}
+}
+function quoteLastMessage(){
+ const last=document.querySelector("#messages .msg:last-child .msg-text");
+ if(!last){toast("В этой переписке пока нет сообщений",true);return;}
+ insertComposerText("messageInput","> "+last.innerText.trim().split("\n").join("\n> ")+"\n");
+ $("messageInput")?.focus();
+}
+function copyLastMessage(){
+ const last=document.querySelector("#messages .msg:last-child .msg-text");
+ if(!last){toast("Нет сообщения для копирования",true);return;}
+ copyText(last.innerText.trim());
+}
+
 async function runToolsAction(action){
  closeModal();
  const copy=async value=>{try{await navigator.clipboard.writeText(String(value));toast("Скопировано");}catch(error){toast("Не удалось скопировать",true);}};
@@ -2279,6 +2474,67 @@ async function runToolsAction(action){
   case "members_panel":if(needServer())$("membersPanel").classList.toggle("hidden");break;
   case "copy_server_id":if(needServer())await copy(currentServer.server.id);break;
   case "copy_channel_id":if(needChannel())await copy(currentChannel.id);break;
+  case "quick_switcher":openQuickSwitcher();break;
+  case "focus_mode":toggleFocusMode();break;
+  case "toggle_sidebar":toggleMainSidebar();break;
+  case "toggle_member_panel":toggleMemberPanel();break;
+  case "show_welcome":showWelcome();break;
+  case "open_friends_page":await openFriends("online");break;
+  case "open_saved_page":await openSavedMessages();break;
+  case "open_tools_page":openToolsCenter();break;
+  case "open_notifications_page":await openNotifications();break;
+  case "keyboard_shortcuts":openKeyboardShortcuts();break;
+  case "theme_dark":await setDiscoredTheme("dark");break;
+  case "theme_light":await setDiscoredTheme("light");break;
+  case "theme_midnight":await setDiscoredTheme("midnight");break;
+  case "toggle_compact":await toggleDiscoredSetting("compact_mode");break;
+  case "toggle_reduce_motion":await toggleDiscoredSetting("reduce_motion");break;
+  case "zoom_in":changeLocalZoom(.05);break;
+  case "zoom_out":changeLocalZoom(-.05);break;
+  case "zoom_reset":changeLocalZoom(1-Number(localStorage.getItem("discored_ui_zoom")||1));break;
+  case "toggle_timestamps":toggleTimestamps();break;
+  case "reset_layout":resetLocalLayout();break;
+  case "scroll_top":$("messages")?.scrollTo({top:0,behavior:"smooth"});break;
+  case "scroll_bottom":scrollMessages();break;
+  case "clear_draft":if($("messageInput"))$("messageInput").value="";break;
+  case "quote_last_message":quoteLastMessage();break;
+  case "copy_last_message":copyLastMessage();break;
+  case "export_channel":await exportCurrentChannel();break;
+  case "focus_composer":$("messageInput")?.focus();break;
+  case "refresh_current_chat":
+   if(currentChannel)await openChannel(currentChannel);
+   else if(currentDMGroup)await openDMGroup(currentDMGroup.id);
+   else if(currentDm)await openDM(currentDm.id);
+   else toast("Нет открытой переписки",true);
+   break;
+  case "group_dm_info":if(currentDMGroup)await openDMGroupInfo();else toast("Открой групповой чат",true);break;
+  case "leave_group_dm":
+   if(currentDMGroup){const groupId=currentDMGroup.id;if(await confirmAction("Покинуть группу?","Групповой чат исчезнет из твоего списка.","Покинуть")){try{await api("/api/dm-groups/"+groupId+"/members/me",{method:"DELETE"});await loadDMGroups();showWelcome();}catch(error){toast(error.message,true);}}}
+   else toast("Открой групповой чат",true);
+   break;
+  case "export_server":if(needServer())exportCurrentServer("json");break;
+  case "export_members":if(needServer())exportCurrentServer("csv");break;
+  case "copy_server_invite":if(needServer())await inviteCurrentServer();break;
+  case "open_server_roles":if(needServer())await openServerSettings("roles");break;
+  case "open_server_automod":if(needServer())await openServerSettings("safety");break;
+  case "open_server_bans":if(needServer())await openServerSettings("bans");break;
+  case "open_server_events":if(needServer())await openServerEvents();break;
+  case "open_server_audit":if(needServer())await openModerationLog();break;
+  case "create_forum_post":
+   if(currentChannel?.type==="forum")$("messageInput")?.focus();
+   else toast("Сначала открой форумный канал",true);
+   break;
+  case "copy_server_link":if(needServer())await copyText(location.origin+"/?server="+currentServer.server.id);break;
+  case "edit_status":openStatusEditor();break;
+  case "status_online":await updateOwnStatus("В сети");break;
+  case "status_busy":await updateOwnStatus("Не беспокоить");break;
+  case "status_away":await updateOwnStatus("Отошёл");break;
+  case "open_privacy_settings":await openProfileSettings("privacy");break;
+  case "open_security_settings":await openProfileSettings("security");break;
+  case "create_group_dm":await createDMGroupPrompt();break;
+  case "join_voice_now":if(currentChannel?.type==="voice")await joinVoiceChannel(currentChannel);else toast("Открой голосовой канал",true);break;
+  case "toggle_voice_mic":if(voiceActive)toggleVoiceMute();else toast("Сначала подключись к голосовому каналу",true);break;
+  case "leave_voice_now":if(voiceActive)leaveVoiceRoom();else toast("Ты не подключён к голосовому каналу",true);break;
   case "help_center":openHelp();break;
   default:toast("Эта функция пока недоступна",true);
  }
