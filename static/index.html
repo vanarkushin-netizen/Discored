@@ -187,6 +187,29 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .settings-screen-nav button.active{background:#404249;color:#fff}
 .settings-screen-nav button.danger-nav{color:#f23f43}
 .settings-screen-nav button.danger-nav.active,.settings-screen-nav button.danger-nav:hover{background:#4b282c;color:#ff7378}
+.advanced-settings-group{padding:18px;margin:16px 0}
+.advanced-group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:12px;border-bottom:1px solid #ffffff12}
+.advanced-group-head h3{margin:0 0 5px;font-size:16px}
+.advanced-group-head p{margin:0;font-size:12px}
+.advanced-count{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:#404249;color:#dbdee1;font-weight:800}
+.advanced-setting-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:13px 0;border-bottom:1px solid #ffffff0d}
+.advanced-setting-copy{min-width:0;flex:1}
+.advanced-setting-copy>label{display:block;color:#dbdee1;font-size:13px;font-weight:700}
+.advanced-setting-copy small{display:block;color:#949ba4;font-size:11px;line-height:1.45;margin-top:4px}
+.advanced-setting-control{width:min(310px,46%);min-width:190px}
+.advanced-setting-control input:not([type=checkbox]),.advanced-setting-control textarea,.advanced-setting-control select{width:100%;background:#1e1f22;color:#dbdee1;border:1px solid #1e1f22;border-radius:4px;padding:9px 10px;outline:0}
+.advanced-setting-control textarea{resize:vertical;min-height:64px}
+.advanced-number-wrap{display:flex;align-items:center;gap:8px}
+.advanced-number-wrap input{min-width:0;flex:1}
+.advanced-number-wrap span{color:#949ba4;font-size:11px;white-space:nowrap}
+.advanced-setting-toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.advanced-setting-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.advanced-toggle-track{width:36px;height:20px;border-radius:99px;background:#4e5058;position:relative;transition:.16s}
+.advanced-toggle-track:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.16s}
+.advanced-setting-toggle input:checked+.advanced-toggle-track{background:#248046}
+.advanced-setting-toggle input:checked+.advanced-toggle-track:after{transform:translateX(16px)}
+.advanced-toggle-label{font-size:11px;color:#b5bac1}
+@media(max-width:720px){.advanced-setting-row{align-items:flex-start;flex-direction:column;gap:9px}.advanced-setting-control{width:100%;min-width:0}}
 .settings-screen-nav .nav-divider{height:1px;background:#3f4147;margin:12px 8px}
 .settings-screen-account{margin-top:auto;border-top:1px solid #3f4147;padding:14px 8px 3px;display:flex;align-items:center;gap:9px;min-width:0}
 .settings-screen-account .avatar{width:34px;height:34px}
@@ -383,7 +406,126 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
-let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
+let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile",serverAdvancedSettingsCache={};
+const SERVER_ADVANCED_GROUPS=[
+ {title:"Приветствие и оформление",description:"10 параметров внешнего вида и первого впечатления от сервера.",fields:[
+  {key:"welcome_enabled",label:"Приветствовать новых участников",type:"bool",description:"Включает автоматическое приветствие после подключения."},
+  {key:"welcome_message",label:"Текст приветствия",type:"textarea",description:"Поддерживаются метки {user} и {server}."},
+  {key:"welcome_channel_id",label:"Канал приветствий",type:"channel",description:"Канал, в который отправлять приветствие."},
+  {key:"leave_enabled",label:"Сообщать об уходе участников",type:"bool",description:"Включает сообщение, когда участник покидает сервер."},
+  {key:"leave_message",label:"Текст сообщения об уходе",type:"textarea",description:"Поддерживается метка {user}."},
+  {key:"leave_channel_id",label:"Канал уведомлений об уходе",type:"channel",description:"Куда отправлять уведомление об уходе."},
+  {key:"server_language",label:"Язык сервера",type:"select",options:[["ru","Русский"],["en","English"],["fi","Suomi"]]},
+  {key:"show_member_count",label:"Показывать число участников",type:"bool"},
+  {key:"show_online_count",label:"Показывать число пользователей в сети",type:"bool"},
+  {key:"default_slowmode_seconds",label:"Медленный режим для новых каналов",type:"number",min:0,max:21600,suffix:"секунд",description:"0 — отключён. Применяется при создании новых текстовых каналов."}
+ ]},
+ {title:"Сообщения и возможности каналов",description:"10 параметров, ограничивающих действия обычных участников.",fields:[
+  {key:"allow_member_attachments",label:"Разрешить прикреплять файлы",type:"bool"},
+  {key:"allow_images",label:"Разрешить изображения",type:"bool"},
+  {key:"allow_documents",label:"Разрешить документы и PDF",type:"bool"},
+  {key:"allow_gifs",label:"Разрешить GIF-анимации",type:"bool"},
+  {key:"allow_embeds",label:"Разрешить встраиваемые превью",type:"bool"},
+  {key:"allow_member_reactions",label:"Разрешить реакции на сообщения",type:"bool"},
+  {key:"allow_member_polls",label:"Разрешить создавать опросы",type:"bool"},
+  {key:"allow_member_threads",label:"Разрешить создавать ветки",type:"bool"},
+  {key:"allow_member_events",label:"Разрешить создавать события",type:"bool"},
+  {key:"max_message_length",label:"Максимальная длина сообщения",type:"number",min:20,max:2000,suffix:"символов"}
+ ]},
+ {title:"Безопасность и автомодерация",description:"10 параметров фильтрации сообщений и защиты от спама.",fields:[
+  {key:"max_attachment_size_mb",label:"Максимальный размер файла",type:"number",min:1,max:5,suffix:"МБ"},
+  {key:"max_mentions_per_message",label:"Максимум упоминаний в сообщении",type:"number",min:0,max:20,suffix:"упоминаний",description:"0 — запретить упоминания в одном сообщении."},
+  {key:"allow_everyone_mentions",label:"Разрешить @everyone и @here",type:"bool"},
+  {key:"allow_external_links",label:"Разрешить внешние ссылки",type:"bool"},
+  {key:"block_invite_links",label:"Блокировать ссылки-приглашения",type:"bool"},
+  {key:"auto_mod_enabled",label:"Включить базовую автомодерацию",type:"bool",description:"Включает фильтр слов, лимит упоминаний и защиту от повторных сообщений."},
+  {key:"blocked_words",label:"Слова для фильтра",type:"textarea",description:"Разделяй слова запятыми или переносами строк."},
+  {key:"repeat_message_protection",label:"Защита от повторяющихся сообщений",type:"bool"},
+  {key:"duplicate_window_seconds",label:"Окно проверки повторов",type:"number",min:2,max:120,suffix:"секунд"},
+  {key:"new_member_restriction_minutes",label:"Ограничение чата для новичков",type:"number",min:0,max:1440,suffix:"минут",description:"0 — без ограничения. Время отсчитывается с момента вступления."}
+ ]},
+ {title:"Управление участниками",description:"10 параметров профилей, видимости и действий пользователей.",fields:[
+  {key:"allow_member_nicknames",label:"Разрешить участникам менять серверное имя",type:"bool"},
+  {key:"notify_member_joins",label:"Показывать уведомления о вступлении",type:"bool"},
+  {key:"notify_member_leaves",label:"Показывать уведомления об уходе",type:"bool"},
+  {key:"show_member_presence",label:"Показывать статус присутствия",type:"bool"},
+  {key:"show_member_join_dates",label:"Показывать дату вступления",type:"bool"},
+  {key:"member_list_sort",label:"Сортировка списка участников",type:"select",options:[["activity","По активности"],["name","По имени"],["newest","Сначала новые"]]},
+  {key:"allow_member_message_editing",label:"Разрешить редактировать свои сообщения",type:"bool"},
+  {key:"allow_member_message_deleting",label:"Разрешить удалять свои сообщения",type:"bool"},
+  {key:"allow_member_pinning",label:"Разрешить закреплять свои сообщения",type:"bool"},
+  {key:"allow_member_status",label:"Показывать пользовательские статусы",type:"bool"}
+ ]},
+ {title:"Приглашения и правила",description:"10 параметров доступа и правил сервера.",fields:[
+  {key:"invite_default_expiry_hours",label:"Срок действия приглашения по умолчанию",type:"number",min:0,max:8760,suffix:"часов",description:"0 — без срока. Используется при создании новых приглашений, где это поддерживается."},
+  {key:"invite_default_max_uses",label:"Лимит использований приглашения",type:"number",min:0,max:100,suffix:"использований",description:"0 — без лимита."},
+  {key:"allow_permanent_invites",label:"Разрешить постоянные приглашения",type:"bool"},
+  {key:"require_rules_acceptance",label:"Требовать принятия правил",type:"bool",description:"Сохраняет настройку и текст правил; обязательный экран принятия ещё не подключён."},
+  {key:"server_rules_text",label:"Правила сервера",type:"textarea"},
+  {key:"welcome_screen_enabled",label:"Использовать экран приветствия",type:"bool",description:"Параметр сохраняется; отдельный экран вступления ещё не подключён."},
+  {key:"welcome_screen_title",label:"Заголовок экрана приветствия",type:"text"},
+  {key:"welcome_screen_description",label:"Описание экрана приветствия",type:"textarea"},
+  {key:"moderation_log_enabled",label:"Вести журнал модерации",type:"bool"},
+  {key:"show_channel_topics",label:"Показывать описания каналов",type:"bool"}
+ ]}
+];
+function serverAdvancedFieldHtml(field,values,channels){
+ const value=values[field.key]??"";
+ const id="advanced_"+field.key;
+ let control="";
+ if(field.type==="bool"){
+  control='<label class="advanced-setting-toggle"><input type="checkbox" id="'+id+'" '+(value?"checked":"")+'><span class="advanced-toggle-track"></span><span class="advanced-toggle-label">'+(value?"Включено":"Выключено")+'</span></label>';
+ }else if(field.type==="select"){
+  control='<select id="'+id+'">'+(field.options||[]).map(option=>'<option value="'+esc(option[0])+'" '+(String(value)===option[0]?"selected":"")+'>'+esc(option[1])+'</option>').join("")+'</select>';
+ }else if(field.type==="channel"){
+  control='<select id="'+id+'"><option value="0">Не выбран</option>'+channels.map(channel=>'<option value="'+channel.id+'" '+(Number(value)===channel.id?"selected":"")+'>'+esc((channel.type==="voice"?"◖ ":"# ")+channel.name)+'</option>').join("")+'</select>';
+ }else if(field.type==="textarea"){
+  control='<textarea id="'+id+'" rows="3" maxlength="'+(field.key==="server_rules_text"?3000:1000)+'">'+esc(value)+'</textarea>';
+ }else if(field.type==="number"){
+  control='<div class="advanced-number-wrap"><input id="'+id+'" type="number" min="'+field.min+'" max="'+field.max+'" step="1" value="'+Number(value||0)+'"><span>'+(field.suffix||"")+'</span></div>';
+ }else{
+  control='<input id="'+id+'" type="text" maxlength="100" value="'+esc(value)+'">';
+ }
+ return '<div class="advanced-setting-row"><div class="advanced-setting-copy"><label for="'+id+'">'+esc(field.label)+'</label>'+(field.description?'<small>'+esc(field.description)+'</small>':"")+'</div><div class="advanced-setting-control">'+control+'</div></div>';
+}
+async function renderServerAdvancedSettings(data){
+ const host=$("serverAdvancedSettings");if(!host)return;
+ host.innerHTML='<div class="settings-card muted">Загружаю 50 параметров…</div>';
+ try{
+  const result=await api("/api/servers/"+data.id+"/advanced-settings");
+  serverAdvancedSettingsCache=result.settings||{};
+  const channels=currentServer?.channels||[];
+  host.innerHTML=SERVER_ADVANCED_GROUPS.map((group,index)=>
+   '<section class="settings-card advanced-settings-group"><div class="advanced-group-head"><div><h3>'+esc(group.title)+'</h3><p class="muted">'+esc(group.description)+'</p></div><span class="advanced-count">'+group.fields.length+'</span></div>'+
+   group.fields.map(field=>serverAdvancedFieldHtml(field,serverAdvancedSettingsCache,channels)).join("")+
+   '<div class="settings-save-row"><button class="primary" data-save-advanced-group="'+index+'">Сохранить раздел</button></div></section>'
+  ).join("");
+  host.querySelectorAll("[data-save-advanced-group]").forEach(button=>button.onclick=async()=>{
+   const group=SERVER_ADVANCED_GROUPS[Number(button.dataset.saveAdvancedGroup)];
+   const patch={};
+   for(const field of group.fields){
+    const control=$("advanced_"+field.key);
+    if(field.type==="bool")patch[field.key]=control.checked;
+    else if(field.type==="number"||field.type==="channel")patch[field.key]=Number(control.value||0);
+    else patch[field.key]=control.value;
+   }
+   button.disabled=true;
+   try{
+    const saved=await api("/api/servers/"+data.id+"/advanced-settings",{method:"PATCH",body:JSON.stringify({settings:patch})});
+    serverAdvancedSettingsCache=saved.settings||{...serverAdvancedSettingsCache,...patch};
+    group.fields.filter(field=>field.type==="bool").forEach(field=>{
+     const checkbox=$("advanced_"+field.key),label=checkbox?.parentElement?.querySelector(".advanced-toggle-label");
+     if(label)label.textContent=checkbox.checked?"Включено":"Выключено";
+    });
+    toast("Сохранено: "+group.title);
+   }catch(error){toast(error.message,true);}
+   finally{button.disabled=false;}
+  });
+  const boolInputs=host.querySelectorAll(".advanced-setting-toggle input[type=checkbox]");
+  boolInputs.forEach(input=>input.onchange=()=>{const label=input.parentElement.querySelector(".advanced-toggle-label");if(label)label.textContent=input.checked?"Включено":"Выключено";});
+ }catch(error){host.innerHTML='<div class="settings-card muted">'+esc(error.message)+'</div>';}
+}
+
 let collapsedCategories=new Set();
 
 const $ = id => document.getElementById(id);
@@ -1284,6 +1426,7 @@ function renderServerSettingsTab(tab){
  if(["owner","admin"].includes(actor))groups[1].items.push(["bans","⊘  Бан-лист"]);
  const canSeeAudit=["owner","admin","moderator"].includes(actor);
  if(!canSeeAudit)groups[1].items=groups[1].items.filter(item=>item[0]!=="audit");
+ if(["owner","admin"].includes(actor))groups[0].items.push(["advanced","⚙  50 настроек"]);
  if(actor==="owner")groups.push({title:"УПРАВЛЕНИЕ",items:[["danger","Удалить сервер"]]});
  const nav=groups.map(group=>'<div class="settings-screen-nav-title">'+group.title+'</div>'+group.items.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="danger"?" danger-nav":"")+'">'+label+'</button>').join("")).join("");
  let body="";
@@ -1310,6 +1453,8 @@ function renderServerSettingsTab(tab){
   body='<h2>'+(tab==="emojis"?"Эмодзи":"Стикеры")+'</h2><p class="muted">Персонализация сервера.</p><div class="settings-card"><h3>Загрузка '+label+' пока недоступна</h3><p class="muted">В Discored ещё нет хранилища пользовательских '+label+' и пикера для их использования в сообщениях.</p></div>';
  }else if(tab==="community"){
   body='<h2>Настройки сообщества</h2><p class="muted">Инструменты для больших открытых сообществ.</p><div class="settings-card"><h3>Функции сообщества ещё не подключены</h3><p class="muted">Система Onboarding, экран приветствия, правила при вступлении и публичное обнаружение серверов пока отсутствуют. Обычные серверы и приглашения продолжают работать как раньше.</p></div>';
+ }else if(tab==="advanced"){
+  body='<h2>Расширенные настройки</h2><p class="muted">50 параметров сервера в пяти разделах. Настройки сохраняются отдельно и не меняют уже существующие сообщения.</p><div id="serverAdvancedSettings"></div>';
  }else if(tab==="channels"){
   const categories=currentServer.categories||[],channels=currentServer.channels||[];
   body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
@@ -1331,6 +1476,7 @@ function renderServerSettingsTab(tab){
  }
  showSettingsScreen("Настройки сервера","НАСТРОЙКИ СЕРВЕРА",nav,'<section class="settings-content">'+body+'</section>');
  $("settingsNav").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
+ if(tab==="advanced"){renderServerAdvancedSettings(data);}
  if(tab==="overview"){
   
   setServerIcon($("serverSettingIcon"),{name:data.name,icon_url:data.icon_url});
@@ -1404,6 +1550,8 @@ function renderServerSettingsTab(tab){
   })();
  }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"||tab==="community"){
   // informational pages only; these features are not connected in this build
+ }else if(tab==="advanced"){
+  // Controls are rendered and saved per group by renderServerAdvancedSettings.
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
