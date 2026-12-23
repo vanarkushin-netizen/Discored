@@ -780,6 +780,9 @@ class ChannelPositionBody(BaseModel):
     category_id: Optional[int] = None
     position: int = Field(ge=0, le=10000)
 
+class ChannelCloneBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
 
 class CategoryPositionBody(BaseModel):
     position: int = Field(ge=0, le=10000)
@@ -1459,6 +1462,48 @@ def delete_category(community_id: int, category_id: int, db: Session = Depends(g
     db.delete(category)
     db.commit()
     return {"ok": True}
+
+
+@app.post("/api/channels/{channel_id}/clone")
+def clone_channel(channel_id: int, body: ChannelCloneBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    source = db.get(Channel, channel_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Канал не найден")
+    require_channel_manager(db, source, user)
+    clone = Channel(
+        community_id=source.community_id, name=clean_channel_name(body.name),
+        channel_type=source.channel_type,
+    )
+    db.add(clone)
+    db.flush()
+    link = db.get(ChannelCategoryLink, channel_id)
+    if link:
+        db.add(ChannelCategoryLink(channel_id=clone.id, category_id=link.category_id, position=link.position + 1))
+        siblings = db.scalars(select(ChannelCategoryLink).where(
+            ChannelCategoryLink.category_id == link.category_id,
+            ChannelCategoryLink.channel_id != clone.id,
+        ).order_by(ChannelCategoryLink.position, ChannelCategoryLink.channel_id)).all()
+        for index, sibling in enumerate(siblings):
+            if sibling.channel_id != channel_id and sibling.position >= link.position + 1:
+                sibling.position = max(sibling.position, index + 2)
+    settings = db.get(ChannelSettings, channel_id)
+    if settings:
+        db.add(ChannelSettings(
+            channel_id=clone.id, topic=settings.topic,
+            slowmode_seconds=settings.slowmode_seconds, announcement=settings.announcement,
+        ))
+    access = db.get(ChannelAccessSettings, channel_id)
+    if access:
+        db.add(ChannelAccessSettings(channel_id=clone.id, is_private=access.is_private))
+    overrides = db.scalars(select(ChannelPermissionOverride).where(ChannelPermissionOverride.channel_id == channel_id)).all()
+    for item in overrides:
+        db.add(ChannelPermissionOverride(
+            channel_id=clone.id, target_type=item.target_type, target_id=item.target_id,
+            permission=item.permission, effect=item.effect,
+        ))
+    db.commit()
+    db.refresh(clone)
+    return {"id": clone.id, "name": clone.name, "type": clone.channel_type}
 
 
 @app.patch("/api/channels/{channel_id}")
