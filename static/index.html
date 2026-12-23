@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#191a22">
 <title>Discored — общайся по-своему</title>
 <style>
-:root{--bg:#1e1f26;--rail:#17181e;--side:#202129;--panel:#292a33;--panel2:#31323c;--line:#393a45;--text:#f4f4f6;--muted:#a4a5b1;--accent:#6875f5;--accent2:#818bff;--green:#42c98a;--danger:#ed6b79}
+:root{--bg:#313338;--rail:#1e1f22;--side:#2b2d31;--panel:#2b2d31;--panel2:#383a40;--line:#3f4147;--text:#f2f3f5;--muted:#949ba4;--accent:#5865f2;--accent2:#4752c4;--green:#23a559;--danger:#f23f43}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--text);font:14px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,textarea{font:inherit}button{cursor:pointer;transition:.16s ease}button:disabled{opacity:.5;cursor:not-allowed}.hidden{display:none!important}
 .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 10%,#343b8b55,transparent 55%),#171820}.auth-card{width:min(440px,100%);background:#22232c;border:1px solid #ffffff12;border-radius:20px;padding:34px;box-shadow:0 25px 90px #0007}.brand{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:900;letter-spacing:-.7px}.brand-mark{width:42px;height:42px;background:linear-gradient(145deg,#8590ff,#5966e8);border-radius:14px;display:grid;place-items:center;color:#fff;font-size:24px;box-shadow:0 8px 24px #5966e855}.auth-card h1{font-size:27px;margin:28px 0 7px}.muted{color:var(--muted)}.auth-card p{line-height:1.55}.field{display:flex;flex-direction:column;gap:8px;margin:16px 0}.field label{font-size:12px;font-weight:700;color:#c5c6cf}.field input,.field textarea,.field select{background:#171820;color:white;border:1px solid #40414d;border-radius:9px;padding:13px 14px;outline:none;width:100%}.field input:focus,.field textarea:focus{border-color:var(--accent)}.field textarea{min-height:90px;resize:vertical}.primary{background:var(--accent);border:0;color:white;border-radius:9px;padding:12px 17px;font-weight:800}.primary:hover{background:var(--accent2);transform:translateY(-1px)}.secondary{background:#ffffff0b;border:1px solid #ffffff16;color:#f2f2f7;border-radius:9px;padding:10px 14px;font-weight:700}.secondary:hover{background:#ffffff17}.auth-card .primary{width:100%;margin-top:8px}.auth-switch{text-align:center;margin-top:18px}.link{border:0;background:none;color:#aab1ff;font-weight:800}.error{color:#ff8792;min-height:18px;font-size:12px;margin-top:8px}
 #app{height:100vh;display:grid;grid-template-columns:74px 245px minmax(0,1fr);overflow:hidden}.server-rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 0;overflow:auto}.server-icon{width:48px;height:48px;border-radius:17px;border:0;background:#292b36;color:#e8e9f1;font-weight:900;font-size:17px;display:grid;place-items:center;position:relative;flex:0 0 auto}.server-icon:hover{border-radius:14px;background:var(--accent);color:white}.server-icon.active{border-radius:14px;background:var(--accent);color:white}.server-icon.active:before{content:"";position:absolute;left:-13px;height:27px;width:4px;border-radius:0 6px 6px 0;background:white}.rail-sep{height:1px;width:34px;background:#3a3b46;flex:0 0 auto}.rail-add{color:var(--green);font-size:25px}.rail-bottom{margin-top:auto}
@@ -1091,6 +1091,27 @@ body.shop-open{overflow:hidden}
 .insights-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}.insights-metric{min-width:0;padding:16px;background:#292a33;border:1px solid #3b3d49;border-radius:10px;display:flex;flex-direction:column;gap:8px}.insights-metric small{color:#aaaebb;font-size:12px}.insights-metric strong{font-size:25px;line-height:1.1;overflow-wrap:anywhere}.insights-chart-card{margin-bottom:14px}.insights-chart-total{font-weight:850;font-size:18px}.insights-bars{height:190px;display:flex;align-items:flex-end;justify-content:space-around;gap:12px;padding:18px 6px 0}.insights-day{height:100%;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px}.insights-bar-value{min-height:14px;color:#b9bbca;font-size:10px}.insights-bar-track{width:min(100%,36px);height:132px;display:flex;align-items:flex-end;overflow:hidden;border-radius:6px;background:#1a1b22}.insights-bar{width:100%;min-height:4px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#8a94ff,#5968dd)}.insights-day-label{color:#a6a8b5;font-size:11px;text-transform:capitalize}.insights-channel-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #ffffff0d}.insights-channel-row:last-child{border-bottom:0}.insights-channel-rank{width:24px;height:24px;flex:none;border-radius:8px;background:#ffffff0d;display:grid;place-items:center;color:#b9bbca;font-size:11px}.insights-channel-row b{flex:1;min-width:0;overflow-wrap:anywhere}.insights-channel-row>span:last-child{color:#aeb0bd;font-size:12px;white-space:nowrap}.insights-updated{margin-top:12px;font-size:11px}
 @media(max-width:900px){.insights-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:580px){.insights-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.insights-metric{padding:12px}.insights-metric strong{font-size:21px}.insights-bars{gap:5px;padding-left:0;padding-right:0}.insights-bar-track{width:24px;height:112px}.insights-channel-row{gap:7px}.insights-channel-row>span:last-child{font-size:10px}}
+
+/* Discord-like surfaces and forum workspace */
+.server-rail{background:#1e1f22}.sidebar{background:#2b2d31;border-right-color:#202127}.sidebar-head{background:#2b2d31}
+.side-action{border-radius:8px}.side-action:hover{background:#35373c;color:#dbdee1}.side-action.active{background:#404249;color:#fff}
+.announcement-mini-badge{display:inline-flex;margin-left:6px;padding:2px 6px;border-radius:4px;background:#3ba55c;color:#fff;font-size:9px;font-weight:850;letter-spacing:.3px;vertical-align:2px}
+.forum-toolbar{padding:16px 22px 10px;border-bottom:1px solid #ffffff0d;background:#313338;display:flex;flex-direction:column;gap:12px}
+.forum-guidelines-box{padding:12px 14px;background:#2b2d31;border:1px solid #3f4147;border-radius:8px;color:#b5bac1;font-size:12px}
+.forum-guidelines-box b{display:block;color:#f2f3f5;margin-bottom:5px;font-size:13px}.forum-guidelines-box p{margin:0;line-height:1.55}.forum-toolbar-controls{display:flex;align-items:center;gap:10px;min-width:0}.forum-filter-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.forum-filter{border:0;border-radius:6px;padding:7px 10px;background:#2b2d31;color:#b5bac1;font-size:12px}.forum-filter:hover,.forum-filter.active{background:#404249;color:#fff}
+.forum-toolbar-controls input{width:min(260px,28vw);min-width:110px;border:1px solid #3f4147;background:#1e1f22;color:#f2f3f5;border-radius:6px;padding:8px 10px;outline:none}
+.forum-layout-toggle{display:flex;background:#1e1f22;padding:3px;border-radius:7px;gap:2px}.forum-layout-toggle button{border:0;background:transparent;color:#b5bac1;border-radius:5px;padding:6px 9px}.forum-layout-toggle button.active{background:#404249;color:#fff}
+.forum-post-tag-picker{padding:10px 22px 0;background:#313338}.forum-picker-label{font-size:10px;color:#949ba4;font-weight:800;letter-spacing:.6px;margin-bottom:7px}.forum-picker-options{display:flex;gap:7px;flex-wrap:wrap}.forum-pick-tag{padding:6px 10px;border-radius:14px;border:1px solid #42454c;background:#2b2d31;color:#c9ccd1;font-size:12px}.forum-pick-tag.active{background:#404a8c;border-color:#5865f2;color:#fff}
+.forum-post-tag-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 3px}.forum-post-tag,.forum-tag-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:5px;background:#3b3e50;color:#cdd1ff;font-size:11px;font-weight:650}
+.forum-mode .messages{padding:20px 24px;display:grid;grid-template-columns:1fr;align-content:start;gap:10px}
+.forum-mode .msg{padding:15px 16px;margin:0;border:1px solid #3f4147;border-radius:9px;background:#2b2d31}
+.forum-mode .msg:hover{background:#303238}
+.forum-mode .msg-body{min-width:0}.forum-mode .msg-text{font-size:14px;line-height:1.55}
+.forum-mode.forum-gallery .messages{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));align-content:start}
+.forum-mode.forum-gallery .msg{min-width:0;display:block;min-height:150px}.forum-mode.forum-gallery .msg-avatar{display:none}.forum-mode.forum-gallery .msg:not(.msg-continued) .msg-meta{margin-bottom:10px}
+.forum-filter-hidden{display:none!important}.forum-tag-create{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:8px;margin:12px 0}.forum-tag-create input{min-width:0;background:#1e1f22;color:#f2f3f5;border:1px solid #3f4147;border-radius:7px;padding:10px}
+@media(max-width:720px){.forum-toolbar{padding:12px}.forum-toolbar-controls{flex-wrap:wrap}.forum-filter-chips{width:100%;flex-basis:100%}.forum-toolbar-controls input{flex:1;width:auto}.forum-post-tag-picker{padding:8px 12px 0}.forum-mode .messages{padding:12px}.forum-tag-create{grid-template-columns:70px minmax(0,1fr)}.forum-tag-create button{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -1569,6 +1590,10 @@ function renderMembers(members){
   catch(e){toast(e.message,true);}
  });
 }
+let selectedForumTagIds=[];
+let currentForumTags=[];
+let forumRequireTag=false;
+let forumChannelConfig={layout:"list",guidelines:"",require_tag:false};
 async function openChannel(ch){
  closeSocket();$("chatColumn").classList.remove("forum-mode");currentChannel=ch;currentDm=null;currentDMGroup=null;messagesSeen=new Set();
  $("sideList").querySelectorAll("[data-channel]").forEach(b=>b.classList.toggle("active",Number(b.dataset.channel)===ch.id));
@@ -1592,12 +1617,13 @@ async function openChannel(ch){
   return;
  }
  $("chatColumn").classList.toggle("forum-mode",ch.type==="forum");
- $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="'+(ch.type==="forum"?'Создать публикацию в #':'Написать в #')+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="file-btn" id="stickerButton" type="button" title="Стикеры">▧</button><button class="send-btn" type="submit">➤</button></form></div>';
+ $("chatColumn").innerHTML=(ch.type==="forum"?'<div class="forum-toolbar" id="forumToolbar"><div class="friends-empty">Загружаем форум…</div></div>':'')+'<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div>'+(ch.type==="forum"?'<div class="forum-post-tag-picker hidden" id="forumPostTagPicker"></div>':'')+'<div class="composer-wrap"><form class="composer" id="messageForm"><input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="attachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="'+(ch.type==="forum"?'Создать публикацию в #':'Написать в #')+esc(ch.name)+'"></textarea><button class="file-btn" id="emojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="file-btn" id="stickerButton" type="button" title="Стикеры">▧</button><button class="send-btn" type="submit">➤</button></form></div>';
  $("messageForm").onsubmit=sendChannelMessage;
  $("attachButton").onclick=()=>$("fileInput").click();
  $("emojiButton").onclick=()=>openEmojiPicker("messageInput");
  $("stickerButton").onclick=()=>openStickerPicker("messageInput");
  $("fileInput").onchange=uploadAndSendAttachments;
+ if(ch.type==="forum")renderForumChannelControls(ch);
  $("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChannelMessage(e);}};
  let lastTypingAt=0;
  $("messageInput").oninput=()=>{
@@ -1610,6 +1636,7 @@ async function openChannel(ch){
  try{
   const data=await api("/api/channels/"+ch.id+"/messages");
   $("messages").innerHTML="";data.forEach(addMessage);scrollMessages();
+  window.applyForumPostFilter?.();
   connectSocket(ch.id);
  }catch(e){$("messages").innerHTML='<div class="system-note">'+esc(e.message)+'</div>';}
  setTimeout(()=>$("messageInput")?.focus(),50);
@@ -1913,11 +1940,63 @@ async function uploadAndSendAttachments(){
  }
  picker.value="";
 }
+
+async function renderForumChannelControls(channel){
+ if(!channel||channel.type!=="forum")return;
+ const toolbar=$("forumToolbar"),picker=$("forumPostTagPicker");
+ if(!toolbar||!picker)return;
+ selectedForumTagIds=[];currentForumTags=[];forumRequireTag=false;
+ try{
+  const [config,tags]=await Promise.all([
+   api("/api/channels/"+channel.id+"/forum-config"),
+   api("/api/channels/"+channel.id+"/forum-tags")
+  ]);
+  if(!toolbar.isConnected||currentChannel?.id!==channel.id)return;
+  forumChannelConfig=config||{layout:"list",guidelines:"",require_tag:false};
+  forumRequireTag=!!config.require_tag;currentForumTags=tags||[];
+  $("chatColumn").classList.toggle("forum-gallery",config.layout==="gallery");
+  toolbar.innerHTML='<div class="forum-guidelines-box">'+(config.guidelines?'<b>Правила публикации</b><p>'+esc(config.guidelines).replace(/\n/g,"<br>")+'</p>':'<span>Создавай отдельную публикацию для каждой темы и используй метки, чтобы упростить поиск.</span>')+'</div><div class="forum-toolbar-controls"><div class="forum-filter-chips"><button class="forum-filter active" data-forum-filter="all">Все публикации</button>'+tags.map(tag=>'<button class="forum-filter" data-forum-filter="'+tag.id+'">'+esc(tag.emoji||"◆")+' '+esc(tag.name)+'</button>').join("")+'</div><input id="forumPostSearch" type="search" maxlength="100" placeholder="Поиск публикаций…"><div class="forum-layout-toggle"><button data-forum-layout="list" class="'+(config.layout==="list"?"active":"")+'" title="Список">☷</button><button data-forum-layout="gallery" class="'+(config.layout==="gallery"?"active":"")+'" title="Галерея">▦</button></div></div>';
+  picker.innerHTML=tags.length?'<div class="forum-picker-label">МЕТКИ ПУБЛИКАЦИИ'+(forumRequireTag?' · ОБЯЗАТЕЛЬНО':' · ДО 5')+'</div><div class="forum-picker-options">'+tags.map(tag=>'<button type="button" class="forum-pick-tag" data-forum-pick="'+tag.id+'">'+esc(tag.emoji||"◆")+' '+esc(tag.name)+'</button>').join("")+'</div>':'<div class="forum-picker-label">Метки пока не созданы. Администратор может добавить их в настройках канала.</div>';
+  picker.classList.remove("hidden");
+  picker.querySelectorAll("[data-forum-pick]").forEach(button=>button.onclick=()=>{
+   const id=Number(button.dataset.forumPick);
+   if(selectedForumTagIds.includes(id))selectedForumTagIds=selectedForumTagIds.filter(value=>value!==id);
+   else if(selectedForumTagIds.length<5)selectedForumTagIds.push(id);
+   else toast("Можно выбрать не более 5 меток",true);
+   picker.querySelectorAll("[data-forum-pick]").forEach(node=>node.classList.toggle("active",selectedForumTagIds.includes(Number(node.dataset.forumPick))));
+  });
+  const applyFilter=()=>{
+   const search=$("forumPostSearch")?.value.trim().toLocaleLowerCase()||"";
+   const activeFilter=toolbar.querySelector("[data-forum-filter].active")?.dataset.forumFilter||"all";
+   $("messages")?.querySelectorAll(".msg").forEach(message=>{
+    const tags=(message.dataset.forumTags||"").split(",").filter(Boolean);
+    const matchesTag=activeFilter==="all"||tags.includes(String(activeFilter));
+    const matchesSearch=!search||message.textContent.toLocaleLowerCase().includes(search);
+    message.classList.toggle("forum-filter-hidden",!matchesTag||!matchesSearch);
+   });
+  };
+  window.applyForumPostFilter=applyFilter;
+  toolbar.querySelectorAll("[data-forum-filter]").forEach(button=>button.onclick=()=>{
+   toolbar.querySelectorAll("[data-forum-filter]").forEach(node=>node.classList.toggle("active",node===button));applyFilter();
+  });
+  $("forumPostSearch").oninput=applyFilter;
+  toolbar.querySelectorAll("[data-forum-layout]").forEach(button=>button.onclick=()=>{
+   $("chatColumn").classList.toggle("forum-gallery",button.dataset.forumLayout==="gallery");
+   toolbar.querySelectorAll("[data-forum-layout]").forEach(node=>node.classList.toggle("active",node===button));
+  });
+  applyFilter();
+ }catch(error){toast("Не удалось загрузить настройки форума: "+error.message,true);}
+}
+function renderForumTagBadges(tags){
+ if(!Array.isArray(tags)||!tags.length)return "";
+ return '<div class="forum-post-tag-row">'+tags.map(tag=>'<span class="forum-post-tag">'+esc(tag.emoji||"◆")+' '+esc(tag.name)+'</span>').join("")+'</div>';
+}
 async function sendChannelMessage(event){
  event?.preventDefault();if(!currentChannel)return;
+ if(currentChannel.type==="forum"&&forumRequireTag&&!selectedForumTagIds.length){toast("Выбери хотя бы одну метку для публикации",true);return;}
  const input=$("messageInput"),content=input.value.trim();if(!content)return;
  input.value="";input.style.height="auto";
- try{const item=await api("/api/channels/"+currentChannel.id+"/messages",{method:"POST",body:JSON.stringify({content})});addMessage(item);scrollMessages();}
+ try{const item=await api("/api/channels/"+currentChannel.id+"/messages",{method:"POST",body:JSON.stringify({content,tag_ids:currentChannel.type==="forum"?selectedForumTagIds:[]})});addMessage(item);selectedForumTagIds=[];if(currentChannel.type==="forum")renderForumChannelControls(currentChannel);scrollMessages();}
  catch(e){input.value=content;toast(e.message,true);}
 }
 function renderMessageContent(value){
@@ -1981,10 +2060,13 @@ function addMessage(item){
  const authorNameplate=item.author?.cosmetics?.nameplate?.style||"";
  const authorNitro=item.author?.nitro?.active?'<span class="nitro-profile-badge msg-nitro-badge">✦</span>':"";
  const authorWebhook=item.author?.is_webhook?'<span class="webhook-mini-badge">WEBHOOK</span>':"";
+ const announcementBadge=item.is_announcement?'<span class="announcement-mini-badge">ОБЪЯВЛЕНИЕ</span>':"";
+ const mirrorBadge=item.is_announcement_mirror?'<span class="announcement-mini-badge">ИЗ ДРУГОГО СЕРВЕРА</span>':"";
  const authorName='<span class="msg-author-nameplate" data-nameplate="'+esc(authorNameplate)+'">'+esc(item.author?.display_name||"Участник")+'</span>';
- const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+authorWebhook+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
+ const authorMarkup='<div class="msg-meta"><b><button class="link member-profile-link" data-profile-user="'+item.author?.id+'">'+authorName+authorNitro+authorWebhook+announcementBadge+mirrorBadge+'</button></b><time>'+formatTime(item.created_at)+'</time></div>';
  const gutterMarkup=isContinuation?'<div class="msg-gutter-time">'+formatTime(item.created_at)+'</div>':'<div class="avatar msg-avatar">'+esc(initial(item.author?.display_name))+'</div>';
- el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div><div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
+ el.dataset.forumTags=(item.forum_tags||[]).map(tag=>tag.id).join(",");
+ el.innerHTML=gutterMarkup+'<div class="msg-body">'+(isContinuation?"":authorMarkup)+'<div class="msg-text">'+renderMessageContent(item.content)+'</div>'+((currentChannel?.type==="forum")?renderForumTagBadges(item.forum_tags):"")+'<div class="reaction-row" data-reactions="'+item.id+'"></div><div class="msg-tools"><button data-reply="'+item.id+'" title="Ответить">↩</button><button data-react="'+item.id+'" title="Добавить реакцию">☺</button><button data-pin="'+item.id+'" title="Закрепить">⌖</button><button data-save="'+item.id+'" title="Сохранить">▣</button><button data-thread="'+item.id+'" title="Открыть ветку">▤</button>'+(own?'<button data-edit="'+item.id+'" title="Изменить">✎</button>':'')+(own||["owner","admin","moderator"].includes(currentServer?.server?.role)?'<button data-delete="'+item.id+'" title="Удалить">⌫</button>':'')+'</div></div>';
   box.appendChild(el);
   const messageAvatar=el.querySelector(".msg-avatar");if(messageAvatar&&item.author)setAvatar(messageAvatar,item.author);
   bindMessageSpoilers(el);loadCustomAssetImages(el);
@@ -2273,12 +2355,14 @@ async function renderChannelSettingsTab(channelId,tab="overview",selectedKey="ro
   const settings=await api("/api/channels/"+channelId+"/settings");
   const category=currentServer.categories.find(item=>item.id===channel.category_id);
   const tabs=[["overview","Обзор"],["permissions","Права доступа"],["invites","Приглашения"],["integrations","Интеграции"],["delete","Удалить канал"]];
+  if(channel.type==="forum")tabs.splice(3,0,["forum","Теги и правила"]);
+  if(channel.type==="text")tabs.splice(3,0,["announcements","Подписки"]);
   const nav=tabs.map(([id,label])=>'<button data-channel-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="delete"?" danger-nav":"")+'">'+(id==="delete"?"⊗":id==="permissions"?svgIcon("shield",15):id==="invites"?svgIcon("invite",15):id==="integrations"?svgIcon("settings",15):svgIcon("hash",15))+' '+label+'</button>').join("");
   let body="";
   if(tab==="overview"){
    const options='<option value="">Без категории</option>'+(currentServer.categories||[]).map(item=>'<option value="'+item.id+'" '+(item.id===channel.category_id?"selected":"")+'>'+esc(item.name)+'</option>').join("");
    const slowOptions=[[0,"Выключен"],[5,"5 секунд"],[10,"10 секунд"],[15,"15 секунд"],[30,"30 секунд"],[60,"1 минута"],[120,"2 минуты"],[300,"5 минут"],[600,"10 минут"],[900,"15 минут"],[1800,"30 минут"],[3600,"1 час"],[7200,"2 часа"],[21600,"6 часов"]];
-   body='<h2>Обзор канала</h2><p class="muted">Настрой название, описание и параметры канала.</p><div class="settings-card"><div class="settings-card-head"><span class="channel-type-badge">'+(channel.type==="voice"?svgIcon("voice",15):channel.type==="forum"?"▤":svgIcon("hash",15))+(channel.type==="voice"?"Голосовой канал":channel.type==="forum"?"Форум":"Текстовый канал")+'</span><span class="muted">ID: '+channel.id+'</span></div></div><form id="channelOverviewForm"><div class="settings-field"><label>Название канала</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Описание / тема канала</label><textarea id="channelEditTopic" maxlength="300" placeholder="Расскажи участникам, для чего этот канал">'+esc(settings.topic||"")+'</textarea><small class="muted">Отображается в шапке канала и в информации о нём.</small></div><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select><small class="muted">Перемести канал в другую категорию или оставь без категории.</small></div>'+(["text","forum"].includes(channel.type)?'<div class="settings-field"><label>Медленный режим</label><select id="channelSlowmode">'+slowOptions.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join("")+'</select><small class="muted">Ограничивает частоту отправки сообщений для каждого участника.</small></div><div class="settings-card"><label class="settings-inline"><input id="channelAnnouncement" type="checkbox" '+(settings.announcement?"checked":"")+'> Канал объявлений</label><p class="muted">Помечает канал как место для важных публикаций. Автоматическая пересылка в другие серверы пока не подключена.</p></div>':'<div class="category-settings-note">Голосовые комнаты отображаются в списке каналов. Аудио, видео и лимит участников подключим после реализации WebRTC.</div>')+'<div class="settings-save-row"><button type="button" class="secondary" id="cancelChannelOverview">Отмена</button><button type="submit" class="primary" id="saveChannelOverview">Сохранить изменения</button></div></form>';
+   body='<h2>Обзор канала</h2><p class="muted">Настрой название, описание и параметры канала.</p><div class="settings-card"><div class="settings-card-head"><span class="channel-type-badge">'+(channel.type==="voice"?svgIcon("voice",15):channel.type==="forum"?"▤":svgIcon("hash",15))+(channel.type==="voice"?"Голосовой канал":channel.type==="forum"?"Форум":"Текстовый канал")+'</span><span class="muted">ID: '+channel.id+'</span></div></div><form id="channelOverviewForm"><div class="settings-field"><label>Название канала</label><input id="channelEditName" maxlength="80" value="'+esc(channel.name)+'" required></div><div class="settings-field"><label>Описание / тема канала</label><textarea id="channelEditTopic" maxlength="300" placeholder="Расскажи участникам, для чего этот канал">'+esc(settings.topic||"")+'</textarea><small class="muted">Отображается в шапке канала и в информации о нём.</small></div><div class="settings-field"><label>Категория</label><select id="channelEditCategory">'+options+'</select><small class="muted">Перемести канал в другую категорию или оставь без категории.</small></div>'+(["text","forum"].includes(channel.type)?'<div class="settings-field"><label>Медленный режим</label><select id="channelSlowmode">'+slowOptions.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join("")+'</select><small class="muted">Ограничивает частоту отправки сообщений для каждого участника.</small></div><div class="settings-card"><label class="settings-inline"><input id="channelAnnouncement" type="checkbox" '+(settings.announcement?"checked":"")+'> Канал объявлений</label><p class="muted">Помечает канал как место для важных публикаций. Новые публикации администраторов и модераторов будут отправляться в каналы серверов, подписанных на объявления.</p></div>':'<div class="category-settings-note">Голосовые комнаты отображаются в списке каналов. Аудио, видео и лимит участников подключим после реализации WebRTC.</div>')+'<div class="settings-save-row"><button type="button" class="secondary" id="cancelChannelOverview">Отмена</button><button type="submit" class="primary" id="saveChannelOverview">Сохранить изменения</button></div></form>';
   }else if(tab==="permissions"){
    const data=await api("/api/channels/"+channelId+"/permissions");
    const [targetType,targetId]=selectedKey.split(":");
@@ -2288,8 +2372,16 @@ async function renderChannelSettingsTab(channelId,tab="overview",selectedKey="ro
   }else if(tab==="invites"){
    const invites=await api("/api/channels/"+channelId+"/invites");
    body='<h2>Приглашения в канал</h2><p class="muted">Создавай ссылки для участников сервера, которым нужно открыть приватный канал.</p><div class="settings-card"><h3>Создать приглашение</h3><div class="settings-grid"><div class="settings-field"><label>Срок действия</label><select id="channelInviteAge"><option value="1">1 час</option><option value="24" selected>24 часа</option><option value="168">7 дней</option><option value="720">30 дней</option><option value="0">Без срока</option></select></div><div class="settings-field"><label>Количество использований</label><select id="channelInviteUses"><option value="0">Без ограничений</option><option value="1">1 использование</option><option value="5">5 использований</option><option value="10">10 использований</option><option value="25">25 использований</option></select></div></div><div class="settings-save-row"><button type="button" class="primary" id="createChannelInvite">Создать приглашение</button></div></div><h3>Активные приглашения</h3><div id="channelInviteList">'+(invites.map(item=>'<div class="channel-invite-row"><div><b>'+esc(item.code)+'</b><small>'+(item.expires_at?"Истекает: "+formatTime(item.expires_at):"Без срока")+" · Использований: "+item.uses+(item.max_uses?" / "+item.max_uses:"")+'</small></div><button class="secondary" data-copy-channel-invite="'+esc(item.code)+'">Копировать</button><button class="secondary danger" data-delete-channel-invite="'+esc(item.code)+'">Отозвать</button></div>').join("")||'<div class="friends-empty">Приглашений пока нет.</div>')+'</div>';
+  }else if(tab==="forum"&&channel.type==="forum"){
+   const config=await api("/api/channels/"+channelId+"/forum-config");
+   const tags=await api("/api/channels/"+channelId+"/forum-tags");
+   body='<h2>Настройки форума</h2><p class="muted">Укажи правила публикации, вид отображения и метки, чтобы участникам было проще находить нужные обсуждения.</p><form id="forumConfigForm" class="settings-card"><h3>Правила и отображение</h3><div class="settings-field"><label>Правила создания публикаций</label><textarea id="forumGuidelines" maxlength="1000" rows="4" placeholder="Например: используй понятные заголовки и выбирай подходящие метки">'+esc(config.guidelines||"")+'</textarea></div><div class="settings-field"><label>Вид по умолчанию</label><select id="forumLayout"><option value="list">Список</option><option value="gallery">Галерея карточек</option></select></div><label class="settings-inline"><input id="forumRequireTag" type="checkbox" '+(config.require_tag?"checked":"")+'> Требовать хотя бы одну метку при публикации</label><div class="settings-save-row"><button type="submit" class="primary">Сохранить настройки форума</button></div></form><div class="settings-card"><div class="settings-card-head"><h3>Метки форума</h3><span class="muted">'+tags.length+'/20</span></div><form id="forumTagCreateForm" class="forum-tag-create"><input id="forumTagEmoji" maxlength="8" placeholder="Эмодзи" aria-label="Эмодзи метки"><input id="forumTagName" maxlength="20" required placeholder="Название метки"><button type="submit" class="primary" '+(tags.length>=20?"disabled":"")+'>Добавить метку</button></form><div id="forumTagSettingsList">'+(tags.map(tag=>'<div class="settings-list-row"><span class="forum-tag-chip">'+esc(tag.emoji||"◆")+' '+esc(tag.name)+'</span><div class="grow"></div><button data-edit-forum-tag="'+tag.id+'">Изменить</button><button class="danger" data-delete-forum-tag="'+tag.id+'">Удалить</button></div>').join("")||'<p class="muted">Пока нет меток. Создай метки вроде «Вопрос», «Гайд», «Обсуждение».</p>')+'</div></div>';
+  }else if(tab==="announcements"&&channel.type==="text"){
+   const follows=settings.announcement?await api("/api/channels/"+channelId+"/announcement-follows"):[];
+   const availableServers=(servers||[]).filter(item=>Number(item.id)!==Number(currentServer?.server?.id));
+   body='<h2>Подписки на объявления</h2><p class="muted">Подключай текстовые каналы других серверов к этому каналу объявлений. Новые публикации модераторов будут автоматически копироваться в подписанные каналы.</p>'+(settings.announcement?'<div class="settings-card"><div class="settings-card-head"><h3>Подписанные каналы</h3><span class="muted">'+follows.length+'</span></div><div id="announcementFollowList">'+(follows.map(item=>'<div class="settings-list-row"><div class="grow"><b>'+esc(item.server_name)+'</b><small># '+esc(item.channel_name)+' · сервер ID '+item.server_id+'</small></div><button class="danger" data-remove-announcement-follow="'+item.id+'">Отписать</button></div>').join("")||'<p class="muted">Пока никто не подписан на этот канал.</p>')+'</div></div><div class="settings-card"><h3>Добавить подписку</h3><div class="settings-field"><label>Сервер-получатель</label><select id="announcementTargetServer">'+availableServers.map(item=>'<option value="'+item.id+'">'+esc(item.name)+'</option>').join("")+'</select></div><div class="settings-field"><label>Канал-получатель</label><select id="announcementTargetChannel"><option value="">Выбери сервер</option></select></div><button type="button" class="primary" id="addAnnouncementFollow" '+(availableServers.length?"":"disabled")+'>Подписать канал</button><small class="muted">Нужны права администратора или владельца на сервере-получателе.</small></div>':'<div class="settings-card"><h3>Это пока обычный текстовый канал</h3><p class="muted">Включи «Канал объявлений» на вкладке «Обзор». После этого здесь появятся подписки на другие серверы.</p><button class="secondary" id="openAnnouncementOverview">Открыть обзор канала</button></div>');
   }else if(tab==="integrations"){
-   body='<h2>Интеграции</h2><p class="muted">Интеграции канала и внешние подключения.</p><div class="settings-card"><div class="settings-card-title">Пока нет подключённых интеграций</div><p class="muted">В Discored ещё не подключены боты, вебхуки и внешние сервисы для каналов. Этот раздел добавлен в структуру настроек, но не показывает несуществующие подключения.</p></div>';
+   body='<h2>Интеграции</h2><p class="muted">Интеграции канала и внешние подключения можно управлять через вкладку интеграций сервера.</p><div class="settings-card"><p class="muted">Открой настройки сервера → Интеграции, чтобы создавать вебхуки для текстовых каналов.</p></div>';
   }else if(tab==="delete"){
    body='<h2>Удалить канал</h2><p class="muted">Удаление канала необратимо. Все сообщения, вложения, опросы, ветки и закрепления этого канала будут удалены.</p><div class="channel-setting-danger"><h3>Удаление канала #'+esc(channel.name)+'</h3><p>Другие каналы сервера и аккаунты участников не будут затронуты.</p><button class="danger-solid" id="deleteChannelFromSettings">Удалить канал</button></div>';
   }
@@ -2308,6 +2400,55 @@ async function renderChannelSettingsTab(channelId,tab="overview",selectedKey="ro
      toast("Настройки канала сохранены");
     }catch(e){toast(e.message,true);button.disabled=false;}
    };
+  }else if(tab==="forum"&&channel.type==="forum"){
+   const config=await api("/api/channels/"+channelId+"/forum-config");
+   const tags=await api("/api/channels/"+channelId+"/forum-tags");
+   $("forumLayout").value=config.layout||"list";
+   $("forumConfigForm").onsubmit=async event=>{
+    event.preventDefault();const button=$("forumConfigForm").querySelector('button[type="submit"]');button.disabled=true;
+    try{
+     await api("/api/channels/"+channelId+"/forum-config",{method:"PATCH",body:JSON.stringify({layout:$("forumLayout").value,guidelines:$("forumGuidelines").value.trim(),require_tag:$("forumRequireTag").checked})});
+     toast("Настройки форума сохранены");await renderChannelSettingsTab(channelId,"forum",selectedKey);
+    }catch(error){toast(error.message,true);button.disabled=false;}
+   };
+   $("forumTagCreateForm").onsubmit=async event=>{
+    event.preventDefault();const button=$("forumTagCreateForm").querySelector('button[type="submit"]');button.disabled=true;
+    try{
+     await api("/api/channels/"+channelId+"/forum-tags",{method:"POST",body:JSON.stringify({name:$("forumTagName").value.trim(),emoji:$("forumTagEmoji").value.trim()})});
+     await renderChannelSettingsTab(channelId,"forum",selectedKey);toast("Метка добавлена");
+    }catch(error){toast(error.message,true);button.disabled=false;}
+   };
+   $("forumTagSettingsList").querySelectorAll("[data-edit-forum-tag]").forEach(button=>button.onclick=()=>{
+    const tag=tags.find(item=>Number(item.id)===Number(button.dataset.editForumTag));if(!tag)return;
+    showModal("Изменить метку форума",'<form id="forumTagEditForm"><div class="settings-field"><label>Эмодзи</label><input id="forumTagEditEmoji" maxlength="8" value="'+esc(tag.emoji||"")+'"></div><div class="settings-field"><label>Название</label><input id="forumTagEditName" maxlength="20" required value="'+esc(tag.name)+'"></div><div class="settings-save-row"><button type="button" class="secondary" onclick="closeModal()">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>');
+    $("forumTagEditForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/channels/"+channelId+"/forum-tags/"+tag.id,{method:"PATCH",body:JSON.stringify({name:$("forumTagEditName").value.trim(),emoji:$("forumTagEditEmoji").value.trim()})});closeModal();await renderChannelSettingsTab(channelId,"forum",selectedKey);toast("Метка обновлена");}catch(error){toast(error.message,true);}};
+   });
+   $("forumTagSettingsList").querySelectorAll("[data-delete-forum-tag]").forEach(button=>button.onclick=async()=>{
+    if(!await confirmAction("Удалить метку?","Метка исчезнет из существующих публикаций и фильтров форума.","Удалить"))return;
+    try{await api("/api/channels/"+channelId+"/forum-tags/"+button.dataset.deleteForumTag,{method:"DELETE"});await renderChannelSettingsTab(channelId,"forum",selectedKey);toast("Метка удалена");}catch(error){toast(error.message,true);}
+   });
+  }else if(tab==="announcements"&&channel.type==="text"){
+   $("openAnnouncementOverview")?.addEventListener("click",()=>renderChannelSettingsTab(channelId,"overview",selectedKey));
+   $("announcementTargetServer")?.addEventListener("change",async()=>{
+    const select=$("announcementTargetChannel");select.innerHTML='<option value="">Загрузка каналов…</option>';
+    try{
+     const target=await api("/api/servers/"+$("announcementTargetServer").value);
+     const items=(target.channels||[]).filter(item=>item.type==="text");
+     select.innerHTML=items.map(item=>'<option value="'+item.id+'"># '+esc(item.name)+'</option>').join("")||'<option value="">Нет текстовых каналов</option>';
+    }catch(error){select.innerHTML='<option value="">'+esc(error.message)+'</option>';}
+   });
+   if($("announcementTargetServer"))$("announcementTargetServer").dispatchEvent(new Event("change"));
+   $("addAnnouncementFollow")?.addEventListener("click",async()=>{
+    const targetId=Number($("announcementTargetChannel")?.value||0);if(!targetId){toast("Выбери канал-получатель",true);return;}
+    const button=$("addAnnouncementFollow");button.disabled=true;
+    try{await api("/api/channels/"+channelId+"/announcement-follows",{method:"POST",body:JSON.stringify({follower_channel_id:targetId})});toast("Подписка создана");await renderChannelSettingsTab(channelId,"announcements",selectedKey);}
+    catch(error){toast(error.message,true);button.disabled=false;}
+   });
+   $("announcementFollowList")?.querySelectorAll("[data-remove-announcement-follow]").forEach(button=>button.onclick=async()=>{
+    if(!await confirmAction("Удалить подписку?","Новые объявления перестанут появляться в этом канале.","Отписать"))return;
+    try{await api("/api/channels/"+channelId+"/announcement-follows/"+button.dataset.removeAnnouncementFollow,{method:"DELETE"});await renderChannelSettingsTab(channelId,"announcements",selectedKey);toast("Подписка удалена");}
+    catch(error){toast(error.message,true);}
+   });
   }else if(tab==="permissions"){
    bindPermissionRows(data,"/api/channels/"+channelId+"/permissions",selectedKey,key=>renderChannelSettingsTab(channelId,"permissions",key),true);
   }else if(tab==="invites"){
