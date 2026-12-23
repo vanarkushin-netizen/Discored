@@ -1554,14 +1554,14 @@ def equip_cosmetic(body: dict, db: Session = Depends(get_db), user: User = Depen
     return {"ok": True, "cosmetics": user_cosmetics_payload(db, user.id)}
 
 
-NITRO_PLANS = {"basic": {"price": 2200, "title": "Nitro Basic"}, "plus": {"price": 3800, "title": "Nitro Plus"}}
+NITRO_PLANS = {"basic": {"price": 2200, "title": "Nitro Basic"}, "plus": {"price": 3800, "title": "Nitro"}}
 
 
 @app.post("/api/nitro/subscribe")
 def subscribe_nitro(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
     plan = str(body.get("plan") or "").lower()
     if plan not in NITRO_PLANS:
-        raise HTTPException(status_code=422, detail="Выбери Nitro Basic или Nitro Plus")
+        raise HTTPException(status_code=422, detail="Выбери Nitro Basic или Nitro")
     wallet = ensure_user_wallet(db, user.id)
     price = NITRO_PLANS[plan]["price"]
     if wallet.balance < price:
@@ -1646,7 +1646,7 @@ def boost_server(community_id: int, body: dict, db: Session = Depends(get_db), u
     if source == "nitro":
         subscription = active_nitro(db, user.id)
         if not subscription or subscription.plan != "plus":
-            raise HTTPException(status_code=403, detail="Два бонусных буста доступны с Nitro Plus")
+            raise HTTPException(status_code=403, detail="Два бонусных буста доступны с Nitro")
         used = db.scalars(select(ServerBoost).where(ServerBoost.user_id == user.id, ServerBoost.source == "nitro")).all()
         used = [row for row in used if (row.expires_at.replace(tzinfo=timezone.utc) if row.expires_at.tzinfo is None else row.expires_at) > now]
         if len(used) >= 2:
