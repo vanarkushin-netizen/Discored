@@ -236,6 +236,12 @@ class CategoryPermissionOverride(Base):
     effect: Mapped[str] = mapped_column(String(8))
 
 
+class ChannelAccessSettings(Base):
+    __tablename__ = "discored_channel_access_settings"
+    channel_id: Mapped[int] = mapped_column(ForeignKey("discored_channels.id", ondelete="CASCADE"), primary_key=True)
+    is_private: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class ChannelInvite(Base):
     __tablename__ = "discored_channel_invites"
     code: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -611,6 +617,8 @@ def channel_permission_effect(db: Session, channel: Channel, membership: Members
             ))
             if item:
                 return item.effect
+    if permission == "view_channel" and channel_is_private(db, channel.id):
+        return "deny"
     return "allow" if CHANNEL_PERMISSION_DEFAULTS[permission] else "deny"
 
 
@@ -637,14 +645,8 @@ def require_channel_manager(db: Session, channel: Channel, user: User) -> Member
 
 
 def channel_is_private(db: Session, channel_id: int) -> bool:
-    row = db.scalar(select(ChannelPermissionOverride).where(
-        ChannelPermissionOverride.channel_id == channel_id,
-        ChannelPermissionOverride.target_type == "role",
-        ChannelPermissionOverride.target_id == "everyone",
-        ChannelPermissionOverride.permission == "view_channel",
-        ChannelPermissionOverride.effect == "deny",
-    ))
-    return row is not None
+    settings = db.get(ChannelAccessSettings, channel_id)
+    return bool(settings and settings.is_private)
 
 
 def require_moderator(db: Session, community_id: int, actor_id: int, target_user_id: Optional[int] = None) -> tuple[Membership, Optional[Membership]]:
