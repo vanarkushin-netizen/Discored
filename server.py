@@ -16,7 +16,7 @@ from jose import jwt, JWTError
 from pydantic import BaseModel, Field
 from sqlalchemy import (
     create_engine, String, Integer, DateTime, Boolean, Text, ForeignKey, LargeBinary,
-    UniqueConstraint, select, or_, desc
+    UniqueConstraint, select, or_, desc, func
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
