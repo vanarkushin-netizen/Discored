@@ -1176,7 +1176,7 @@ body.shop-open{overflow:hidden}
   <div class="side-actions" id="sideActions">
    <button class="side-action" id="dmHome"><span>✉</span>Личные сообщения</button>
    <button class="side-action active" id="friendsButton"><span>♧</span>Друзья</button>
-   <button class="side-action" id="shopButton"><span>✧</span>Магазин <span id="shopOrbsBadge" class="shop-orbs-badge">500 ◈</span></button>
+   <button class="side-action" id="shopButton"><span>✧</span>Магазин <span id="shopOrbsBadge" class="shop-orbs-badge">0 ◈</span></button>
    <button class="side-action" id="nitroButton"><span>✦</span>Nitro</button>
    <button class="side-action" id="adminPanelButton" hidden><span>⚙</span>Панель администратора</button>
    <button class="side-action" id="discoverUsers"><span>⌕</span>Найти или начать беседу</button>
@@ -1189,7 +1189,7 @@ body.shop-open{overflow:hidden}
   <div class="sidebar-bottom">
    <div class="avatar" id="selfAvatar">D</div>
    <button class="self-status-button" id="selfStatusButton" type="button" title="Статус: В сети" aria-label="Изменить статус"><span></span></button>
-   <div class="user-mini"><b id="selfName">Пользователь</b><small id="selfTag">@user</small><small class="user-economy-mini"><span id="selfOrbs">500 ◈</span> <b id="selfNitroBadge" class="hidden">NITRO</b></small></div>
+   <div class="user-mini"><b id="selfName">Пользователь</b><small id="selfTag">@user</small><small class="user-economy-mini"><span id="selfOrbs">0 ◈</span> <b id="selfNitroBadge" class="hidden">NITRO</b></small></div>
    <div class="user-tools"><button id="profileButton" title="Настройки пользователя">⚙</button><button id="logoutButton" title="Выйти">⇥</button></div>
   </div>
  </aside>
@@ -1214,7 +1214,7 @@ body.shop-open{overflow:hidden}
   </header>
   <div class="chat-layout">
    <section class="chat-column" id="chatColumn">
-    <div class="welcome"><div class="welcome-inner"><div class="welcome-mark">D</div><h1>Добро пожаловать в Discored</h1><p>Создай свой сервер, пригласи друзей и начни общаться. Здесь будут твои каналы и сообщения.</p><button class="primary" id="welcomeCreate">Создать сервер</button></div></div>
+    <div class="system-note">Загрузка личных сообщений…</div>
    </section>
    <aside class="members hidden" id="membersPanel"><h4>УЧАСТНИКИ</h4><div id="memberList"></div></aside>
   </div>
@@ -1546,19 +1546,7 @@ async function cloneChannelPrompt(channelId){
  $("cloneChannelForm").onsubmit=async event=>{event.preventDefault();try{await api("/api/channels/"+channelId+"/clone",{method:"POST",body:JSON.stringify({name:$("cloneChannelName").value.trim()})});const id=currentServer.server.id;closeModal();await openServer(id);toast("Канал клонирован");}catch(e){toast(e.message,true);}};
 }
 
-function showWelcome(){
- closeShop();closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}currentServer=null;currentChannel=null;currentDm=null;currentDMGroup=null;
- $("homeButton").classList.add("active");$("savedMessagesButton").classList.remove("active");$("serverIcons").querySelectorAll("[data-server]").forEach(b=>b.classList.remove("active"));$("sideTitle").textContent="Личные сообщения";$("sideTitleChevron").textContent="⌄";renderDMList();
- $("sideActions").style.display="block";$("sideHeadAction").textContent="＋";$("sideHeadAction").title="Найти пользователя";$("serverMenuButton").classList.add("hidden");
- $("sideTitleButton").onclick=findUsers;
- $("dmHome").classList.add("active");$("friendsButton").classList.remove("active");
- $("chatColumn").innerHTML='<div class="home-dashboard"><section class="home-hero"><div class="home-hero-copy"><div class="home-eyebrow"><span class="home-live-dot"></span> DISCОRED · ТВОЁ ПРОСТРАНСТВО</div><h1>Снова на связи, '+esc(me?.display_name||"друг")+'.</h1><p>Заходи в любимые сообщества, продолжай беседы и находи людей, с которыми интересно общаться.</p><div class="home-hero-actions"><button class="primary" id="welcomeCreate">'+svgIcon("plus",16)+' Создать сервер</button><button class="secondary" id="welcomeFind">'+svgIcon("users",16)+' Найти друзей</button></div></div><div class="home-hero-art"><div class="home-orbit home-orbit-one"></div><div class="home-orbit home-orbit-two"></div><div class="home-brand-emblem">D</div><span class="home-art-tag">DISCОRED</span></div></section><div class="home-section-heading"><div><h2>Быстрый старт</h2><p>Всё необходимое для начала общения.</p></div></div><div class="home-action-grid"><button class="home-action-card" id="welcomeJoin"><span class="home-action-icon violet">'+svgIcon("compass",20)+'</span><span><b>Открыть каталог серверов</b><small>Найди открытые сообщества Discored</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeFriends"><span class="home-action-icon green">'+svgIcon("users",20)+'</span><span><b>Мои друзья</b><small>Посмотри, кто сейчас в сети</small></span><span class="home-action-arrow">›</span></button><button class="home-action-card" id="welcomeGroup"><span class="home-action-icon blue">'+svgIcon("chat",20)+'</span><span><b>Групповой чат</b><small>Собери друзей в одной беседе</small></span><span class="home-action-arrow">›</span></button></div><div class="home-tip"><span class="home-tip-icon">⌘</span><span><b>Подсказка</b><small>Нажми <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>, чтобы быстро перейти к серверу, каналу или чату.</small></span><button type="button" id="welcomeQuickSwitch">Открыть переход</button></div></div>';
- $("welcomeCreate").onclick=createServerPrompt;$("welcomeFind").onclick=findUsers;$("welcomeJoin").onclick=openServerDiscovery;$("welcomeFriends").onclick=()=>openFriends("online");$("welcomeGroup").onclick=createDMGroupPrompt;$("welcomeQuickSwitch").onclick=openQuickSwitcher;
- $("headIcon").innerHTML=svgIcon("chat",20);$("headTitle").textContent="Личные сообщения";$("channelTopic").textContent="";
- $("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");
- $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("membersPanel").classList.add("hidden");
- $("membersPanel").classList.remove("friends-active-panel");$("membersPanel").innerHTML='<h4>УЧАСТНИКИ</h4><div id="memberList"></div>';
-}
+function showWelcome(){openFriends("online");}
 async function openServer(id){
  try{
   closeShop();
@@ -3112,7 +3100,8 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
   ["account","Учётная запись"],
   ["privacy","Контент и общение"],
   ["appearance","Внешний вид"],
-  ["security","Безопасность"]
+  ["security","Безопасность"],
+  ["nitro","Nitro"]
  ];
  let body="";
  if(tab==="profile"){
@@ -3125,6 +3114,9 @@ function renderProfileSettingsTab(tab,bannerUrl=null){
   body='<h2>Контент и общение</h2><p class="muted">Решай, кто может писать тебе, видеть подробности профиля и отправлять заявки в друзья.</p><div class="settings-card"><h3>Личные сообщения</h3><div class="settings-field"><label>Кто может отправлять тебе личные сообщения</label><select id="privacyDmMode"><option value="friends_servers">Друзья и участники общих серверов</option><option value="friends_only">Только друзья</option><option value="everyone">Все пользователи</option></select><small class="muted">Настройка проверяется сервером при отправке текста и файлов. Уже существующая история чатов остаётся доступной.</small></div></div><div class="settings-card"><h3>Профиль</h3><div class="settings-field"><label>Кто видит полную информацию профиля</label><select id="privacyProfileMode"><option value="friends_servers">Друзья и участники общих серверов</option><option value="friends_only">Только друзья</option></select><small class="muted">При ограничении остаются видны аватар, имя и username. Описание, статус и баннер скрываются.</small></div><label class="settings-inline"><input id="privacyShareActivity" type="checkbox"> Показывать мой статус</label></div><div class="settings-card"><h3>Заявки в друзья</h3><label class="settings-inline"><input id="privacyFriendRequests" type="checkbox"> Разрешить новые заявки в друзья</label></div><div class="settings-save-row"><button class="primary" id="savePrivacySettings">Сохранить настройки конфиденциальности</button></div><div class="settings-divider"></div><h3>Заблокированные пользователи</h3><p class="muted">Заблокированные пользователи не смогут отправлять тебе личные сообщения.</p><div id="accountBlockedUsers"><div class="settings-card muted">Загрузка списка…</div></div>';
  }else if(tab==="appearance"){
   body='<h2>Внешний вид</h2><p class="muted">Настрой Discored под себя. Тема сохраняется в аккаунте.</p><div class="settings-field"><label>Цветовая тема</label><select id="userTheme"><option value="dark">Тёмная</option><option value="midnight">Полночь</option><option value="light">Светлая</option></select></div><div class="settings-card"><label class="settings-inline"><input id="userCompact" type="checkbox" '+(userSettings.compact_mode?"checked":"")+'> Компактное отображение сообщений и каналов</label></div><div class="settings-card"><label class="settings-inline"><input id="userReduceMotion" type="checkbox" '+(userSettings.reduce_motion?"checked":"")+'> Уменьшить анимации</label></div><div class="settings-save-row"><button class="primary" id="saveAppearance">Сохранить внешний вид</button></div>';
+ }else if(tab==="nitro"){
+  const nitro=me?.nitro||{},plan=nitro.plan==="plus"?"Nitro":nitro.plan==="basic"?"Nitro Basic":"Нет активной подписки";
+  body='<h2>Nitro</h2><p class="muted">Состояние подписки и основные преимущества.</p><div class="settings-card"><div class="settings-list-row"><div class="grow"><b>Текущий план</b><small>'+esc(plan)+'</small></div><b class="'+(nitro.active?'positive':'muted')+'">'+(nitro.active?'Активен':'Не активен')+'</b></div></div><div class="settings-card"><h3>Возможности Nitro</h3><p class="muted">Больше места для файлов, пользовательские эмодзи и стикеры, HD-трансляции, расширенное оформление профиля и два буста серверов для полного Nitro.</p></div><p class="muted">Покупка и управление оплатой подписки в этой версии Discored не подключены. Orbs можно тратить на подходящие украшения магазина, но не на регулярную подписку Nitro.</p>';
  }else{
   body='<h2>Безопасность</h2><p class="muted">Защити доступ к аккаунту и заверши сеанс, когда пользуешься общим устройством.</p><div class="settings-card"><h3>Изменить пароль</h3><form id="changePasswordForm"><div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></div><div class="settings-field"><label>Новый пароль</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="settings-field"><label>Повтори новый пароль</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div><div class="form-error" id="passwordError"></div><div class="settings-save-row"><button class="primary" type="submit">Обновить пароль</button></div></form></div><div class="settings-card"><div class="settings-card-head"><div><b>Сеанс на этом устройстве</b><p class="muted">Заверши текущий вход в Discored.</p></div><button type="button" class="secondary" id="logoutFromSettings">Выйти</button></div></div>';
  }
@@ -3255,129 +3247,6 @@ async function runGlobalSearch(){
   });
  }catch(e){const root=$("globalSearchResults");if(root)root.innerHTML='<div class="friends-empty">'+esc(e.message)+'</div>';toast(e.message,true);}
 }
-const DISCORED_TOOL_GROUPS=[
- {title:"Профиль и аккаунт",items:[
-  ["my_profile","Мой профиль","Открыть публичную карточку своего аккаунта."],
-  ["edit_profile","Редактировать профиль","Имя, описание, статус и оформление профиля."],
-  ["change_avatar","Изменить аватар","Перейти к загрузке или удалению аватара."],
-  ["change_banner","Изменить баннер","Перейти к настройке баннера профиля."],
-  ["appearance","Внешний вид","Темы, компактный режим и анимации."],
-  ["account","Учётная запись","Настройки аккаунта и безопасности входа."],
-  ["change_password","Сменить пароль","Открыть форму смены пароля."],
-  ["copy_username","Скопировать имя","Скопировать свой тег пользователя."],
-  ["copy_user_id","Скопировать ID аккаунта","Скопировать внутренний ID аккаунта."],
-  ["logout","Выйти из аккаунта","Завершить текущую сессию."]
- ]},
- {title:"Друзья и личные сообщения",items:[
-  ["friends_online","Друзья онлайн","Показать друзей, которые сейчас в сети."],
-  ["friends_all","Все друзья","Открыть полный список друзей."],
-  ["friends_pending","Заявки в друзья","Входящие и исходящие заявки."],
-  ["add_friend","Добавить друга","Найти пользователя и отправить заявку."],
-  ["find_people","Поиск пользователей","Найти человека по имени пользователя."],
-  ["dm_home","Личные сообщения","Вернуться к списку личных чатов."],
-  ["current_dm","Открыть текущий чат","Вернуться к активному личному диалогу."],
-  ["export_dm","Экспортировать личный чат","Сохранить историю активного диалога в TXT."],
-  ["dm_profile","Профиль собеседника","Открыть карточку собеседника текущего диалога."],
-  ["blocked_users","Заблокированные пользователи","Посмотреть блок-лист и снять блокировку."]
- ]},
- {title:"Сообщения и поиск",items:[
-  ["search_messages","Поиск по сообщениям","Искать сообщения на серверах, где ты состоишь."],
-  ["saved_messages","Сохранённое","Открыть личную коллекцию сохранённых сообщений."],
-  ["notifications","Уведомления","Показать все уведомления и упоминания."],
-  ["mark_notifications","Отметить всё прочитанным","Очистить счётчик непрочитанных уведомлений."],
-  ["emoji_picker","Выбрать эмодзи","Открыть пикер эмодзи в активном поле ввода."],
-  ["create_poll","Создать опрос","Создать опрос в текущем текстовом канале."],
-  ["pinned_messages","Закреплённые сообщения","Показать закрепления текущего канала."],
-  ["mark_channel_read","Отметить канал прочитанным","Сбросить индикатор непрочитанного канала."],
-  ["mute_channel","Отключить уведомления канала","Переключить уведомления для текущего канала."],
-  ["copy_channel_link","Скопировать ссылку канала","Скопировать ссылку на текущий канал."]
- ]},
- {title:"Серверы и каналы",items:[
-  ["create_server","Создать сервер","Создать новое сообщество в Discored."],
-  ["join_server","Присоединиться к серверу","Вступить по пригласительной ссылке."],
-  ["server_overview","Обзор сервера","Открыть настройки текущего сервера."],
-  ["server_channels","Каналы и категории","Перейти к управлению каналами сервера."],
-  ["server_members","Участники сервера","Управление составом и системными ролями."],
-  ["server_invites","Приглашения сервера","Открыть ссылку приглашения и перевыпуск."],
-  ["server_events","События сервера","Создать событие или отметить участие."],
-  ["server_mod_log","Журнал модерации","Посмотреть действия модераторов и блокировки."],
-  ["create_channel","Создать канал","Добавить текстовый или голосовой канал."],
-  ["create_category","Создать категорию","Добавить категорию каналов."]
- ]},
- {title:"Модерация и быстрые действия",items:[
-  ["server_safety","Безопасность сервера","Открыть уровень проверки и права на приглашения."],
-  ["server_bans","Бан-лист сервера","Посмотреть блокировки и снять бан."],
-  ["channel_settings","Настройки канала","Открыть обзор и права текущего канала."],
-  ["channel_invites","Приглашения канала","Создать или отозвать приглашение в приватный канал."],
-  ["clone_channel","Клонировать канал","Создать копию текущего канала без сообщений."],
-  ["invite_people","Пригласить людей","Скопировать пригласительную ссылку текущего сервера."],
-  ["members_panel","Показать участников","Свернуть или открыть правую панель участников."],
-  ["copy_server_id","Скопировать ID сервера","Скопировать ID текущего сервера."],
-  ["copy_channel_id","Скопировать ID канала","Скопировать ID текущего канала."],
-  ["help_center","Помощь и горячие клавиши","Открыть подсказки по Discored."]
- ]}
- ,
- {title:"Навигация и рабочее пространство",items:[
-  ["quick_switcher","Быстрый переход","Найти сервер, канал, друга или групповой чат."],
-  ["focus_mode","Режим фокуса","Скрыть второстепенную панель участников."],
-  ["toggle_sidebar","Свернуть список каналов","Освободить место для области сообщений."],
-  ["toggle_member_panel","Показать участников","Открыть или закрыть правую панель."],
-  ["show_welcome","Главная страница","Вернуться к стартовой странице личных сообщений."],
-  ["open_friends_page","Открыть друзей","Перейти на страницу списка друзей."],
-  ["open_saved_page","Открыть сохранённое","Показать сохранённые сообщения."],
-  ["open_tools_page","Центр возможностей","Показать все быстрые действия."],
-  ["open_notifications_page","Центр уведомлений","Посмотреть упоминания и новые события."],
-  ["keyboard_shortcuts","Горячие клавиши","Открыть справочник сочетаний клавиш."]
- ]},
- {title:"Персонализация интерфейса",items:[
-  ["theme_dark","Тёмная тема","Включить классическую тёмную тему."],
-  ["theme_light","Светлая тема","Включить светлую тему."],
-  ["theme_midnight","Полночная тема","Включить более тёмную тему."],
-  ["toggle_compact","Компактный режим","Переключить плотность отображения сообщений."],
-  ["toggle_reduce_motion","Уменьшить анимации","Отключить часть переходов интерфейса."],
-  ["zoom_in","Увеличить интерфейс","Сделать элементы интерфейса крупнее."],
-  ["zoom_out","Уменьшить интерфейс","Сделать элементы интерфейса компактнее."],
-  ["zoom_reset","Сбросить масштаб","Вернуть стандартный размер интерфейса."],
-  ["toggle_timestamps","Показать время сообщений","Переключить отображение времени у сообщений."],
-  ["reset_layout","Сбросить раскладку","Вернуть локальные настройки расположения."]
- ]},
- {title:"Инструменты сообщений",items:[
-  ["scroll_top","В начало переписки","Прокрутить открытый чат к первым загруженным сообщениям."],
-  ["scroll_bottom","К последним сообщениям","Перейти к концу текущей переписки."],
-  ["clear_draft","Очистить черновик","Удалить текст из поля отправки."],
-  ["quote_last_message","Ответить цитатой","Вставить текст последнего сообщения в поле ввода."],
-  ["copy_last_message","Скопировать последнее сообщение","Скопировать текст последнего сообщения."],
-  ["export_channel","Экспортировать историю канала","Сохранить загруженную историю текущего канала в TXT."],
-  ["focus_composer","Перейти к вводу","Поставить курсор в поле отправки сообщения."],
-  ["refresh_current_chat","Обновить переписку","Повторно загрузить историю открытого канала или чата."],
-  ["group_dm_info","Информация о группе","Показать участников и параметры группового чата."],
-  ["leave_group_dm","Покинуть групповой чат","Выйти из текущей группы личных сообщений."]
- ]},
- {title:"Расширенные инструменты сервера",items:[
-  ["export_server","Экспортировать данные сервера","Скачать доступные сведения о сервере в JSON."],
-  ["export_members","Экспортировать участников","Сохранить список участников в CSV."],
-  ["copy_server_invite","Скопировать приглашение","Создать и скопировать ссылку приглашения."],
-  ["open_server_roles","Управление ролями","Перейти к ролям сервера."],
-  ["open_server_automod","Настройки AutoMod","Открыть правила безопасности и авто-модерации."],
-  ["open_server_bans","Бан-лист","Показать заблокированных участников."],
-  ["open_server_events","События сообщества","Открыть события и отметки участия."],
-  ["open_server_audit","Журнал модерации","Посмотреть историю действий модераторов."],
-  ["create_forum_post","Создать публикацию","Перейти к полю новой публикации в форуме."],
-  ["copy_server_link","Скопировать ссылку сервера","Скопировать прямую ссылку на текущий сервер."]
- ]},
- {title:"Аккаунт, приватность и голос",items:[
-  ["edit_status","Изменить статус","Установить собственный текст статуса профиля."],
-  ["status_online","Статус: В сети","Установить статус профиля «В сети»."],
-  ["status_busy","Статус: Не беспокоить","Установить статус профиля «Не беспокоить»."],
-  ["status_away","Статус: Отошёл","Установить статус профиля «Отошёл»."],
-  ["open_privacy_settings","Настройки приватности","Открыть параметры личных сообщений и видимости."],
-  ["open_security_settings","Безопасность аккаунта","Открыть смену пароля и параметры безопасности."],
-  ["create_group_dm","Создать групповой чат","Выбрать друзей и начать общую переписку."],
-  ["join_voice_now","Подключиться к голосовому каналу","Подключиться к открытому голосовому каналу."],
-  ["toggle_voice_mic","Переключить микрофон","Выключить или включить свой микрофон в звонке."],
-  ["leave_voice_now","Отключиться от голоса","Завершить подключение к голосовой комнате."]
- ]}
-];
 async function openBlockedUsers(){
  try{
   const users=await api("/api/me/blocks");
@@ -3391,30 +3260,11 @@ async function openBlockedUsers(){
   });
  }catch(error){toast(error.message,true);}
 }
-function renderToolsCenter(){
- const total=DISCORED_TOOL_GROUPS.reduce((sum,group)=>sum+group.items.length,0);
- const content='<div class="tools-center"><div class="tools-center-intro"><div><b>Возможности всего Discored</b><p>Быстрый доступ к профилю, друзьям, сообщениям, серверам и модерации.</p></div><span class="tools-total">'+total+' действий</span></div><input id="toolsCenterSearch" class="tools-center-search" type="search" placeholder="Найти функцию…" autocomplete="off"><div class="tools-center-groups">'+DISCORED_TOOL_GROUPS.map((group,index)=>'<section class="tools-center-group" data-tool-group="'+index+'"><h3>'+esc(group.title)+'</h3><div class="tools-center-grid">'+group.items.map(item=>'<button class="tools-center-card" type="button" data-tool-action="'+item[0]+'"><b>'+esc(item[1])+'</b><small>'+esc(item[2])+'</small><span>Открыть →</span></button>').join("")+'</div></section>').join("")+'</div></div>';
- showModal("Центр возможностей",content,true);
- const search=$("toolsCenterSearch");
- search.oninput=()=>{
-  const q=search.value.trim().toLocaleLowerCase();
-  $("modalBody").querySelectorAll(".tools-center-group").forEach(group=>{
-   let visible=0;
-   group.querySelectorAll(".tools-center-card").forEach(card=>{
-    const show=!q||card.textContent.toLocaleLowerCase().includes(q);
-    card.classList.toggle("hidden",!show);if(show)visible++;
-   });
-   group.classList.toggle("hidden",visible===0);
-  });
- };
- $("modalBody").querySelectorAll("[data-tool-action]").forEach(button=>button.onclick=()=>runToolsAction(button.dataset.toolAction));
-}
 function openKeyboardShortcuts(){
  const shortcuts=[
   ["Ctrl / ⌘ + K","Поиск по сообщениям"],
   ["Ctrl / ⌘ + Shift + K","Быстрый переход"],
   ["Ctrl / ⌘ + ,","Настройки профиля"],
-  ["Ctrl / ⌘ + Shift + P","Центр возможностей"],
   ["Enter","Отправить сообщение"],
   ["Shift + Enter","Новая строка"],
   ["Esc","Закрыть окно или меню"],
@@ -3432,7 +3282,6 @@ function openQuickSwitcher(){
  (dmGroups||[]).forEach(group=>items.push({type:"group",title:group.name,sub:"Групповой чат · "+group.member_count+" участников",icon:"♧",run:()=>openDMGroup(group.id)}));
  items.push({type:"page",title:"Друзья",sub:"Открыть список друзей",icon:"♧",run:()=>openFriends("online")});
  items.push({type:"page",title:"Сохранённое",sub:"Открыть сохранённые сообщения",icon:"▣",run:()=>openSavedMessages()});
- items.push({type:"page",title:"Центр возможностей",sub:"Все доступные действия",icon:"✦",run:()=>openToolsCenter()});
  showModal("Быстрый переход",'<input id="quickSwitcherSearch" class="tools-center-search" type="search" placeholder="Куда перейти? Поиск серверов, каналов и чатов…" autocomplete="off"><div class="quick-switcher-list" id="quickSwitcherList"></div><p class="muted">Используй ↑ и ↓ для выбора, Enter для перехода.</p>',true);
  const input=$("quickSwitcherSearch"),root=$("quickSwitcherList");let visible=[],active=0;
  const draw=()=>{
@@ -3625,7 +3474,6 @@ async function runToolsAction(action){
   case "show_welcome":showWelcome();break;
   case "open_friends_page":await openFriends("online");break;
   case "open_saved_page":await openSavedMessages();break;
-  case "open_tools_page":openToolsCenter();break;
   case "open_notifications_page":await openNotifications();break;
   case "keyboard_shortcuts":openKeyboardShortcuts();break;
   case "theme_dark":await setDiscoredTheme("dark");break;
@@ -3683,7 +3531,6 @@ async function runToolsAction(action){
   default:toast("Эта функция пока недоступна",true);
  }
 }
-function openToolsCenter(){renderToolsCenter();}
 
 function openHelp(){
  showModal("Помощь по Discored",'<div class="help-content"><div class="settings-card"><b>Навигация</b><p class="muted">Слева находятся серверы. Рядом — каналы или список личных чатов. Справа в сервере показываются его участники.</p></div><div class="settings-card"><b>Поиск</b><p class="muted">Поле сверху ищет сообщения только в тех серверах, где ты состоишь. На странице сервера поиск ограничивается этим сервером.</p></div><div class="settings-card"><b>Полезные клавиши</b><div class="help-shortcut"><kbd>Enter</kbd><span>Отправить сообщение или выполнить поиск</span></div><div class="help-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd><span>Новая строка в сообщении</span></div><div class="help-shortcut"><kbd>Esc</kbd><span>Закрыть окно</span></div></div><p class="muted">Голосовые и видеозвонки пока находятся в разработке.</p></div>');
@@ -4191,7 +4038,7 @@ function initializeIcons(){
 }
 initializeIcons();
 applyLocalLayout();
-$("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("discoverButton").onclick=openServerDiscovery;$("welcomeCreate").onclick=createServerPrompt;
+$("homeButton").onclick=showWelcome;$("createServerIcon").onclick=createServerPrompt;$("joinServerIcon").onclick=joinServerPrompt;$("discoverButton").onclick=openServerDiscovery;
 $("sideHeadAction").onclick=()=>currentServer?createChannelPrompt():findUsers();
 $("discoverUsers").onclick=findUsers;$("friendsButton").onclick=()=>openFriends("online");$("dmHome").onclick=showWelcome;$("profileButton").onclick=()=>openProfileSettings("profile");
 $("savedMessagesButton").onclick=openSavedMessages;
@@ -4412,7 +4259,7 @@ async function renderShopContent(){
  const activeMain=["featured","browse","orbs"].includes(storeTab);
  const tabs=[["featured","Featured"],["browse","Browse"],["orbs","Orbs Exclusives"]];
  const nav=tabs.map(([id,label])=>'<button type="button" class="ds-shop-tab '+(storeTab===id?'active ':'')+(id==="orbs"?'orbs':'')+'" data-shop-tab="'+id+'">'+label+'</button>').join("");
- const header='<header class="ds-shop-header"><div class="ds-shop-brand"><span class="ds-shop-brand-mark">D</span><b>Discored Shop</b></div><nav class="ds-shop-tabs">'+nav+'</nav><div class="ds-shop-tools">'+(activeMain?'<label class="ds-shop-search">⌕ <input id="dsShopSearch" type="search" maxlength="80" placeholder="Search the shop" value="'+esc(storeSearch)+'"></label>':'')+'<div class="ds-shop-orbs"><span>◈</span>'+Number(storeData.balance||0).toLocaleString("ru-RU")+'</div><button class="ds-shop-utility" id="dsShopCollection" title="Моя коллекция">▤</button><button class="ds-shop-utility" id="dsShopMore" title="Другие разделы">•••</button><button class="ds-shop-exit" id="dsShopClose" title="Вернуться в Discored">×</button></div><div class="ds-shop-utility-menu hidden" id="dsShopUtilityMenu"><button data-shop-tab="collection">Моя коллекция</button><button data-shop-tab="nitro">Nitro</button><button data-shop-tab="boosts">Бусты серверов</button><button data-shop-tab="history">История орбсов</button></div></header>';
+ const header='<header class="ds-shop-header"><div class="ds-shop-brand"><span class="ds-shop-brand-mark">D</span><b>Discored Shop</b></div><nav class="ds-shop-tabs">'+nav+'</nav><div class="ds-shop-tools">'+(activeMain?'<label class="ds-shop-search">⌕ <input id="dsShopSearch" type="search" maxlength="80" placeholder="Search the shop" value="'+esc(storeSearch)+'"></label>':'')+'<div class="ds-shop-orbs"><span>◈</span>'+Number(storeData.balance||0).toLocaleString("ru-RU")+'</div><button class="ds-shop-utility" id="dsShopCollection" title="Моя коллекция">▤</button><button class="ds-shop-utility" id="dsShopMore" title="Другие разделы">•••</button><button class="ds-shop-exit" id="dsShopClose" title="Вернуться в Discored">×</button></div><div class="ds-shop-utility-menu hidden" id="dsShopUtilityMenu"><button data-shop-tab="collection">Моя коллекция</button><button data-shop-tab="boosts">Бусты серверов</button><button data-shop-tab="history">История орбсов</button></div></header>';
  let content="";
  if(storeItemView){
   if(storeItemView.startsWith("bundle:")){
@@ -4450,11 +4297,9 @@ async function renderShopContent(){
  }else if(storeTab==="collection"){
   const items=(storeData.items||[]).filter(item=>item.owned);
   content='<div class="ds-shop-section-head"><div><h2>Моя коллекция</h2><p>Предметы, которые уже принадлежат тебе.</p></div></div>'+shopItemsMarkup(items);
- }else if(storeTab==="nitro"){
-  const nitro=storeData.nitro||{},expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
-  content='<div class="ds-shop-orbs-banner"><div><div class="ds-shop-eyebrow">DISCORED PREMIUM</div><h1>Nitro</h1><p>Эксклюзивное оформление, привилегии профиля и поддержка любимых серверов.</p></div><div class="orb-big">✦</div></div>'+
-  (nitro.active?'<div class="ds-shop-empty">Активен '+(nitro.plan==="plus"?"Nitro":"Nitro Basic")+(expiry?' до '+expiry:'')+'.</div>':'')+
-  '<div class="ds-shop-grid"><article class="ds-shop-card"><div class="ds-shop-card-info"><h2>Nitro Basic</h2><div class="ds-shop-card-desc">Значок Nitro и доступ к эксклюзивным украшениям.</div><div class="ds-shop-price"><i>◈</i>2 200 / 30 дней</div><div class="ds-shop-card-footer"><button class="primary" data-nitro-plan="basic">Выбрать Basic</button></div></div></article><article class="ds-shop-card"><div class="ds-shop-card-info"><h2>Nitro</h2><div class="ds-shop-card-desc">Все преимущества Basic и два слота для бустов серверов.</div><div class="ds-shop-price"><i>◈</i>3 800 / 30 дней</div><div class="ds-shop-card-footer"><button class="primary" data-nitro-plan="plus">Получить Nitro</button></div></div></article></div><p class="ds-shop-card-desc">Оплата выполняется внутренними орбсами Discored. Реальные платежи не подключены.</p>';
+  }else if(storeTab==="nitro"){
+   const nitro=storeData.nitro||{},expiry=nitro.expires_at?new Date(nitro.expires_at).toLocaleDateString("ru-RU"):"";
+   content='<div class="ds-shop-orbs-banner"><div><div class="ds-shop-eyebrow">DISCORED PREMIUM</div><h1>Nitro</h1><p>Состояние подписки и доступные возможности.</p></div><div class="orb-big">✦</div></div>'+(nitro.active?'<div class="ds-shop-empty">Активен '+(nitro.plan==="plus"?"Nitro":"Nitro Basic")+(expiry?' до '+expiry:'')+'.</div>':'<div class="ds-shop-empty">Подписка Nitro не активна. Регулярная подписка за Orbs не продаётся.</div>');
  }else if(storeTab==="boosts"){
   if(!serverId)content='<div class="ds-shop-empty">Открой сервер, чтобы посмотреть его бусты.</div>';
   else if(boostInfo?.error)content='<div class="ds-shop-empty">'+esc(boostInfo.error)+'</div>';
@@ -4463,7 +4308,7 @@ async function renderShopContent(){
    const goal=level===0?2:level===1?7:level===2?14:14;
    const progress=level>=3?100:Math.min(100,Math.round(count/goal*100));
    const nitroAvailable=boostInfo?.nitro_plan==="plus"&&boostInfo.nitro_boosts_used<(boostInfo.nitro_boost_slots||0);
-   content='<div class="ds-shop-section-head"><div><h2>Бусты серверов</h2><p>Поддерживай сообщества и открывай новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-boost-actions">'+(boostInfo.my_boost?'<button class="secondary" id="removeServerBoost">Убрать мой буст</button>':(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'')+'<button class="primary" data-boost-source="orbs">Поддержать за 900 орбсов</button>')+'</div></div>';
+   content='<div class="ds-shop-section-head"><div><h2>Бусты серверов</h2><p>Поддерживай сообщества и открывай новые уровни.</p></div></div><div class="shop-boost-card"><div class="shop-boost-level"><div><div class="muted">УРОВЕНЬ СЕРВЕРА</div><div class="shop-boost-number">Уровень '+level+'</div></div><div style="text-align:right"><div class="shop-boost-number">'+count+'</div><div class="muted">активных бустов</div></div></div><div class="shop-boost-track"><span style="width:'+progress+'%"></span></div><div class="muted">'+(next?'Следующий уровень: '+count+' / '+next+' бустов':'Достигнут максимальный уровень')+'</div><div class="shop-boost-actions">'+(boostInfo.my_boost?'<span class="muted">Твой буст уже активен на этом сервере.</span>':(nitroAvailable?'<button class="primary" data-boost-source="nitro">Использовать Nitro-буст</button>':'<span class="muted">Нет свободных Nitro-бустов.</span>'))+'</div></div>';
   }
  }else if(storeTab==="history"){
   const rows=storeData.transactions||[];
@@ -4491,9 +4336,7 @@ async function renderShopContent(){
  $("shopPage").querySelectorAll("[data-shop-equip]").forEach(button=>button.onclick=async()=>{try{const item=storeData.items.find(entry=>entry.slug===button.dataset.shopEquip);await api("/api/shop/equip",{method:"POST",body:JSON.stringify({kind:item.kind,item_slug:item.slug})});await refreshMyEconomyProfile();await reloadStore();toast("Украшение применено");await renderShopContent();}catch(error){toast(error.message,true);}});
  $("dsBuyBundle")?.addEventListener("click",async event=>{event.currentTarget.disabled=true;try{const slug=storeItemView.slice(7);await api("/api/shop/bundles/"+encodeURIComponent(slug)+"/purchase",{method:"POST"});await reloadStore();toast("Набор добавлен в коллекцию");await renderShopContent();}catch(error){toast(error.message,true);event.currentTarget.disabled=false;}});
  $("shopPage").querySelectorAll("[data-open-nitro]").forEach(button=>button.onclick=()=>renderShopTab("nitro"));
- $("shopPage").querySelectorAll("[data-nitro-plan]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/nitro/subscribe",{method:"POST",body:JSON.stringify({plan:button.dataset.nitroPlan})});await reloadStore();await refreshMyEconomyProfile();toast("Подписка Discored активирована");await renderShopTab("nitro");}catch(error){toast(error.message,true);button.disabled=false;}});
- $("shopPage").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:button.dataset.boostSource})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
- $("removeServerBoost")?.addEventListener("click",async()=>{try{await api("/api/servers/"+serverId+"/boosts/me",{method:"DELETE"});await renderShopTab("boosts");toast("Буст снят");}catch(error){toast(error.message,true);}});
+ $("shopPage").querySelectorAll("[data-boost-source]").forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api("/api/servers/"+serverId+"/boosts",{method:"POST",body:JSON.stringify({source:"nitro"})});await reloadStore();toast("Буст отправлен серверу");await renderShopTab("boosts");}catch(error){toast(error.message,true);button.disabled=false;}});
 }
 async function openAdminPanel(){
  try{
