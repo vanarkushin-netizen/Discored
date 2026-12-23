@@ -577,6 +577,64 @@ def membership_for(db: Session, community_id: int, user_id: int) -> Membership:
 def can_manage(membership: Membership) -> bool:
     return membership.role in ("owner", "admin")
 
+
+def is_server_staff(membership: Membership) -> bool:
+    return membership.role in ("owner", "admin", "moderator")
+
+
+def require_server_member_feature(db: Session, community_id: int, user_id: int, setting_key: str, message: str):
+    if setting_key not in SERVER_ADVANCED_DEFAULTS:
+        raise HTTPException(status_code=400, detail="Неизвестная настройка функции сервера")
+    membership = membership_for(db, community_id, user_id)
+    if is_server_staff(membership):
+        return membership
+    values = load_server_advanced_settings(db, community_id)
+    if not values.get(setting_key, True):
+        raise HTTPException(status_code=403, detail=message)
+    return membership
+
+
+def enforce_server_message_policy(db: Session, channel: Channel, user: User, content: str):
+    membership = membership_for(db, channel.community_id, user.id)
+    values = load_server_advanced_settings(db, channel.community_id)
+    staff = is_server_staff(membership)
+    text = content.strip()
+    if len(text) > int(values["max_message_length"]):
+        raise HTTPException(status_code=413, detail=f"Максимальная длина сообщения — {values['max_message_length']} символов")
+    if not staff and values["new_member_restriction_minutes"]:
+        joined_at = membership.joined_at
+        if joined_at and joined_at.tzinfo is None:
+            joined_at = joined_at.replace(tzinfo=timezone.utc)
+        if joined_at:
+            elapsed = (datetime.now(timezone.utc) - joined_at).total_seconds()
+            wait_seconds = int(values["new_member_restriction_minutes"]) * 60 - elapsed
+            if wait_seconds > 0:
+                raise HTTPException(status_code=403, detail=f"Для новых участников чат закрыт ещё примерно {int(wait_seconds // 60) + 1} мин.")
+    everyone_match = re.search(r"@(everyone|here)\b", text, re.IGNORECASE)
+    if not staff and everyone_match and not values["allow_everyone_mentions"]:
+        raise HTTPException(status_code=403, detail="Упоминания @everyone и @here отключены настройками сервера")
+    mention_count = len(re.findall(r"@(everyone|here)\b|<@!?\d+>", text, re.IGNORECASE))
+    if not staff and mention_count > int(values["max_mentions_per_message"]):
+        raise HTTPException(status_code=400, detail=f"В одном сообщении разрешено не больше {values['max_mentions_per_message']} упоминаний")
+    if not staff and not values["allow_external_links"] and re.search(r"https?://", text, re.IGNORECASE):
+        raise HTTPException(status_code=403, detail="Внешние ссылки отключены настройками сервера")
+    if not staff and values["block_invite_links"] and re.search(r"(discord\.gg/|discord(?:app)?\.com/invite/|\?invite=)", text, re.IGNORECASE):
+        raise HTTPException(status_code=403, detail="Ссылки-приглашения заблокированы настройками сервера")
+    if not staff and values["auto_mod_enabled"]:
+        blocked = [word.strip().casefold() for word in re.split(r"[,\n;]+", values["blocked_words"]) if word.strip()]
+        lowered = text.casefold()
+        if any(word in lowered for word in blocked):
+            raise HTTPException(status_code=400, detail="Сообщение содержит слово, запрещённое фильтром сервера")
+        if values["repeat_message_protection"]:
+            last = db.scalar(select(Message).where(
+                Message.channel_id == channel.id, Message.author_id == user.id
+            ).order_by(desc(Message.created_at)).limit(1))
+            if last and last.content.strip().casefold() == lowered:
+                last_at = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
+                age = (datetime.now(timezone.utc) - last_at).total_seconds()
+                if age <= int(values["duplicate_window_seconds"]):
+                    raise HTTPException(status_code=429, detail="Не отправляй одно и то же сообщение несколько раз подряд")
+
 CHANNEL_PERMISSION_LABELS = {
     "view_channel": "Просматривать канал",
     "manage_channel": "Управлять каналом",
@@ -1576,6 +1634,10 @@ def create_channel(community_id: int, body: ChannelBody, db: Session = Depends(g
     channel = Channel(community_id=community_id, name=clean_channel_name(body.name), channel_type=body.channel_type)
     db.add(channel)
     db.flush()
+    if body.channel_type == "text":
+        default_slowmode = load_server_advanced_settings(db, community_id)["default_slowmode_seconds"]
+        if default_slowmode:
+            db.add(ChannelSettings(channel_id=channel.id, slowmode_seconds=default_slowmode))
     if hasattr(body, "category_id") and body.category_id:
         category = db.get(ChannelCategory, body.category_id)
         if not category or category.community_id != community_id:
@@ -1815,7 +1877,21 @@ async def upload_channel_attachment(channel_id: int, file: UploadFile = File(...
         raise HTTPException(status_code=404, detail="Канал не найден")
     require_channel_permission(db, channel, user.id, "view_channel")
     require_channel_permission(db, channel, user.id, "attach_files", "У тебя нет права прикреплять файлы в этом канале")
+    membership = membership_for(db, channel.community_id, user.id)
+    advanced = load_server_advanced_settings(db, channel.community_id)
+    staff = is_server_staff(membership)
+    if not staff and not advanced["allow_member_attachments"]:
+        raise HTTPException(status_code=403, detail="Загрузка файлов отключена настройками сервера")
     data, content_type = await read_verified_upload(file, image_only=False)
+    if len(data) > int(advanced["max_attachment_size_mb"]) * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"Максимальный размер файла — {advanced['max_attachment_size_mb']} МБ")
+    if not staff:
+        if content_type.startswith("image/") and not advanced["allow_images"]:
+            raise HTTPException(status_code=403, detail="Изображения отключены настройками сервера")
+        if content_type == "image/gif" and not advanced["allow_gifs"]:
+            raise HTTPException(status_code=403, detail="GIF отключены настройками сервера")
+        if not content_type.startswith("image/") and not advanced["allow_documents"]:
+            raise HTTPException(status_code=403, detail="Документы отключены настройками сервера")
     item = Attachment(
         owner_id=user.id, channel_id=channel_id, purpose="channel",
         filename=safe_filename(file.filename), content_type=content_type,
@@ -1894,6 +1970,11 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустое сообщение")
+    enforce_server_message_policy(db, channel, user, content)
+    advanced = load_server_advanced_settings(db, channel.community_id)
+    membership = membership_for(db, channel.community_id, user.id)
+    if body.attachment_ids and not is_server_staff(membership) and not advanced["allow_member_attachments"]:
+        raise HTTPException(status_code=403, detail="Вложения отключены настройками сервера")
     if len(set(body.attachment_ids)) != len(body.attachment_ids):
         raise HTTPException(status_code=400, detail="Повторяющиеся вложения")
     attachments = []
@@ -1908,6 +1989,8 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
         )).all()
         if len(attachments) != len(body.attachment_ids):
             raise HTTPException(status_code=400, detail="Одно из вложений недоступно")
+        if any(item.size > int(advanced["max_attachment_size_mb"]) * 1024 * 1024 for item in attachments):
+            raise HTTPException(status_code=413, detail=f"Максимальный размер файла — {advanced['max_attachment_size_mb']} МБ")
     message = Message(channel_id=channel_id, author_id=user.id, content=content)
     db.add(message)
     db.flush()
@@ -2432,6 +2515,8 @@ def pin_channel_message(message_id: int, db: Session = Depends(get_db), user: Us
     membership = require_channel_permission(db, channel, user.id, "view_channel")
     if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Нужно право «Управлять сообщениями», чтобы закреплять чужие сообщения")
+    if message.author_id == user.id and not is_server_staff(membership) and not load_server_advanced_settings(db, channel.community_id)["allow_member_pinning"]:
+        raise HTTPException(status_code=403, detail="Закрепление сообщений отключено настройками сервера")
     existing = db.scalar(select(MessagePin).where(MessagePin.message_id == message_id))
     if existing:
         return {"ok": True, "pinned": True}
@@ -2515,6 +2600,7 @@ def create_message_thread(message_id: int, body: ThreadBody, db: Session = Depen
     channel = db.get(Channel, message.channel_id)
     require_channel_permission(db, channel, user.id, "view_channel")
     require_channel_permission(db, channel, user.id, "send_messages")
+    require_server_member_feature(db, channel.community_id, user.id, "allow_member_threads", "Создание веток отключено настройками сервера")
     thread = db.scalar(select(MessageThread).where(MessageThread.parent_message_id == message_id))
     if thread:
         return {"id": thread.id, "title": thread.title, "created": False}
@@ -2565,6 +2651,7 @@ def send_thread_reply(thread_id: int, body: ThreadReplyBody, db: Session = Depen
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Пустой ответ")
+    enforce_server_message_policy(db, channel, user, content)
     reply = ThreadReply(thread_id=thread_id, author_id=user.id, content=content)
     db.add(reply)
     db.commit()
@@ -2599,6 +2686,7 @@ async def create_channel_poll(channel_id: int, body: PollBody, db: Session = Dep
     require_channel_permission(db, channel, user.id, "send_messages")
     if is_user_timed_out(db, channel.community_id, user.id):
         raise HTTPException(status_code=403, detail="Тебе временно запрещено отправлять сообщения")
+    require_server_member_feature(db, channel.community_id, user.id, "allow_member_polls", "Создание опросов отключено настройками сервера")
     question = body.question.strip()
     options = [item.strip()[:100] for item in body.options if item.strip()]
     if len(options) < 2 or len(set(options)) != len(options):
@@ -2788,6 +2876,8 @@ def set_server_nickname(community_id: int, target_user_id: int, body: NicknameBo
         raise HTTPException(status_code=404, detail="Участник не найден")
     if user.id != target_user_id and not can_manage(actor):
         raise HTTPException(status_code=403, detail="Менять чужие серверные имена могут администраторы")
+    if user.id == target_user_id and not is_server_staff(actor) and not load_server_advanced_settings(db, community_id)["allow_member_nicknames"]:
+        raise HTTPException(status_code=403, detail="Самостоятельная смена серверного имени отключена")
     if user.id == target_user_id and target.role == "owner":
         pass
     nickname = body.nickname.strip()
@@ -2828,8 +2918,8 @@ def list_server_events(community_id: int, db: Session = Depends(get_db), user: U
 @app.post("/api/servers/{community_id}/events")
 def create_server_event(community_id: int, body: ScheduledEventBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     membership = membership_for(db, community_id, user.id)
-    if membership.role not in ("owner", "admin", "moderator"):
-        raise HTTPException(status_code=403, detail="Создавать события могут модераторы")
+    if membership.role not in ("owner", "admin", "moderator") and not load_server_advanced_settings(db, community_id)["allow_member_events"]:
+        raise HTTPException(status_code=403, detail="Создание событий участниками отключено настройками сервера")
     starts_at = body.starts_at
     if starts_at.tzinfo is None:
         starts_at = starts_at.replace(tzinfo=timezone.utc)
@@ -3106,6 +3196,7 @@ def toggle_message_reaction(message_id: int, body: ReactionBody, db: Session = D
     channel = db.get(Channel, message.channel_id)
     require_channel_permission(db, channel, user.id, "view_channel")
     require_channel_permission(db, channel, user.id, "add_reactions", "У тебя нет права добавлять реакции")
+    require_server_member_feature(db, channel.community_id, user.id, "allow_member_reactions", "Реакции отключены настройками сервера")
     emoji = body.emoji.strip()
     if not emoji:
         raise HTTPException(status_code=400, detail="Укажи реакцию")
@@ -3131,6 +3222,8 @@ async def edit_channel_message(message_id: int, body: MessageBody, db: Session =
     membership = require_channel_permission(db, channel, user.id, "view_channel")
     if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Редактировать можно только свои сообщения")
+    if message.author_id == user.id and not is_server_staff(membership) and not load_server_advanced_settings(db, channel.community_id)["allow_member_message_editing"]:
+        raise HTTPException(status_code=403, detail="Редактирование сообщений отключено настройками сервера")
     message.content = body.content.strip()
     if not message.content:
         raise HTTPException(status_code=400, detail="Сообщение не может быть пустым")
@@ -3154,6 +3247,8 @@ async def delete_channel_message(message_id: int, db: Session = Depends(get_db),
     membership = require_channel_permission(db, channel, user.id, "view_channel")
     if message.author_id != user.id and not channel_permission_allowed(db, channel, membership, user.id, "manage_messages"):
         raise HTTPException(status_code=403, detail="Удалять можно только свои сообщения")
+    if message.author_id == user.id and not is_server_staff(membership) and not load_server_advanced_settings(db, channel.community_id)["allow_member_message_deleting"]:
+        raise HTTPException(status_code=403, detail="Удаление своих сообщений отключено настройками сервера")
     message_id_value, channel_id_value = message.id, message.channel_id
     db.delete(message)
     db.commit()
