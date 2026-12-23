@@ -412,7 +412,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 <script>
 const API = location.origin;
 let token = localStorage.getItem("discored_token") || "";
-let me = null, servers = [], currentServer = null, currentChannel = null, socket = null;
+let me = null, servers = [], currentServer = null, currentChannel = null, socket = null, dmSocket = null;
 let voiceLocalStream=null,voiceCameraStream=null,voiceScreenStream=null,voicePeers=new Map(),voicePeerNames=new Map(),voiceActive=false,voiceMuted=false;
 const customAssetObjectUrls=new Map();
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
@@ -767,6 +767,7 @@ function stopVoiceMedia(){
  voiceMuted=false;
 }
 function closeSocket(){
+ closeDMSocket();
  if(socket){
   if(voiceActive&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"voice_leave"}));}catch(error){}}
   socket.onclose=null;socket.close();socket=null;
@@ -956,6 +957,32 @@ function connectSocket(channelId){
  socket=new WebSocket(proto+"//"+location.host+"/ws/channels/"+channelId+"?token="+encodeURIComponent(token));
  socket.onmessage=e=>{try{const packet=JSON.parse(e.data);if(packet.type==="message")addMessage(packet.message);if(packet.type==="message_deleted"){document.querySelector('[data-message="'+packet.message_id+'"]')?.remove();messagesSeen.delete(packet.message_id);}if(packet.type==="message_edited"){const node=document.querySelector('[data-message="'+packet.message.id+'"] .msg-text');if(node){node.innerHTML=renderMessageContent(packet.message.content);bindMessageSpoilers(node);}}if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.typingHideTimer);window.typingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}}catch(error){}};
  socket.onclose=()=>{};
+}
+function closeDMSocket(){
+ if(dmSocket){dmSocket.onclose=null;dmSocket.close();dmSocket=null;}
+ clearTimeout(window.dmTypingHideTimer);
+}
+function connectDMSocket(otherId){
+ closeDMSocket();
+ if(!token)return;
+ const proto=location.protocol==="https:"?"wss:":"ws:";
+ dmSocket=new WebSocket(proto+"//"+location.host+"/ws/dms/"+otherId+"?token="+encodeURIComponent(token));
+ dmSocket.onmessage=event=>{
+  try{
+   const packet=JSON.parse(event.data);
+   if(currentDm?.id!==otherId)return;
+   if(packet.type==="dm_message"&&packet.message){
+    const box=$("messages"),atBottom=box?box.scrollHeight-box.scrollTop-box.clientHeight<120:true;
+    addDMMessage(packet.message);
+    if(atBottom)scrollMessages();
+   }
+   if(packet.type==="typing"&&packet.user_id!==me?.id){
+    const indicator=$("typingIndicator");
+    if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.dmTypingHideTimer);window.dmTypingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}
+   }
+  }catch(error){}
+ };
+ dmSocket.onclose=()=>{};
 }
 async function fetchAttachmentBlob(item){
  const response=await fetch(API+item.url,{headers:{Authorization:"Bearer "+token}});
@@ -2448,13 +2475,19 @@ async function openDM(id){
   $("sideTitle").textContent="Личные сообщения";$("sideActions").style.display="block";
   $("headIcon").innerHTML=svgIcon("chat",19);$("headTitle").textContent=target.display_name;
   $("inviteButton").classList.add("hidden");$("membersButton").classList.add("hidden");$("membersPanel").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent="";
-  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
+  $("chatColumn").innerHTML='<div class="messages" id="messages"></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><input id="dmFileInput" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain" hidden><button class="file-btn" id="dmAttachButton" type="button" title="Прикрепить файлы">'+svgIcon("plus",20)+'</button><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение для '+esc(target.display_name)+'"></textarea><button class="file-btn" id="dmEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
   $("messageForm").onsubmit=sendDM;
   $("dmAttachButton").onclick=()=>$("dmFileInput").click();
   $("dmEmojiButton").onclick=()=>openEmojiPicker("messageInput");
   $("dmFileInput").onchange=uploadAndSendDMAttachments;$("messageInput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendDM(e);}};
+  let lastDmTypingAt=0;
+  $("messageInput").oninput=()=>{
+   const now=Date.now();
+   if(dmSocket&&dmSocket.readyState===WebSocket.OPEN&&now-lastDmTypingAt>1800){dmSocket.send(JSON.stringify({type:"typing"}));lastDmTypingAt=now;}
+  };
   const items=await api("/api/dms/"+id);items.forEach(addDMMessage);scrollMessages();
-  window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch(error){}},3000);
+  connectDMSocket(id);
+  window.dmPollTimer=setInterval(async()=>{if(!currentDm||currentDm.id!==id)return;try{const newer=await api("/api/dms/"+id);newer.forEach(addDMMessage);}catch(error){}},10000);
  }catch(e){toast(e.message,true);}
 }
 function addDMMessage(item){
