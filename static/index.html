@@ -566,15 +566,24 @@ function setAvatar(el, person){
   const img=document.createElement("img");img.alt="Аватар";img.src=url;el.replaceChildren(img);
  }
 }
+async function loadDMGroups(){
+ dmGroups=await api("/api/dm-groups");
+ renderDMList();
+ return dmGroups;
+}
 function renderDMList(){
  if(me){
   const cleaned=dmContacts.filter(person=>Number(person.id)!==Number(me.id));
   if(cleaned.length!==dmContacts.length){dmContacts=cleaned;localStorage.setItem("discored_dms",JSON.stringify(dmContacts));}
  }
- $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+dmContacts.length+'</span>';
- $("sideList").innerHTML=dmContacts.map(u=>'<button class="channel-row dm-row" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("")||'<div class="members-empty">Здесь появятся твои личные чаты.</div>';
+ const directRows=dmContacts.map(u=>'<button class="channel-row dm-row '+(currentDm?.id===u.id?"active":"")+'" data-dm="'+u.id+'"><span class="avatar dm-avatar" data-dm-avatar="'+u.id+'">'+esc(initial(u.display_name))+'</span><span class="channel-name">'+esc(u.display_name)+'</span><span class="dm-presence"></span></button>').join("");
+ const groupRows=(dmGroups||[]).map(group=>'<button class="channel-row dm-group-row '+(currentDMGroup?.id===group.id?"active":"")+'" data-group-dm="'+group.id+'"><span class="dm-group-mark">👥</span><span class="channel-name">'+esc(group.name)+'</span>'+(group.unread?'<span class="dm-group-unread" title="Непрочитанные сообщения"></span>':'')+'</button>').join("");
+ const total=dmContacts.length+(dmGroups||[]).length;
+ $("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ЛИЧНЫЕ СООБЩЕНИЯ</span><span class="dm-count">'+total+'</span>';
+ $("sideList").innerHTML=(directRows||groupRows?directRows+(groupRows?'<div class="dm-group-section">ГРУППОВЫЕ ЧАТЫ</div>'+groupRows:""):'<div class="members-empty">Здесь появятся твои личные чаты.</div>');
  dmContacts.forEach(person=>{const el=$("sideList").querySelector('[data-dm-avatar="'+person.id+'"]');if(el)setAvatar(el,person);});
  $("sideList").querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>openDM(Number(b.dataset.dm)));
+ $("sideList").querySelectorAll("[data-group-dm]").forEach(b=>b.onclick=()=>openDMGroup(Number(b.dataset.groupDm)));
 }
 async function loadServers(){
  servers=await api("/api/servers");
@@ -2485,6 +2494,125 @@ async function runFriendsSearch(){
   bindProfileLinks(results);
   results.querySelectorAll("[data-add-friend]").forEach(b=>b.onclick=async()=>{try{const r=await api("/api/friends/"+b.dataset.addFriend+"/request",{method:"POST"});b.textContent=r.status==="accepted"?"✓":"…";b.disabled=true;toast(r.status==="accepted"?"Теперь вы друзья":"Заявка отправлена");}catch(e){toast(e.message,true);}});
  }catch(e){results.textContent=e.message;toast(e.message,true);}
+}
+
+async function createDMGroupPrompt(){
+ try{
+  const result=await api("/api/friends"),friends=result.friends||[];
+  if(friends.length<2){toast("Для группового чата нужно минимум два друга",true);return;}
+  showModal("Создать групповой чат",'<p class="muted">Выбери от двух до девяти друзей. Ты будешь добавлен автоматически.</p><div class="settings-field"><label>Название группы</label><input id="newDMGroupName" maxlength="80" placeholder="Например, Наша компания"></div><input id="dmGroupFriendSearch" class="tools-center-search" type="search" placeholder="Найти друга…" autocomplete="off"><div class="group-info-members" id="dmGroupFriendList">'+friends.map(person=>'<label class="group-info-member"><input type="checkbox" value="'+person.id+'" data-group-friend><span class="avatar">'+esc(initial(person.display_name))+'</span><span><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></span></label>').join("")+'</div><div class="settings-save-row"><span class="muted" id="dmGroupSelectedCount">Выбрано: 0 / 9</span><button class="primary" id="createDMGroupSubmit" disabled>Создать группу</button></div>',true);
+  const search=$("dmGroupFriendSearch"),list=$("dmGroupFriendList"),submit=$("createDMGroupSubmit"),count=$("dmGroupSelectedCount");
+  const refresh=()=>{
+   const selected=[...list.querySelectorAll("[data-group-friend]:checked")];
+   count.textContent="Выбрано: "+selected.length+" / 9";
+   submit.disabled=selected.length<2||selected.length>9;
+   list.querySelectorAll("[data-group-friend]").forEach(box=>{box.disabled=selected.length>=9&&!box.checked;});
+  };
+  list.querySelectorAll("[data-group-friend]").forEach(box=>box.addEventListener("change",refresh));
+  search.oninput=()=>{
+   const q=search.value.trim().toLocaleLowerCase();
+   list.querySelectorAll(".group-info-member").forEach(row=>row.classList.toggle("hidden",!!q&&!row.textContent.toLocaleLowerCase().includes(q)));
+  };
+  submit.onclick=async()=>{
+   const user_ids=[...list.querySelectorAll("[data-group-friend]:checked")].map(box=>Number(box.value));
+   if(user_ids.length<2||user_ids.length>9)return;
+   submit.disabled=true;
+   try{
+    const group=await api("/api/dm-groups",{method:"POST",body:JSON.stringify({name:$("newDMGroupName").value.trim()||"Новая группа",user_ids})});
+    closeModal();await loadDMGroups();await openDMGroup(group.id);toast("Групповой чат создан");
+   }catch(error){toast(error.message,true);submit.disabled=false;}
+  };
+  refresh();
+ }catch(error){toast(error.message,true);}
+}
+function addDMGroupMessage(item){
+ const box=$("messages");
+ if(!box||!item||box.querySelector('[data-group-message="'+item.id+'"]'))return;
+ const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+ const el=document.createElement("article");el.className="msg";el.dataset.groupMessage=item.id;
+ el.innerHTML='<div class="avatar">'+esc(initial(item.sender?.display_name))+'</div><div class="msg-body"><div class="group-message-meta"><b><button class="link member-profile-link" data-profile-user="'+item.sender?.id+'">'+esc(item.sender?.display_name||"Участник")+'</button></b> <time>'+formatTime(item.created_at)+'</time></div><div class="msg-text">'+renderMessageContent(item.content)+'</div></div>';
+ box.appendChild(el);bindMessageSpoilers(el);loadCustomAssetImages(el);bindProfileLinks(el);
+ if(atBottom)scrollMessages();
+}
+async function sendDMGroup(event){
+ event?.preventDefault();
+ if(!currentDMGroup)return;
+ const input=$("messageInput"),content=input.value.trim();if(!content)return;
+ try{
+  const item=await api("/api/dm-groups/"+currentDMGroup.id+"/messages",{method:"POST",body:JSON.stringify({content})});
+  input.value="";input.style.height="auto";addDMGroupMessage(item);scrollMessages();
+  const index=dmGroups.findIndex(group=>group.id===currentDMGroup.id);
+  if(index>=0){dmGroups[index].last_message=item;dmGroups[index].unread=false;renderDMList();}
+ }catch(error){toast(error.message,true);}
+}
+function connectDMGroupSocket(groupId){
+ closeDMSocket();
+ const proto=location.protocol==="https:"?"wss:":"ws:";
+ dmGroupSocket=new WebSocket(proto+"//"+location.host+"/ws/dm-groups/"+groupId+"?token="+encodeURIComponent(token));
+ dmGroupSocket.onmessage=event=>{
+  try{
+   const packet=JSON.parse(event.data);
+   if(currentDMGroup?.id!==groupId)return;
+   if(packet.type==="dm_group_message"&&packet.message){addDMGroupMessage(packet.message);const index=dmGroups.findIndex(group=>group.id===groupId);if(index>=0){dmGroups[index].last_message=packet.message;dmGroups[index].unread=packet.message.sender?.id!==me?.id;renderDMList();}}
+   if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.dmGroupTypingHideTimer);window.dmGroupTypingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}
+  }catch(error){}
+ };
+ dmGroupSocket.onclose=()=>{};
+}
+async function openDMGroup(groupId){
+ try{
+  closeSocket();if(window.dmPollTimer){clearInterval(window.dmPollTimer);window.dmPollTimer=null;}
+  const group=await api("/api/dm-groups/"+groupId);
+  currentDMGroup=group;currentDm=null;currentServer=null;currentChannel=null;
+  $("homeButton").classList.add("active");$("friendsButton").classList.remove("active");$("savedMessagesButton").classList.remove("active");
+  $("dmHome").classList.add("active");$("sideTitle").textContent="Личные сообщения";$("channelLabel").innerHTML='<span>ГРУППОВЫЕ ЧАТЫ</span>';
+  $("serverMenuButton").classList.add("hidden");$("settingsButton").classList.add("hidden");$("sideTitleButton").onclick=findUsers;
+  $("sideActions").style.display="block";$("membersPanel").classList.add("hidden");$("membersPanel").classList.remove("friends-active-panel");
+  $("headIcon").innerHTML=svgIcon("users",19);$("headTitle").textContent=group.name;
+  $("membersButton").classList.remove("hidden");$("membersButton").innerHTML=svgIcon("users",18);$("membersButton").title="Участники и настройки группы";$("membersButton").onclick=openDMGroupInfo;
+  $("inviteButton").classList.add("hidden");$("eventsButton").classList.add("hidden");$("pinnedMessagesButton").classList.add("hidden");$("createPollButton").classList.add("hidden");$("channelSettingsButton").classList.add("hidden");$("channelTopic").textContent=group.member_count+" участника";
+  $("chatColumn").innerHTML='<div class="messages" id="messages"><div class="system-note">Загружаем сообщения…</div></div><div class="typing-indicator" id="typingIndicator"></div><div class="composer-wrap"><form class="composer" id="messageForm"><textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение в '+esc(group.name)+'"></textarea><button class="file-btn" id="groupEmojiButton" type="button" title="Выбрать эмодзи">'+svgIcon("smile",19)+'</button><button class="send-btn" type="submit">➤</button></form></div>';
+  $("messageForm").onsubmit=sendDMGroup;$("groupEmojiButton").onclick=()=>openEmojiPicker("messageInput");
+  $("messageInput").onkeydown=event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendDMGroup(event);}};
+  let lastTypingAt=0;$("messageInput").oninput=()=>{const now=Date.now();if(dmGroupSocket&&dmGroupSocket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){dmGroupSocket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;}};
+  const messages=await api("/api/dm-groups/"+groupId+"/messages");$("messages").innerHTML="";messages.forEach(addDMGroupMessage);scrollMessages();
+  await api("/api/dm-groups/"+groupId+"/read",{method:"POST"});
+  connectDMGroupSocket(groupId);
+  window.dmPollTimer=setInterval(async()=>{if(currentDMGroup?.id!==groupId)return;try{const newer=await api("/api/dm-groups/"+groupId+"/messages");newer.forEach(addDMGroupMessage);}catch(error){}},12000);
+  renderDMList();setTimeout(()=>$("messageInput")?.focus(),40);
+ }catch(error){toast(error.message,true);}
+}
+async function openDMGroupInfo(){
+ if(!currentDMGroup)return;
+ try{
+  const group=await api("/api/dm-groups/"+currentDMGroup.id),isOwner=group.owner_id===me.id;
+  const memberRows=group.members.map(person=>'<div class="group-info-member"><span class="avatar">'+esc(initial(person.display_name))+'</span><div class="grow"><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></div><small>'+(person.id===group.owner_id?"Создатель":"Участник")+'</small></div>').join("");
+  showModal("Участники · "+group.name,'<div class="settings-card"><b>'+group.member_count+' / 10 участников</b><div class="group-info-members">'+memberRows+'</div></div>'+(isOwner?'<div class="settings-field"><label>Название группы</label><div class="settings-inline"><input id="editDMGroupName" maxlength="80" value="'+esc(group.name)+'"><button class="secondary" id="saveDMGroupName">Сохранить</button></div></div><div class="settings-field"><label>Добавить друга по имени пользователя</label><div class="settings-inline"><input id="addDMGroupSearch" placeholder="username"><button class="secondary" id="searchDMGroupUser">Найти</button></div><div id="addDMGroupResults"></div></div>':"")+'<div class="settings-save-row"><button class="secondary danger" id="leaveDMGroup">Покинуть группу</button><button class="secondary" id="closeDMGroupInfo">Закрыть</button></div>',true);
+  $("closeDMGroupInfo").onclick=closeModal;
+  $("leaveDMGroup").onclick=async()=>{
+   if(!await confirmAction("Покинуть групповой чат?","После выхода группа исчезнет из твоего списка личных сообщений.","Покинуть"))return;
+   try{await api("/api/dm-groups/"+group.id+"/members/me",{method:"DELETE"});closeModal();await loadDMGroups();showWelcome();toast("Ты покинул группу");}
+   catch(error){toast(error.message,true);}
+  };
+  if(isOwner){
+   $("saveDMGroupName").onclick=async()=>{
+    try{const updated=await api("/api/dm-groups/"+group.id,{method:"PATCH",body:JSON.stringify({name:$("editDMGroupName").value.trim()})});currentDMGroup=updated;await loadDMGroups();$("headTitle").textContent=updated.name;closeModal();toast("Название группы изменено");}
+    catch(error){toast(error.message,true);}
+   };
+   $("searchDMGroupUser").onclick=async()=>{
+    const query=$("addDMGroupSearch").value.trim();if(query.length<2){toast("Введи минимум два символа",true);return;}
+    try{
+     const people=await api("/api/users?q="+encodeURIComponent(query));
+     const root=$("addDMGroupResults");
+     root.innerHTML=people.map(person=>'<div class="group-info-member"><div class="grow"><b>'+esc(person.display_name)+'</b><small>@'+esc(person.username)+'</small></div><button class="secondary" data-add-group-user="'+person.id+'">Добавить</button></div>').join("")||'<p class="muted">Пользователи не найдены.</p>';
+     root.querySelectorAll("[data-add-group-user]").forEach(button=>button.onclick=async()=>{
+      try{await api("/api/dm-groups/"+group.id+"/members",{method:"POST",body:JSON.stringify({user_id:Number(button.dataset.addGroupUser)})});await loadDMGroups();await openDMGroupInfo();toast("Участник добавлен");}
+      catch(error){toast(error.message,true);}
+     });
+    }catch(error){toast(error.message,true);}
+   };
+  }
+ }catch(error){toast(error.message,true);}
 }
 
 function addDMContact(user){
