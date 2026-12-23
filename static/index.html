@@ -1087,6 +1087,10 @@ body.shop-open{overflow:hidden}
 .webhook-mini-badge{display:inline-flex;align-items:center;margin-left:6px;padding:2px 5px;border-radius:4px;background:#5865f2;color:#fff;font-size:9px;font-weight:900;letter-spacing:.35px;vertical-align:2px}
 .discovery-browser{display:flex;flex-direction:column;gap:14px}.discovery-controls{display:grid;grid-template-columns:1fr 220px;gap:10px}.discovery-controls input,.discovery-controls select{width:100%;min-width:0;background:#171820;color:#fff;border:1px solid #444651;border-radius:9px;padding:12px}.discovery-results{display:grid;gap:10px;max-height:min(62vh,650px);overflow:auto;padding-right:3px}.discovery-card{display:flex;align-items:flex-start;gap:13px;padding:15px;background:#292a33;border:1px solid #3b3d49;border-radius:12px}.discovery-mark{width:48px;height:48px;flex:none;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#7784ff,#4f5bd5);font-weight:900;font-size:18px}.discovery-copy{min-width:0;flex:1}.discovery-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.discovery-title-row b{font-size:15px}.discovery-title-row>span{padding:3px 7px;border-radius:5px;background:#ffffff12;color:#b9bdca;font-size:11px}.discovery-copy p{margin:7px 0;color:#c1c2cc;line-height:1.45;overflow-wrap:anywhere}.discovery-meta{display:flex;gap:9px;flex-wrap:wrap;color:#a6a8b5;font-size:11px}.discovery-action{align-self:center;flex:none}.discovery-action button{white-space:nowrap}
 @media(max-width:620px){.discovery-controls{grid-template-columns:1fr}.discovery-card{gap:9px;padding:11px;flex-wrap:wrap}.discovery-mark{width:40px;height:40px;border-radius:13px}.discovery-action{width:100%;display:flex;justify-content:flex-end}.discovery-action button{padding:8px 13px}}
+
+.insights-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}.insights-metric{min-width:0;padding:16px;background:#292a33;border:1px solid #3b3d49;border-radius:10px;display:flex;flex-direction:column;gap:8px}.insights-metric small{color:#aaaebb;font-size:12px}.insights-metric strong{font-size:25px;line-height:1.1;overflow-wrap:anywhere}.insights-chart-card{margin-bottom:14px}.insights-chart-total{font-weight:850;font-size:18px}.insights-bars{height:190px;display:flex;align-items:flex-end;justify-content:space-around;gap:12px;padding:18px 6px 0}.insights-day{height:100%;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px}.insights-bar-value{min-height:14px;color:#b9bbca;font-size:10px}.insights-bar-track{width:min(100%,36px);height:132px;display:flex;align-items:flex-end;overflow:hidden;border-radius:6px;background:#1a1b22}.insights-bar{width:100%;min-height:4px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#8a94ff,#5968dd)}.insights-day-label{color:#a6a8b5;font-size:11px;text-transform:capitalize}.insights-channel-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #ffffff0d}.insights-channel-row:last-child{border-bottom:0}.insights-channel-rank{width:24px;height:24px;flex:none;border-radius:8px;background:#ffffff0d;display:grid;place-items:center;color:#b9bbca;font-size:11px}.insights-channel-row b{flex:1;min-width:0;overflow-wrap:anywhere}.insights-channel-row>span:last-child{color:#aeb0bd;font-size:12px;white-space:nowrap}.insights-updated{margin-top:12px;font-size:11px}
+@media(max-width:900px){.insights-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:580px){.insights-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.insights-metric{padding:12px}.insights-metric strong{font-size:21px}.insights-bars{gap:5px;padding-left:0;padding-right:0}.insights-bar-track{width:24px;height:112px}.insights-channel-row{gap:7px}.insights-channel-row>span:last-child{font-size:10px}}
 </style>
 </head>
 <body>
@@ -2563,7 +2567,10 @@ function renderServerSettingsTab(tab){
   {title:"МОДЕРАЦИЯ",items:[["safety","🛡  Безопасность"],["audit","☷  Журнал модерации"]]},
   {title:"ПРИЛОЖЕНИЯ",items:[["integrations","▧  Интеграции"],["emojis","☺  Эмодзи"],["stickers","▣  Стикеры"],["community","◇  Сообщество"]]}
  ];
- if(["owner","admin"].includes(actor))groups[1].items.push(["bans","⊘  Бан-лист"]);
+ if(["owner","admin"].includes(actor)){
+  groups[1].items.push(["bans","⊘  Бан-лист"]);
+  groups.push({title:"АНАЛИТИКА",items:[["insights","▤  Статистика сервера"]]});
+ }
  const canSeeAudit=["owner","admin","moderator"].includes(actor);
  if(!canSeeAudit)groups[1].items=groups[1].items.filter(item=>item[0]!=="audit");
  if(actor==="owner")groups.push({title:"УПРАВЛЕНИЕ",items:[["danger","Удалить сервер"]]});
@@ -2589,6 +2596,8 @@ function renderServerSettingsTab(tab){
   body='<h2>Бан-лист</h2><p class="muted">Пользователи, которым запрещён доступ к этому серверу. Снять блокировку можно здесь.</p><div id="serverBansList"><div class="settings-card muted">Загрузка списка блокировок…</div></div>';
  }else if(tab==="audit"){
   body='<h2>Журнал модерации</h2><p class="muted">Последние действия модераторов: предупреждения, тайм-ауты, исключения, блокировки и снятие блокировок. Это не полный журнал всех изменений сервера.</p><div id="serverAuditList"><div class="settings-card muted">Загрузка журнала…</div></div>';
+ }else if(tab==="insights"){
+  body='<h2>Статистика сервера</h2><p class="muted">Активность сообщества за последние семь дней. Данные строятся по сообщениям и участникам этого сервера.</p><div id="serverInsightsDashboard"><div class="settings-card muted">Загружаем статистику…</div></div>';
  }else if(tab==="integrations"){
   const canManageWebhooks=["owner","admin"].includes(actor);
   const webhookChannels=(currentServer?.channels||[]).filter(ch=>ch.type==="text");
@@ -2777,6 +2786,29 @@ function renderServerSettingsTab(tab){
     toast("Настройки Onboarding сохранены");await openServerSettings("community");
    }catch(error){toast(error.message,true);button.disabled=false;}
   };
+ }else if(tab==="insights"){
+  (async()=>{
+   const root=$("serverInsightsDashboard");if(!root)return;
+   try{
+    const stats=await api("/api/servers/"+data.id+"/insights");
+    if(!root.isConnected)return;
+    const metrics=[
+     ["Участники",stats.members],
+     ["Новые за 7 дней",stats.new_members_7d],
+     ["Сообщений за 24 часа",stats.messages_24h],
+     ["Сообщений за 7 дней",stats.messages_7d],
+     ["Активные авторы",stats.active_users_7d]
+    ];
+    const maxDaily=Math.max(1,...(stats.daily_messages||[]).map(day=>Number(day.count||0)));
+    const bars=(stats.daily_messages||[]).map(day=>{
+     const height=Math.max(4,Math.round(Number(day.count||0)/maxDaily*100));
+     const date=new Date(day.date+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"});
+     return '<div class="insights-day"><div class="insights-bar-value">'+Number(day.count||0).toLocaleString("ru-RU")+'</div><div class="insights-bar-track"><div class="insights-bar" style="height:'+height+'%"></div></div><div class="insights-day-label">'+esc(date)+'</div></div>';
+    }).join("");
+    const channels=(stats.top_channels||[]).map((channel,index)=>'<div class="insights-channel-row"><span class="insights-channel-rank">'+(index+1)+'</span><b># '+esc(channel.name)+'</b><span>'+Number(channel.messages_7d||0).toLocaleString("ru-RU")+' сообщений</span></div>').join("");
+    root.innerHTML='<div class="insights-metrics">'+metrics.map(([label,value])=>'<article class="insights-metric"><small>'+esc(label)+'</small><strong>'+Number(value||0).toLocaleString("ru-RU")+'</strong></article>').join("")+'</div><div class="settings-card insights-chart-card"><div class="settings-card-head"><div><h3>Сообщения по дням</h3><small class="muted">Последние 7 календарных дней</small></div><span class="insights-chart-total">'+Number(stats.messages_7d||0).toLocaleString("ru-RU")+'</span></div><div class="insights-bars">'+(bars||'<p class="muted">Недостаточно данных</p>')+'</div></div><div class="settings-card"><div class="settings-card-head"><h3>Самые активные каналы</h3><small class="muted">За 7 дней</small></div>'+(channels||'<p class="muted">В каналах пока нет сообщений.</p>')+'</div><p class="muted insights-updated">Обновлено: '+new Date(stats.as_of).toLocaleString("ru-RU")+'. Статистика не включает личные сообщения.</p>';
+   }catch(error){if(root.isConnected)root.innerHTML='<div class="settings-card muted">'+esc(error.message)+'</div>';}
+  })();
  }else if(tab==="integrations"){
   const list=$("serverWebhookList");
   const canManageWebhooks=["owner","admin"].includes(actor);
