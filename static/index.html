@@ -2829,7 +2829,7 @@ function connectDMGroupSocket(groupId){
   try{
    const packet=JSON.parse(event.data);
    if(currentDMGroup?.id!==groupId)return;
-   if(packet.type==="dm_group_message"&&packet.message){addDMGroupMessage(packet.message);const index=dmGroups.findIndex(group=>group.id===groupId);if(index>=0){dmGroups[index].last_message=packet.message;dmGroups[index].unread=packet.message.sender?.id!==me?.id;renderDMList();}}
+   if(packet.type==="dm_group_message"&&packet.message){addDMGroupMessage(packet.message);const index=dmGroups.findIndex(group=>group.id===groupId);if(index>=0){dmGroups[index].last_message=packet.message;dmGroups[index].unread=false;renderDMList();}}
    if(packet.type==="typing"&&packet.user_id!==me?.id){const indicator=$("typingIndicator");if(indicator){indicator.textContent=packet.display_name+" печатает…";clearTimeout(window.dmGroupTypingHideTimer);window.dmGroupTypingHideTimer=setTimeout(()=>{if($("typingIndicator"))$("typingIndicator").textContent="";},1800);}}
   }catch(error){}
  };
@@ -2856,6 +2856,7 @@ async function openDMGroup(groupId){
   $("messages").innerHTML="";messages.forEach(addDMGroupMessage);scrollMessages();
   await api("/api/dm-groups/"+groupId+"/read",{method:"POST"});
   if(currentDMGroup?.id!==groupId)return;
+  const readIndex=dmGroups.findIndex(item=>item.id===groupId);if(readIndex>=0)dmGroups[readIndex].unread=false;
   connectDMGroupSocket(groupId);
   window.dmPollTimer=setInterval(async()=>{if(currentDMGroup?.id!==groupId)return;try{const newer=await api("/api/dm-groups/"+groupId+"/messages");newer.forEach(addDMGroupMessage);}catch(error){}},12000);
   renderDMList();setTimeout(()=>$("messageInput")?.focus(),40);
@@ -3048,7 +3049,7 @@ $("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
- if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
+ if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="k"){event.preventDefault();openQuickSwitcher();}
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="p"){event.preventDefault();openToolsCenter();}
