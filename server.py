@@ -1309,6 +1309,9 @@ def delete_server(community_id: int, db: Session = Depends(get_db), user: User =
     db.query(ServerBan).filter(ServerBan.community_id == community_id).delete(synchronize_session=False)
     db.query(ServerNickname).filter(ServerNickname.community_id == community_id).delete(synchronize_session=False)
     db.query(Membership).filter(Membership.community_id == community_id).delete(synchronize_session=False)
+    advanced_settings = db.get(CommunityAdvancedSettings, community_id)
+    if advanced_settings:
+        db.delete(advanced_settings)
     server_settings = db.get(CommunitySettings, community_id)
     if server_settings:
         server_image_ids = [value for value in (server_settings.icon_attachment_id, server_settings.banner_attachment_id) if value]
