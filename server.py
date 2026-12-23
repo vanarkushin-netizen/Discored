@@ -132,6 +132,31 @@ class DirectMessage(Base):
     read: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class DMGroup(Base):
+    __tablename__ = "discored_dm_groups"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), default="Новая группа")
+    owner_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class DMGroupMember(Base):
+    __tablename__ = "discored_dm_group_members"
+    group_id: Mapped[int] = mapped_column(ForeignKey("discored_dm_groups.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    last_read_message_id: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class DMGroupMessage(Base):
+    __tablename__ = "discored_dm_group_messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("discored_dm_groups.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
+
 class FriendRequest(Base):
     __tablename__ = "discored_friend_requests"
     __table_args__ = (UniqueConstraint("sender_id", "recipient_id", name="uq_discored_friend_pair"),)
@@ -496,6 +521,8 @@ channel_socket_users: dict[WebSocket, int] = {}
 voice_room_users: dict[int, set[int]] = {}
 dm_sockets: dict[tuple[int, int], set[WebSocket]] = {}
 dm_socket_users: dict[WebSocket, int] = {}
+dm_group_sockets: dict[int, set[WebSocket]] = {}
+dm_group_socket_users: dict[WebSocket, int] = {}
 
 
 def get_db():
@@ -663,6 +690,64 @@ def dm_payload(message: DirectMessage, user: User, db: Optional[Session] = None)
         "id": message.id, "content": message.content, "created_at": message.created_at.isoformat(),
         "sender": user_payload(user), "read": message.read, "attachments": attachments,
     }
+
+
+def require_dm_group_member(db: Session, group_id: int, user_id: int) -> DMGroupMember:
+    member = db.get(DMGroupMember, (group_id, user_id))
+    if not member:
+        raise HTTPException(status_code=404, detail="Групповой чат не найден")
+    return member
+
+
+def dm_group_message_payload(message: DMGroupMessage, sender: User) -> dict:
+    return {
+        "id": message.id,
+        "group_id": message.group_id,
+        "content": message.content,
+        "created_at": message.created_at.isoformat(),
+        "sender": user_payload(sender),
+    }
+
+
+def dm_group_payload(db: Session, group: DMGroup, viewer_id: int) -> dict:
+    member_rows = db.execute(
+        select(DMGroupMember, User)
+        .join(User, User.id == DMGroupMember.user_id)
+        .where(DMGroupMember.group_id == group.id)
+        .order_by(DMGroupMember.joined_at, User.id)
+    ).all()
+    members = [user_payload(person) for _, person in member_rows]
+    last_message = db.scalar(
+        select(DMGroupMessage)
+        .where(DMGroupMessage.group_id == group.id)
+        .order_by(desc(DMGroupMessage.id))
+        .limit(1)
+    )
+    viewer_member = db.get(DMGroupMember, (group.id, viewer_id))
+    return {
+        "id": group.id,
+        "name": group.name,
+        "owner_id": group.owner_id,
+        "created_at": group.created_at.isoformat(),
+        "members": members,
+        "member_count": len(members),
+        "last_message": (
+            dm_group_message_payload(last_message, db.get(User, last_message.sender_id))
+            if last_message and db.get(User, last_message.sender_id) else None
+        ),
+        "unread": bool(last_message and viewer_member and last_message.id > viewer_member.last_read_message_id and last_message.sender_id != viewer_id),
+    }
+
+
+async def broadcast_dm_group_message(group_id: int, payload: dict) -> None:
+    clients = dm_group_sockets.get(group_id, set())
+    packet = {"type": "dm_group_message", "message": payload}
+    for client in list(clients):
+        try:
+            await client.send_json(packet)
+        except Exception:
+            clients.discard(client)
+            dm_group_socket_users.pop(client, None)
 
 
 def membership_for(db: Session, community_id: int, user_id: int) -> Membership:
@@ -900,6 +985,23 @@ class ChannelBody(BaseModel):
 class MessageBody(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     attachment_ids: list[int] = Field(default_factory=list, max_length=5)
+
+
+class DMGroupCreateBody(BaseModel):
+    name: str = Field(default="Новая группа", min_length=1, max_length=80)
+    user_ids: list[int] = Field(min_length=2, max_length=9)
+
+
+class DMGroupMemberBody(BaseModel):
+    user_id: int
+
+
+class DMGroupNameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class DMGroupMessageBody(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
 
 
 class ProfileBody(BaseModel):
@@ -2647,6 +2749,146 @@ async def upload_dm_attachment(other_user_id: int, file: UploadFile = File(...),
     return attachment_payload(item)
 
 
+@app.get("/api/dm-groups")
+def list_dm_groups(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.scalars(
+        select(DMGroup)
+        .join(DMGroupMember, DMGroupMember.group_id == DMGroup.id)
+        .where(DMGroupMember.user_id == user.id)
+        .order_by(desc(DMGroup.created_at))
+    ).all()
+    return [dm_group_payload(db, group, user.id) for group in rows]
+
+
+@app.post("/api/dm-groups")
+def create_dm_group(body: DMGroupCreateBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    participant_ids = list(dict.fromkeys(body.user_ids))
+    if len(participant_ids) < 2:
+        raise HTTPException(status_code=400, detail="Выбери минимум двух друзей")
+    if user.id in participant_ids:
+        raise HTTPException(status_code=400, detail="Твой аккаунт добавляется автоматически")
+    people = db.scalars(select(User).where(User.id.in_(participant_ids))).all()
+    if len(people) != len(participant_ids):
+        raise HTTPException(status_code=404, detail="Один из пользователей не найден")
+    for person in people:
+        if not can_send_direct_message(db, user.id, person.id):
+            raise HTTPException(status_code=403, detail=f"Настройки приватности пользователя @{person.username} не позволяют добавить его в группу")
+    group = DMGroup(name=body.name.strip() or "Новая группа", owner_id=user.id)
+    db.add(group)
+    db.flush()
+    db.add(DMGroupMember(group_id=group.id, user_id=user.id))
+    for person in people:
+        db.add(DMGroupMember(group_id=group.id, user_id=person.id))
+        notify_user(db, person.id, "group_dm", "Тебя добавили в групповой чат", group.name, f"/?group_dm={group.id}")
+    db.commit()
+    db.refresh(group)
+    return dm_group_payload(db, group, user.id)
+
+
+@app.get("/api/dm-groups/{group_id}")
+def get_dm_group(group_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_dm_group_member(db, group_id, user.id)
+    group = db.get(DMGroup, group_id)
+    return dm_group_payload(db, group, user.id)
+
+
+@app.patch("/api/dm-groups/{group_id}")
+def rename_dm_group(group_id: int, body: DMGroupNameBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_dm_group_member(db, group_id, user.id)
+    group = db.get(DMGroup, group_id)
+    if group.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Название группы может менять её создатель")
+    group.name = body.name.strip()
+    db.commit()
+    return dm_group_payload(db, group, user.id)
+
+
+@app.post("/api/dm-groups/{group_id}/members")
+def add_dm_group_member(group_id: int, body: DMGroupMemberBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_dm_group_member(db, group_id, user.id)
+    group = db.get(DMGroup, group_id)
+    if group.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Добавлять участников может создатель группы")
+    if body.user_id == user.id:
+        raise HTTPException(status_code=400, detail="Ты уже состоишь в этой группе")
+    person = db.get(User, body.user_id)
+    if not person:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if db.get(DMGroupMember, (group_id, body.user_id)):
+        raise HTTPException(status_code=409, detail="Пользователь уже состоит в группе")
+    member_count = db.scalar(select(func.count()).select_from(DMGroupMember).where(DMGroupMember.group_id == group_id)) or 0
+    if member_count >= 10:
+        raise HTTPException(status_code=400, detail="В одной группе может быть не больше 10 участников")
+    existing_ids = db.scalars(select(DMGroupMember.user_id).where(DMGroupMember.group_id == group_id)).all()
+    if blocked_either_way(db, user.id, person.id) or any(blocked_either_way(db, member_id, person.id) for member_id in existing_ids):
+        raise HTTPException(status_code=403, detail="Нельзя добавить пользователя из-за действующей блокировки")
+    if not can_send_direct_message(db, user.id, person.id):
+        raise HTTPException(status_code=403, detail="Настройки приватности пользователя не разрешают добавление")
+    db.add(DMGroupMember(group_id=group_id, user_id=person.id))
+    notify_user(db, person.id, "group_dm", "Тебя добавили в групповой чат", group.name, f"/?group_dm={group.id}")
+    db.commit()
+    return dm_group_payload(db, group, user.id)
+
+
+@app.delete("/api/dm-groups/{group_id}/members/me")
+def leave_dm_group(group_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_dm_group_member(db, group_id, user.id)
+    group = db.get(DMGroup, group_id)
+    db.delete(db.get(DMGroupMember, (group_id, user.id)))
+    remaining = db.scalars(select(DMGroupMember).where(DMGroupMember.group_id == group_id).order_by(DMGroupMember.joined_at)).all()
+    if not remaining:
+        db.delete(group)
+    elif group.owner_id == user.id:
+        group.owner_id = remaining[0].user_id
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/dm-groups/{group_id}/messages")
+def get_dm_group_messages(group_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    member = require_dm_group_member(db, group_id, user.id)
+    rows = db.execute(
+        select(DMGroupMessage, User)
+        .join(User, User.id == DMGroupMessage.sender_id)
+        .where(DMGroupMessage.group_id == group_id)
+        .order_by(DMGroupMessage.id)
+        .limit(200)
+    ).all()
+    if rows:
+        member.last_read_message_id = max(member.last_read_message_id, rows[-1][0].id)
+        db.commit()
+    return [dm_group_message_payload(message, sender) for message, sender in rows]
+
+
+@app.post("/api/dm-groups/{group_id}/messages")
+async def send_dm_group_message(group_id: int, body: DMGroupMessageBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    require_dm_group_member(db, group_id, user.id)
+    group = db.get(DMGroup, group_id)
+    content = body.content.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Пустое сообщение")
+    message = DMGroupMessage(group_id=group_id, sender_id=user.id, content=content)
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+    payload = dm_group_message_payload(message, user)
+    member_ids = db.scalars(select(DMGroupMember.user_id).where(DMGroupMember.group_id == group_id, DMGroupMember.user_id != user.id)).all()
+    for member_id in member_ids:
+        notify_user(db, member_id, "group_dm_message", "Новое сообщение в группе", content[:160], f"/?group_dm={group_id}")
+    db.commit()
+    await broadcast_dm_group_message(group_id, payload)
+    return payload
+
+
+@app.post("/api/dm-groups/{group_id}/read")
+def read_dm_group(group_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    member = require_dm_group_member(db, group_id, user.id)
+    latest = db.scalar(select(DMGroupMessage.id).where(DMGroupMessage.group_id == group_id).order_by(desc(DMGroupMessage.id)).limit(1)) or 0
+    member.last_read_message_id = max(member.last_read_message_id, latest)
+    db.commit()
+    return {"ok": True}
+
+
 @app.get("/api/dms/{other_user_id}")
 def get_dm(other_user_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if other_user_id == user.id:
@@ -3950,6 +4192,57 @@ async def direct_message_socket(websocket: WebSocket, other_user_id: int, token:
         dm_socket_users.pop(websocket, None)
         if not clients:
             dm_sockets.pop(pair, None)
+
+
+@app.websocket("/ws/dm-groups/{group_id}")
+async def dm_group_socket(websocket: WebSocket, group_id: int, token: str = Query(...)):
+    try:
+        user_id = token_user_id(token)
+        with SessionLocal() as db:
+            group = db.get(DMGroup, group_id)
+            member = db.get(DMGroupMember, (group_id, user_id))
+            user = db.get(User, user_id)
+            if not group or not member or not user:
+                await websocket.close(code=4403)
+                return
+            display_name = user.display_name
+    except Exception:
+        await websocket.close(code=4401)
+        return
+
+    await websocket.accept()
+    clients = dm_group_sockets.setdefault(group_id, set())
+    clients.add(websocket)
+    dm_group_socket_users[websocket] = user_id
+    try:
+        await websocket.send_json({"type": "ready"})
+        while True:
+            data = await websocket.receive_json()
+            packet_type = data.get("type")
+            if packet_type == "ping":
+                await websocket.send_json({"type": "pong"})
+            elif packet_type == "typing":
+                packet = {"type": "typing", "user_id": user_id, "display_name": display_name}
+                for client in list(clients):
+                    if client is websocket:
+                        continue
+                    try:
+                        await client.send_json(packet)
+                    except Exception:
+                        clients.discard(client)
+                        dm_group_socket_users.pop(client, None)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+    finally:
+        clients.discard(websocket)
+        dm_group_socket_users.pop(websocket, None)
+        if not clients:
+            dm_group_sockets.pop(group_id, None)
 
 
 @app.websocket("/ws/channels/{channel_id}")
