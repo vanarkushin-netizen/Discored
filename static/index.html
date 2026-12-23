@@ -2813,12 +2813,12 @@ function addDMGroupMessage(item){
 async function sendDMGroup(event){
  event?.preventDefault();
  if(!currentDMGroup)return;
- const input=$("messageInput"),content=input.value.trim();if(!content)return;
+ const groupId=currentDMGroup.id,input=$("messageInput"),content=input.value.trim();if(!content)return;
  try{
-  const item=await api("/api/dm-groups/"+currentDMGroup.id+"/messages",{method:"POST",body:JSON.stringify({content})});
-  input.value="";input.style.height="auto";addDMGroupMessage(item);scrollMessages();
-  const index=dmGroups.findIndex(group=>group.id===currentDMGroup.id);
-  if(index>=0){dmGroups[index].last_message=item;dmGroups[index].unread=false;renderDMList();}
+  const item=await api("/api/dm-groups/"+groupId+"/messages",{method:"POST",body:JSON.stringify({content})});
+  if(currentDMGroup?.id===groupId&&$("messageInput")===input){input.value="";input.style.height="auto";addDMGroupMessage(item);scrollMessages();}
+  const index=dmGroups.findIndex(group=>group.id===groupId);
+  if(index>=0){dmGroups[index].last_message=item;dmGroups[index].unread=currentDMGroup?.id!==groupId;renderDMList();}
  }catch(error){toast(error.message,true);}
 }
 function connectDMGroupSocket(groupId){
@@ -2851,8 +2851,11 @@ async function openDMGroup(groupId){
   $("messageForm").onsubmit=sendDMGroup;$("groupEmojiButton").onclick=()=>openEmojiPicker("messageInput");
   $("messageInput").onkeydown=event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendDMGroup(event);}};
   let lastTypingAt=0;$("messageInput").oninput=()=>{const now=Date.now();if(dmGroupSocket&&dmGroupSocket.readyState===WebSocket.OPEN&&now-lastTypingAt>1800){dmGroupSocket.send(JSON.stringify({type:"typing"}));lastTypingAt=now;}};
-  const messages=await api("/api/dm-groups/"+groupId+"/messages");$("messages").innerHTML="";messages.forEach(addDMGroupMessage);scrollMessages();
+  const messages=await api("/api/dm-groups/"+groupId+"/messages");
+  if(currentDMGroup?.id!==groupId)return;
+  $("messages").innerHTML="";messages.forEach(addDMGroupMessage);scrollMessages();
   await api("/api/dm-groups/"+groupId+"/read",{method:"POST"});
+  if(currentDMGroup?.id!==groupId)return;
   connectDMGroupSocket(groupId);
   window.dmPollTimer=setInterval(async()=>{if(currentDMGroup?.id!==groupId)return;try{const newer=await api("/api/dm-groups/"+groupId+"/messages");newer.forEach(addDMGroupMessage);}catch(error){}},12000);
   renderDMList();setTimeout(()=>$("messageInput")?.focus(),40);
