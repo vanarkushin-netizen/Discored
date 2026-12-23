@@ -504,6 +504,77 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class UserWallet(Base):
+    __tablename__ = "discored_user_wallets"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    balance: Mapped[int] = mapped_column(Integer, default=500)
+    daily_claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class OrbsTransaction(Base):
+    __tablename__ = "discored_orbs_transactions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    balance_after: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(24))
+    description: Mapped[str] = mapped_column(String(180), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class CosmeticItem(Base):
+    __tablename__ = "discored_cosmetic_items"
+    slug: Mapped[str] = mapped_column(String(48), primary_key=True)
+    title: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(220), default="")
+    kind: Mapped[str] = mapped_column(String(24), index=True)
+    price: Mapped[int] = mapped_column(Integer, default=0)
+    rarity: Mapped[str] = mapped_column(String(16), default="common")
+    style_key: Mapped[str] = mapped_column(String(24), default="aurora")
+    nitro_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class UserCosmetic(Base):
+    __tablename__ = "discored_user_cosmetics"
+    __table_args__ = (UniqueConstraint("user_id", "item_slug", name="uq_discored_user_cosmetic"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    item_slug: Mapped[str] = mapped_column(ForeignKey("discored_cosmetic_items.slug", ondelete="CASCADE"), index=True)
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class UserCosmeticLoadout(Base):
+    __tablename__ = "discored_user_cosmetic_loadouts"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    avatar_decoration: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    profile_frame: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    profile_effect: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    nameplate: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class NitroSubscription(Base):
+    __tablename__ = "discored_nitro_subscriptions"
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), primary_key=True)
+    plan: Mapped[str] = mapped_column(String(12), default="basic")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ServerBoost(Base):
+    __tablename__ = "discored_server_boosts"
+    __table_args__ = (UniqueConstraint("community_id", "user_id", name="uq_discored_server_boost"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    community_id: Mapped[int] = mapped_column(ForeignKey("discored_communities.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("discored_users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(12), default="orbs")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Discored API", version="0.1.0", description="Community messenger")
@@ -613,6 +684,128 @@ def user_payload(user: User) -> dict:
         "id": user.id, "username": user.username, "display_name": user.display_name,
         "avatar_url": user.avatar_url, "bio": user.bio, "status": user.status,
         "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
+
+
+SHOP_CATALOG = [
+    ("frame_aurora", "Северное сияние", "Мягкая светящаяся рамка вокруг профиля.", "profile_frame", 650, "rare", "aurora", False),
+    ("frame_ember", "Жаркое пламя", "Тёплая огненная окантовка карточки профиля.", "profile_frame", 800, "epic", "ember", False),
+    ("frame_nebula", "Туманность", "Космическая рамка с переливом.", "profile_frame", 950, "epic", "nebula", False),
+    ("frame_royal", "Королевский контур", "Золотистый профильный контур.", "profile_frame", 1100, "legendary", "royal", False),
+    ("avatar_neon", "Неоновое кольцо", "Яркое кольцо вокруг аватара.", "avatar_decoration", 400, "rare", "neon", False),
+    ("avatar_orbit", "Орбита", "Маленькие светящиеся орбиты вокруг аватара.", "avatar_decoration", 550, "epic", "orbit", False),
+    ("avatar_flora", "Цветение", "Нежное цветочное оформление аватара.", "avatar_decoration", 450, "rare", "flora", False),
+    ("avatar_crystal", "Кристалл", "Холодная кристальная окантовка.", "avatar_decoration", 700, "epic", "crystal", False),
+    ("effect_stars", "Звёздная пыль", "Лёгкое сияние при открытии профиля.", "profile_effect", 500, "rare", "stars", False),
+    ("effect_glitch", "Глитч", "Неоновый цифровой эффект.", "profile_effect", 700, "epic", "glitch", False),
+    ("effect_sakura", "Сакура", "Розовое мягкое свечение.", "profile_effect", 650, "epic", "sakura", False),
+    ("effect_comet", "Комета", "Космический след на фоне профиля.", "profile_effect", 900, "legendary", "comet", False),
+    ("plate_ice", "Ледяное имя", "Холодный градиент за отображаемым именем.", "nameplate", 350, "common", "ice", False),
+    ("plate_gold", "Золотое имя", "Золотистая табличка имени.", "nameplate", 600, "rare", "gold", False),
+    ("plate_synth", "Synthwave", "Фиолетово-розовая неоновая табличка.", "nameplate", 650, "epic", "synth", False),
+    ("nitro_frame", "Nitro: Премиум-контур", "Эксклюзивная рамка профиля для Nitro.", "profile_frame", 0, "legendary", "nitro", True),
+    ("nitro_effect", "Nitro: Гиперпространство", "Особый эффект профиля для Nitro.", "profile_effect", 0, "legendary", "hyper", True),
+    ("nitro_plate", "Nitro: Импульс", "Премиальная табличка имени.", "nameplate", 0, "legendary", "impulse", True),
+]
+
+
+def ensure_shop_catalog(db: Session) -> None:
+    for slug, title, description, kind, price, rarity, style_key, nitro_only in SHOP_CATALOG:
+        if db.get(CosmeticItem, slug) is None:
+            db.add(CosmeticItem(
+                slug=slug, title=title, description=description, kind=kind,
+                price=price, rarity=rarity, style_key=style_key,
+                nitro_only=nitro_only, active=True,
+            ))
+    db.flush()
+
+
+def ensure_user_wallet(db: Session, user_id: int) -> UserWallet:
+    wallet = db.get(UserWallet, user_id)
+    if wallet is None:
+        wallet = UserWallet(user_id=user_id, balance=500)
+        db.add(wallet)
+        db.flush()
+        db.add(OrbsTransaction(
+            user_id=user_id, amount=500, balance_after=500,
+            kind="welcome", description="Стартовый баланс Discored",
+        ))
+        db.flush()
+    return wallet
+
+
+def active_nitro(db: Session, user_id: int) -> Optional[NitroSubscription]:
+    subscription = db.get(NitroSubscription, user_id)
+    if not subscription:
+        return None
+    expires = subscription.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    return subscription if expires > datetime.now(timezone.utc) else None
+
+
+def user_cosmetics_payload(db: Session, user_id: int) -> dict:
+    loadout = db.get(UserCosmeticLoadout, user_id)
+    result = {
+        "avatar_decoration": None, "profile_frame": None,
+        "profile_effect": None, "nameplate": None,
+    }
+    if not loadout:
+        return result
+    for kind in result:
+        slug = getattr(loadout, kind)
+        if not slug:
+            continue
+        item = db.get(CosmeticItem, slug)
+        if item:
+            result[kind] = {"slug": item.slug, "style": item.style_key, "title": item.title}
+    return result
+
+
+def wallet_transaction(db: Session, user_id: int, amount: int, balance_after: int, kind: str, description: str) -> None:
+    db.add(OrbsTransaction(
+        user_id=user_id, amount=amount, balance_after=balance_after,
+        kind=kind, description=description[:180],
+    ))
+
+
+def store_snapshot(db: Session, user: User) -> dict:
+    ensure_shop_catalog(db)
+    wallet = ensure_user_wallet(db, user.id)
+    if not db.get(UserCosmeticLoadout, user.id):
+        db.add(UserCosmeticLoadout(user_id=user.id))
+        db.flush()
+    owned_rows = db.scalars(select(UserCosmetic).where(UserCosmetic.user_id == user.id)).all()
+    owned = {row.item_slug for row in owned_rows}
+    loadout = db.get(UserCosmeticLoadout, user.id)
+    equipped = {kind: getattr(loadout, kind) for kind in ("avatar_decoration", "profile_frame", "profile_effect", "nameplate")}
+    subscription = active_nitro(db, user.id)
+    now = datetime.now(timezone.utc)
+    last = wallet.daily_claimed_at
+    if last and last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    daily_ready = not last or (now - last).total_seconds() >= 86400
+    items = db.scalars(select(CosmeticItem).where(CosmeticItem.active == True).order_by(CosmeticItem.kind, CosmeticItem.price)).all()
+    transaction_rows = db.scalars(select(OrbsTransaction).where(OrbsTransaction.user_id == user.id).order_by(desc(OrbsTransaction.created_at)).limit(20)).all()
+    nitro_expiry = subscription.expires_at.isoformat() if subscription else None
+    return {
+        "balance": wallet.balance,
+        "daily_ready": daily_ready,
+        "daily_next_at": (last + timedelta(hours=24)).isoformat() if last and not daily_ready else None,
+        "daily_reward": 100,
+        "nitro": {"active": bool(subscription), "plan": subscription.plan if subscription else None, "expires_at": nitro_expiry},
+        "cosmetics": user_cosmetics_payload(db, user.id),
+        "items": [{
+            "slug": item.slug, "title": item.title, "description": item.description,
+            "kind": item.kind, "price": item.price, "rarity": item.rarity,
+            "style": item.style_key, "nitro_only": item.nitro_only,
+            "owned": item.slug in owned, "equipped": equipped.get(item.kind) == item.slug,
+        } for item in items],
+        "transactions": [{
+            "id": row.id, "amount": row.amount, "balance_after": row.balance_after,
+            "kind": row.kind, "description": row.description,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        } for row in transaction_rows],
     }
 
 
@@ -1262,6 +1455,211 @@ class MemberCommunityRolesBody(BaseModel):
     role_ids: list[int] = Field(default_factory=list, max_length=100)
 
 
+
+@app.get("/api/shop")
+def get_shop(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    payload = store_snapshot(db, user)
+    db.commit()
+    return payload
+
+
+@app.get("/api/me/economy")
+def get_my_economy(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    wallet = ensure_user_wallet(db, user.id)
+    subscription = active_nitro(db, user.id)
+    history = db.scalars(select(OrbsTransaction).where(OrbsTransaction.user_id == user.id).order_by(desc(OrbsTransaction.created_at)).limit(30)).all()
+    db.commit()
+    return {
+        "balance": wallet.balance,
+        "nitro": {"active": bool(subscription), "plan": subscription.plan if subscription else None, "expires_at": subscription.expires_at.isoformat() if subscription else None},
+        "transactions": [{"id": row.id, "amount": row.amount, "balance_after": row.balance_after, "kind": row.kind, "description": row.description, "created_at": row.created_at.isoformat() if row.created_at else None} for row in history],
+    }
+
+
+@app.post("/api/shop/daily")
+def claim_daily_orbs(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    wallet = ensure_user_wallet(db, user.id)
+    now = datetime.now(timezone.utc)
+    last = wallet.daily_claimed_at
+    if last and last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    if last and (now - last).total_seconds() < 86400:
+        remaining = max(1, int(86400 - (now - last).total_seconds()))
+        raise HTTPException(status_code=429, detail=f"Ежедневные орбсы уже получены. Попробуй снова через {remaining // 3600} ч {(remaining % 3600) // 60} мин.")
+    wallet.balance += 100
+    wallet.daily_claimed_at = now
+    wallet_transaction(db, user.id, 100, wallet.balance, "daily", "Ежедневная награда")
+    db.commit()
+    return {"ok": True, "reward": 100, "balance": wallet.balance}
+
+
+@app.post("/api/shop/items/{item_slug}/purchase")
+def purchase_cosmetic(item_slug: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    ensure_shop_catalog(db)
+    item = db.get(CosmeticItem, item_slug)
+    if not item or not item.active:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    if item.nitro_only:
+        if not active_nitro(db, user.id):
+            raise HTTPException(status_code=403, detail="Этот предмет доступен только с активным Nitro")
+        if not db.get(UserCosmetic, (user.id, item_slug)):
+            pass
+    if db.scalar(select(UserCosmetic.id).where(UserCosmetic.user_id == user.id, UserCosmetic.item_slug == item_slug)):
+        raise HTTPException(status_code=409, detail="Этот предмет уже есть в коллекции")
+    wallet = ensure_user_wallet(db, user.id)
+    if wallet.balance < item.price:
+        raise HTTPException(status_code=400, detail="Недостаточно орбсов")
+    wallet.balance -= item.price
+    db.add(UserCosmetic(user_id=user.id, item_slug=item_slug))
+    wallet_transaction(db, user.id, -item.price, wallet.balance, "purchase", f"Покупка: {item.title}")
+    db.commit()
+    return {"ok": True, "balance": wallet.balance, "item": item.slug}
+
+
+@app.post("/api/shop/equip")
+def equip_cosmetic(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    kind = str(body.get("kind") or "").strip()
+    slug = body.get("item_slug")
+    fields = {"avatar_decoration", "profile_frame", "profile_effect", "nameplate"}
+    if kind not in fields:
+        raise HTTPException(status_code=422, detail="Неизвестный тип косметики")
+    loadout = db.get(UserCosmeticLoadout, user.id)
+    if loadout is None:
+        loadout = UserCosmeticLoadout(user_id=user.id)
+        db.add(loadout)
+        db.flush()
+    if slug:
+        item = db.get(CosmeticItem, str(slug))
+        owned = db.scalar(select(UserCosmetic.id).where(UserCosmetic.user_id == user.id, UserCosmetic.item_slug == str(slug)))
+        if not item or item.kind != kind or not owned:
+            raise HTTPException(status_code=403, detail="Сначала получи этот предмет в магазине")
+        if item.nitro_only and not active_nitro(db, user.id):
+            raise HTTPException(status_code=403, detail="Для этого предмета нужен активный Nitro")
+    setattr(loadout, kind, str(slug) if slug else None)
+    loadout.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "cosmetics": user_cosmetics_payload(db, user.id)}
+
+
+NITRO_PLANS = {"basic": {"price": 2200, "title": "Nitro Basic"}, "plus": {"price": 3800, "title": "Nitro Plus"}}
+
+
+@app.post("/api/nitro/subscribe")
+def subscribe_nitro(body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    plan = str(body.get("plan") or "").lower()
+    if plan not in NITRO_PLANS:
+        raise HTTPException(status_code=422, detail="Выбери Nitro Basic или Nitro Plus")
+    wallet = ensure_user_wallet(db, user.id)
+    price = NITRO_PLANS[plan]["price"]
+    if wallet.balance < price:
+        raise HTTPException(status_code=400, detail="Недостаточно орбсов для Nitro")
+    now = datetime.now(timezone.utc)
+    existing = db.get(NitroSubscription, user.id)
+    current_expiry = existing.expires_at if existing else now
+    if current_expiry.tzinfo is None:
+        current_expiry = current_expiry.replace(tzinfo=timezone.utc)
+    start = current_expiry if current_expiry > now else now
+    expires = start + timedelta(days=30)
+    wallet.balance -= price
+    if existing:
+        existing.plan = plan
+        existing.expires_at = expires
+        existing.purchased_at = now
+    else:
+        db.add(NitroSubscription(user_id=user.id, plan=plan, expires_at=expires, purchased_at=now))
+    if plan != "plus":
+        db.query(ServerBoost).filter(ServerBoost.user_id == user.id, ServerBoost.source == "nitro").delete(synchronize_session=False)
+    else:
+        nitro_boosts = db.scalars(select(ServerBoost).where(ServerBoost.user_id == user.id, ServerBoost.source == "nitro")).all()
+        for boost in nitro_boosts:
+            boost.expires_at = expires
+    wallet_transaction(db, user.id, -price, wallet.balance, "nitro", f"{NITRO_PLANS[plan]['title']} на 30 дней")
+    db.commit()
+    return {"ok": True, "balance": wallet.balance, "plan": plan, "expires_at": expires.isoformat()}
+
+
+def server_boost_payload(db: Session, community_id: int, user_id: int) -> dict:
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(ServerBoost).where(ServerBoost.community_id == community_id)).all()
+    active = []
+    for row in rows:
+        expiry = row.expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if expiry > now:
+            active.append(row)
+    count = len(active)
+    level = 3 if count >= 14 else 2 if count >= 7 else 1 if count >= 2 else 0
+    mine = next((row for row in active if row.user_id == user_id), None)
+    nitro = active_nitro(db, user_id)
+    used_nitro_slots = db.scalars(select(ServerBoost).where(ServerBoost.user_id == user_id, ServerBoost.source == "nitro")).all()
+    used_nitro_slots = [row for row in used_nitro_slots if (row.expires_at.replace(tzinfo=timezone.utc) if row.expires_at.tzinfo is None else row.expires_at) > now]
+    return {
+        "server_id": community_id, "boost_count": count, "level": level,
+        "next_level_at": 2 if count < 2 else 7 if count < 7 else 14 if count < 14 else None,
+        "my_boost": {"source": mine.source, "expires_at": mine.expires_at.isoformat()} if mine else None,
+        "nitro_active": bool(nitro), "nitro_plan": nitro.plan if nitro else None,
+        "nitro_boosts_used": len(used_nitro_slots),
+        "nitro_boost_slots": 2 if nitro and nitro.plan == "plus" else 0,
+    }
+
+
+@app.get("/api/servers/{community_id}/boosts")
+def get_server_boosts(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if not db.get(Community, community_id):
+        raise HTTPException(status_code=404, detail="Сервер не найден")
+    if not db.scalar(select(Membership.id).where(Membership.community_id == community_id, Membership.user_id == user.id)):
+        raise HTTPException(status_code=403, detail="Сначала вступи на сервер")
+    payload = server_boost_payload(db, community_id, user.id)
+    db.commit()
+    return payload
+
+
+@app.post("/api/servers/{community_id}/boosts")
+def boost_server(community_id: int, body: dict, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if not db.get(Community, community_id):
+        raise HTTPException(status_code=404, detail="Сервер не найден")
+    if not db.scalar(select(Membership.id).where(Membership.community_id == community_id, Membership.user_id == user.id)):
+        raise HTTPException(status_code=403, detail="Сначала вступи на сервер")
+    existing = db.scalar(select(ServerBoost.id).where(ServerBoost.community_id == community_id, ServerBoost.user_id == user.id))
+    if existing:
+        raise HTTPException(status_code=409, detail="Ты уже поддерживаешь этот сервер")
+    source = str(body.get("source") or "orbs").lower()
+    now = datetime.now(timezone.utc)
+    if source == "nitro":
+        subscription = active_nitro(db, user.id)
+        if not subscription or subscription.plan != "plus":
+            raise HTTPException(status_code=403, detail="Два бонусных буста доступны с Nitro Plus")
+        used = db.scalars(select(ServerBoost).where(ServerBoost.user_id == user.id, ServerBoost.source == "nitro")).all()
+        used = [row for row in used if (row.expires_at.replace(tzinfo=timezone.utc) if row.expires_at.tzinfo is None else row.expires_at) > now]
+        if len(used) >= 2:
+            raise HTTPException(status_code=400, detail="Оба Nitro-буста уже используются")
+        expires = subscription.expires_at
+    elif source == "orbs":
+        wallet = ensure_user_wallet(db, user.id)
+        price = 900
+        if wallet.balance < price:
+            raise HTTPException(status_code=400, detail="Для буста нужно 900 орбсов")
+        wallet.balance -= price
+        wallet_transaction(db, user.id, -price, wallet.balance, "boost", f"Буст сервера #{community_id} на 30 дней")
+        expires = now + timedelta(days=30)
+    else:
+        raise HTTPException(status_code=422, detail="Неизвестный способ буста")
+    db.add(ServerBoost(community_id=community_id, user_id=user.id, source=source, expires_at=expires))
+    db.commit()
+    return server_boost_payload(db, community_id, user.id)
+
+
+@app.delete("/api/servers/{community_id}/boosts/me")
+def unboost_server(community_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    boost = db.scalar(select(ServerBoost).where(ServerBoost.community_id == community_id, ServerBoost.user_id == user.id))
+    if not boost:
+        raise HTTPException(status_code=404, detail="Ты не бустишь этот сервер")
+    db.delete(boost)
+    db.commit()
+    return server_boost_payload(db, community_id, user.id)
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "Discored API", "version": "0.2.0"}
@@ -1305,8 +1703,13 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
 
 
 @app.get("/api/me")
-def me(user: User = Depends(current_user)):
-    return user_payload(user)
+def me(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    payload = user_payload(user)
+    payload["cosmetics"] = user_cosmetics_payload(db, user.id)
+    subscription = active_nitro(db, user.id)
+    payload["nitro"] = {"active": bool(subscription), "plan": subscription.plan if subscription else None, "expires_at": subscription.expires_at.isoformat() if subscription else None}
+    db.commit()
+    return payload
 
 
 @app.get("/api/me/account")
@@ -1579,6 +1982,9 @@ def public_user_profile(target_user_id: int, db: Session = Depends(get_db), user
         or (preferences.profile_visibility == "friends_servers" and is_shared)
     )
     payload = user_payload(target)
+    payload["cosmetics"] = user_cosmetics_payload(db, target.id)
+    subscription = active_nitro(db, target.id)
+    payload["nitro"] = {"active": bool(subscription), "plan": subscription.plan if subscription else None}
     payload["profile_private"] = not can_see_full_profile
     if not can_see_full_profile:
         payload["bio"] = ""
