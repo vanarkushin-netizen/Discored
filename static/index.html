@@ -187,29 +187,20 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
 .settings-screen-nav button.active{background:#404249;color:#fff}
 .settings-screen-nav button.danger-nav{color:#f23f43}
 .settings-screen-nav button.danger-nav.active,.settings-screen-nav button.danger-nav:hover{background:#4b282c;color:#ff7378}
-.advanced-settings-group{padding:18px;margin:16px 0}
-.advanced-group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:12px;border-bottom:1px solid #ffffff12}
-.advanced-group-head h3{margin:0 0 5px;font-size:16px}
-.advanced-group-head p{margin:0;font-size:12px}
-.advanced-count{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:#404249;color:#dbdee1;font-weight:800}
-.advanced-setting-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:13px 0;border-bottom:1px solid #ffffff0d}
-.advanced-setting-copy{min-width:0;flex:1}
-.advanced-setting-copy>label{display:block;color:#dbdee1;font-size:13px;font-weight:700}
-.advanced-setting-copy small{display:block;color:#949ba4;font-size:11px;line-height:1.45;margin-top:4px}
-.advanced-setting-control{width:min(310px,46%);min-width:190px}
-.advanced-setting-control input:not([type=checkbox]),.advanced-setting-control textarea,.advanced-setting-control select{width:100%;background:#1e1f22;color:#dbdee1;border:1px solid #1e1f22;border-radius:4px;padding:9px 10px;outline:0}
-.advanced-setting-control textarea{resize:vertical;min-height:64px}
-.advanced-number-wrap{display:flex;align-items:center;gap:8px}
-.advanced-number-wrap input{min-width:0;flex:1}
-.advanced-number-wrap span{color:#949ba4;font-size:11px;white-space:nowrap}
-.advanced-setting-toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
-.advanced-setting-toggle input{position:absolute;opacity:0;width:1px;height:1px}
-.advanced-toggle-track{width:36px;height:20px;border-radius:99px;background:#4e5058;position:relative;transition:.16s}
-.advanced-toggle-track:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.16s}
-.advanced-setting-toggle input:checked+.advanced-toggle-track{background:#248046}
-.advanced-setting-toggle input:checked+.advanced-toggle-track:after{transform:translateX(16px)}
-.advanced-toggle-label{font-size:11px;color:#b5bac1}
-@media(max-width:720px){.advanced-setting-row{align-items:flex-start;flex-direction:column;gap:9px}.advanced-setting-control{width:100%;min-width:0}}
+.tools-center-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px}
+.tools-center-intro b{font-size:15px}.tools-center-intro p{margin:4px 0 0;color:#949ba4;font-size:12px}
+.tools-total{white-space:nowrap;font-size:11px;font-weight:800;color:#c8ccff;background:#5865f222;padding:7px 10px;border-radius:20px}
+.tools-center-search{width:100%;margin:0 0 18px;padding:12px 14px;background:#1e1f22;border:1px solid #44464d;color:#dbdee1;border-radius:6px;outline:0}
+.tools-center-search:focus{border-color:#5865f2}
+.tools-center-group{margin:16px 0 22px}
+.tools-center-group h3{font-size:13px;color:#b5bac1;margin:0 0 10px;text-transform:uppercase;letter-spacing:.5px}
+.tools-center-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tools-center-card{min-width:0;text-align:left;background:#2b2d31;border:1px solid #3f4147;border-radius:7px;padding:11px 12px;color:#dbdee1;display:flex;flex-direction:column;gap:6px;transition:background .15s,border-color .15s}
+.tools-center-card:hover{background:#35373c;border-color:#5865f2}
+.tools-center-card b{font-size:12px}
+.tools-center-card small{font-size:11px;line-height:1.4;color:#949ba4;min-height:30px}
+.tools-center-card span{font-size:10px;font-weight:800;color:#aab1ff;margin-top:2px}
+@media(max-width:560px){.tools-center-grid{grid-template-columns:1fr}.tools-center-intro{align-items:flex-start;flex-direction:column}}
 .settings-screen-nav .nav-divider{height:1px;background:#3f4147;margin:12px 8px}
 .settings-screen-account{margin-top:auto;border-top:1px solid #3f4147;padding:14px 8px 3px;display:flex;align-items:center;gap:9px;min-width:0}
 .settings-screen-account .avatar{width:34px;height:34px}
@@ -359,6 +350,7 @@ body{background:var(--bg);color:var(--text);font-size:14px;letter-spacing:0}
    <div class="top-search" id="topSearchWrap"><span class="top-search-icon" id="topSearchIcon"></span><input id="globalSearch" type="search" maxlength="80" autocomplete="off" placeholder="Поиск по сообщениям"><kbd>Enter</kbd></div>
    <button class="head-btn" id="notificationsButton" title="Уведомления"></button>
    <button class="head-btn" id="inboxButton" title="Входящие заявки"></button>
+   <button class="head-btn" id="toolsButton" title="Центр возможностей">✦</button>
    <button class="head-btn" id="helpButton" title="Помощь"></button>
    <button class="head-btn hidden" id="eventsButton" title="События сервера"></button>
    <button class="head-btn hidden" id="pinnedMessagesButton" title="Закреплённые сообщения"></button>
@@ -406,126 +398,7 @@ let me = null, servers = [], currentServer = null, currentChannel = null, socket
 let dmContacts = []; try { dmContacts = JSON.parse(localStorage.getItem("discored_dms") || "[]"); if (!Array.isArray(dmContacts)) dmContacts = []; } catch { dmContacts = []; }
 let authMode = "login", currentDm = null, messagesSeen = new Set(), confirmResolver = null;
 let userSettings={theme:"dark",compact_mode:false,reduce_motion:false};
-let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile",serverAdvancedSettingsCache={};
-const SERVER_ADVANCED_GROUPS=[
- {title:"Приветствие и оформление",description:"10 параметров внешнего вида и первого впечатления от сервера.",fields:[
-  {key:"welcome_enabled",label:"Приветствовать новых участников",type:"bool",description:"Включает автоматическое приветствие после подключения."},
-  {key:"welcome_message",label:"Текст приветствия",type:"textarea",description:"Поддерживаются метки {user} и {server}."},
-  {key:"welcome_channel_id",label:"Канал приветствий",type:"channel",description:"Канал, в который отправлять приветствие."},
-  {key:"leave_enabled",label:"Сообщать об уходе участников",type:"bool",description:"Включает сообщение, когда участник покидает сервер."},
-  {key:"leave_message",label:"Текст сообщения об уходе",type:"textarea",description:"Поддерживается метка {user}."},
-  {key:"leave_channel_id",label:"Канал уведомлений об уходе",type:"channel",description:"Куда отправлять уведомление об уходе."},
-  {key:"server_language",label:"Язык сервера",type:"select",options:[["ru","Русский"],["en","English"],["fi","Suomi"]]},
-  {key:"show_member_count",label:"Показывать число участников",type:"bool"},
-  {key:"show_online_count",label:"Показывать число пользователей в сети",type:"bool"},
-  {key:"default_slowmode_seconds",label:"Медленный режим для новых каналов",type:"number",min:0,max:21600,suffix:"секунд",description:"0 — отключён. Применяется при создании новых текстовых каналов."}
- ]},
- {title:"Сообщения и возможности каналов",description:"10 параметров, ограничивающих действия обычных участников.",fields:[
-  {key:"allow_member_attachments",label:"Разрешить прикреплять файлы",type:"bool"},
-  {key:"allow_images",label:"Разрешить изображения",type:"bool"},
-  {key:"allow_documents",label:"Разрешить документы и PDF",type:"bool"},
-  {key:"allow_gifs",label:"Разрешить GIF-анимации",type:"bool"},
-  {key:"allow_embeds",label:"Разрешить встраиваемые превью",type:"bool"},
-  {key:"allow_member_reactions",label:"Разрешить реакции на сообщения",type:"bool"},
-  {key:"allow_member_polls",label:"Разрешить создавать опросы",type:"bool"},
-  {key:"allow_member_threads",label:"Разрешить создавать ветки",type:"bool"},
-  {key:"allow_member_events",label:"Разрешить создавать события",type:"bool"},
-  {key:"max_message_length",label:"Максимальная длина сообщения",type:"number",min:20,max:2000,suffix:"символов"}
- ]},
- {title:"Безопасность и автомодерация",description:"10 параметров фильтрации сообщений и защиты от спама.",fields:[
-  {key:"max_attachment_size_mb",label:"Максимальный размер файла",type:"number",min:1,max:5,suffix:"МБ"},
-  {key:"max_mentions_per_message",label:"Максимум упоминаний в сообщении",type:"number",min:0,max:20,suffix:"упоминаний",description:"0 — запретить упоминания в одном сообщении."},
-  {key:"allow_everyone_mentions",label:"Разрешить @everyone и @here",type:"bool"},
-  {key:"allow_external_links",label:"Разрешить внешние ссылки",type:"bool"},
-  {key:"block_invite_links",label:"Блокировать ссылки-приглашения",type:"bool"},
-  {key:"auto_mod_enabled",label:"Включить базовую автомодерацию",type:"bool",description:"Включает фильтр слов, лимит упоминаний и защиту от повторных сообщений."},
-  {key:"blocked_words",label:"Слова для фильтра",type:"textarea",description:"Разделяй слова запятыми или переносами строк."},
-  {key:"repeat_message_protection",label:"Защита от повторяющихся сообщений",type:"bool"},
-  {key:"duplicate_window_seconds",label:"Окно проверки повторов",type:"number",min:2,max:120,suffix:"секунд"},
-  {key:"new_member_restriction_minutes",label:"Ограничение чата для новичков",type:"number",min:0,max:1440,suffix:"минут",description:"0 — без ограничения. Время отсчитывается с момента вступления."}
- ]},
- {title:"Управление участниками",description:"10 параметров профилей, видимости и действий пользователей.",fields:[
-  {key:"allow_member_nicknames",label:"Разрешить участникам менять серверное имя",type:"bool"},
-  {key:"notify_member_joins",label:"Показывать уведомления о вступлении",type:"bool"},
-  {key:"notify_member_leaves",label:"Показывать уведомления об уходе",type:"bool"},
-  {key:"show_member_presence",label:"Показывать статус присутствия",type:"bool"},
-  {key:"show_member_join_dates",label:"Показывать дату вступления",type:"bool"},
-  {key:"member_list_sort",label:"Сортировка списка участников",type:"select",options:[["activity","По активности"],["name","По имени"],["newest","Сначала новые"]]},
-  {key:"allow_member_message_editing",label:"Разрешить редактировать свои сообщения",type:"bool"},
-  {key:"allow_member_message_deleting",label:"Разрешить удалять свои сообщения",type:"bool"},
-  {key:"allow_member_pinning",label:"Разрешить закреплять свои сообщения",type:"bool"},
-  {key:"allow_member_status",label:"Показывать пользовательские статусы",type:"bool"}
- ]},
- {title:"Приглашения и правила",description:"10 параметров доступа и правил сервера.",fields:[
-  {key:"invite_default_expiry_hours",label:"Срок действия приглашения по умолчанию",type:"number",min:0,max:8760,suffix:"часов",description:"0 — без срока. Используется при создании новых приглашений, где это поддерживается."},
-  {key:"invite_default_max_uses",label:"Лимит использований приглашения",type:"number",min:0,max:100,suffix:"использований",description:"0 — без лимита."},
-  {key:"allow_permanent_invites",label:"Разрешить постоянные приглашения",type:"bool"},
-  {key:"require_rules_acceptance",label:"Требовать принятия правил",type:"bool",description:"Сохраняет настройку и текст правил; обязательный экран принятия ещё не подключён."},
-  {key:"server_rules_text",label:"Правила сервера",type:"textarea"},
-  {key:"welcome_screen_enabled",label:"Использовать экран приветствия",type:"bool",description:"Параметр сохраняется; отдельный экран вступления ещё не подключён."},
-  {key:"welcome_screen_title",label:"Заголовок экрана приветствия",type:"text"},
-  {key:"welcome_screen_description",label:"Описание экрана приветствия",type:"textarea"},
-  {key:"moderation_log_enabled",label:"Вести журнал модерации",type:"bool"},
-  {key:"show_channel_topics",label:"Показывать описания каналов",type:"bool"}
- ]}
-];
-function serverAdvancedFieldHtml(field,values,channels){
- const value=values[field.key]??"";
- const id="advanced_"+field.key;
- let control="";
- if(field.type==="bool"){
-  control='<label class="advanced-setting-toggle"><input type="checkbox" id="'+id+'" '+(value?"checked":"")+'><span class="advanced-toggle-track"></span><span class="advanced-toggle-label">'+(value?"Включено":"Выключено")+'</span></label>';
- }else if(field.type==="select"){
-  control='<select id="'+id+'">'+(field.options||[]).map(option=>'<option value="'+esc(option[0])+'" '+(String(value)===option[0]?"selected":"")+'>'+esc(option[1])+'</option>').join("")+'</select>';
- }else if(field.type==="channel"){
-  control='<select id="'+id+'"><option value="0">Не выбран</option>'+channels.map(channel=>'<option value="'+channel.id+'" '+(Number(value)===channel.id?"selected":"")+'>'+esc((channel.type==="voice"?"◖ ":"# ")+channel.name)+'</option>').join("")+'</select>';
- }else if(field.type==="textarea"){
-  control='<textarea id="'+id+'" rows="3" maxlength="'+(field.key==="server_rules_text"?3000:1000)+'">'+esc(value)+'</textarea>';
- }else if(field.type==="number"){
-  control='<div class="advanced-number-wrap"><input id="'+id+'" type="number" min="'+field.min+'" max="'+field.max+'" step="1" value="'+Number(value||0)+'"><span>'+(field.suffix||"")+'</span></div>';
- }else{
-  control='<input id="'+id+'" type="text" maxlength="100" value="'+esc(value)+'">';
- }
- return '<div class="advanced-setting-row"><div class="advanced-setting-copy"><label for="'+id+'">'+esc(field.label)+'</label>'+(field.description?'<small>'+esc(field.description)+'</small>':"")+'</div><div class="advanced-setting-control">'+control+'</div></div>';
-}
-async function renderServerAdvancedSettings(data){
- const host=$("serverAdvancedSettings");if(!host)return;
- host.innerHTML='<div class="settings-card muted">Загружаю 50 параметров…</div>';
- try{
-  const result=await api("/api/servers/"+data.id+"/advanced-settings");
-  serverAdvancedSettingsCache=result.settings||{};
-  const channels=currentServer?.channels||[];
-  host.innerHTML=SERVER_ADVANCED_GROUPS.map((group,index)=>
-   '<section class="settings-card advanced-settings-group"><div class="advanced-group-head"><div><h3>'+esc(group.title)+'</h3><p class="muted">'+esc(group.description)+'</p></div><span class="advanced-count">'+group.fields.length+'</span></div>'+
-   group.fields.map(field=>serverAdvancedFieldHtml(field,serverAdvancedSettingsCache,channels)).join("")+
-   '<div class="settings-save-row"><button class="primary" data-save-advanced-group="'+index+'">Сохранить раздел</button></div></section>'
-  ).join("");
-  host.querySelectorAll("[data-save-advanced-group]").forEach(button=>button.onclick=async()=>{
-   const group=SERVER_ADVANCED_GROUPS[Number(button.dataset.saveAdvancedGroup)];
-   const patch={};
-   for(const field of group.fields){
-    const control=$("advanced_"+field.key);
-    if(field.type==="bool")patch[field.key]=control.checked;
-    else if(field.type==="number"||field.type==="channel")patch[field.key]=Number(control.value||0);
-    else patch[field.key]=control.value;
-   }
-   button.disabled=true;
-   try{
-    const saved=await api("/api/servers/"+data.id+"/advanced-settings",{method:"PATCH",body:JSON.stringify({settings:patch})});
-    serverAdvancedSettingsCache=saved.settings||{...serverAdvancedSettingsCache,...patch};
-    group.fields.filter(field=>field.type==="bool").forEach(field=>{
-     const checkbox=$("advanced_"+field.key),label=checkbox?.parentElement?.querySelector(".advanced-toggle-label");
-     if(label)label.textContent=checkbox.checked?"Включено":"Выключено";
-    });
-    toast("Сохранено: "+group.title);
-   }catch(error){toast(error.message,true);}
-   finally{button.disabled=false;}
-  });
-  const boolInputs=host.querySelectorAll(".advanced-setting-toggle input[type=checkbox]");
-  boolInputs.forEach(input=>input.onchange=()=>{const label=input.parentElement.querySelector(".advanced-toggle-label");if(label)label.textContent=input.checked?"Включено":"Выключено";});
- }catch(error){host.innerHTML='<div class="settings-card muted">'+esc(error.message)+'</div>';}
-}
-
+let serverSettingsCache=null,serverSettingsTab="overview",userSettingsTab="profile";
 let collapsedCategories=new Set();
 
 const $ = id => document.getElementById(id);
@@ -1426,7 +1299,6 @@ function renderServerSettingsTab(tab){
  if(["owner","admin"].includes(actor))groups[1].items.push(["bans","⊘  Бан-лист"]);
  const canSeeAudit=["owner","admin","moderator"].includes(actor);
  if(!canSeeAudit)groups[1].items=groups[1].items.filter(item=>item[0]!=="audit");
- if(["owner","admin"].includes(actor))groups[0].items.push(["advanced","⚙  50 настроек"]);
  if(actor==="owner")groups.push({title:"УПРАВЛЕНИЕ",items:[["danger","Удалить сервер"]]});
  const nav=groups.map(group=>'<div class="settings-screen-nav-title">'+group.title+'</div>'+group.items.map(([id,label])=>'<button data-server-settings-tab="'+id+'" class="'+(id===tab?"active":"")+(id==="danger"?" danger-nav":"")+'">'+label+'</button>').join("")).join("");
  let body="";
@@ -1453,8 +1325,6 @@ function renderServerSettingsTab(tab){
   body='<h2>'+(tab==="emojis"?"Эмодзи":"Стикеры")+'</h2><p class="muted">Персонализация сервера.</p><div class="settings-card"><h3>Загрузка '+label+' пока недоступна</h3><p class="muted">В Discored ещё нет хранилища пользовательских '+label+' и пикера для их использования в сообщениях.</p></div>';
  }else if(tab==="community"){
   body='<h2>Настройки сообщества</h2><p class="muted">Инструменты для больших открытых сообществ.</p><div class="settings-card"><h3>Функции сообщества ещё не подключены</h3><p class="muted">Система Onboarding, экран приветствия, правила при вступлении и публичное обнаружение серверов пока отсутствуют. Обычные серверы и приглашения продолжают работать как раньше.</p></div>';
- }else if(tab==="advanced"){
-  body='<h2>Расширенные настройки</h2><p class="muted">50 параметров сервера в пяти разделах. Настройки сохраняются отдельно и не меняют уже существующие сообщения.</p><div id="serverAdvancedSettings"></div>';
  }else if(tab==="channels"){
   const categories=currentServer.categories||[],channels=currentServer.channels||[];
   body='<h2>Каналы и категории</h2><p class="muted">Разложи каналы по категориям и поддерживай порядок на сервере.</p><div class="settings-save-row"><button class="secondary" id="settingsAddCategory">＋ Создать категорию</button><button class="primary" id="settingsAddChannel">＋ Создать канал</button></div>'+categories.map(category=>'<div class="settings-card"><div class="settings-card-head"><div class="settings-card-title">'+esc(category.name)+'</div><div class="settings-card-actions"><button data-rename-category="'+category.id+'">Переименовать</button><button data-delete-category="'+category.id+'" class="danger">Удалить</button></div></div>'+channels.filter(ch=>ch.category_id===category.id).map(ch=>'<div class="settings-list-row"><span>'+ (ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>'+(ch.type==="voice"?"Голосовой канал":"Текстовый канал")+'</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("")+'</div>').join("")+channels.filter(ch=>!ch.category_id).map(ch=>'<div class="settings-list-row"><span>'+(ch.type==="voice"?"◖":"#")+'</span><div class="grow">'+esc(ch.name)+'<small>Без категории</small></div><button data-edit-channel="'+ch.id+'">Настроить</button></div>').join("");
@@ -1476,7 +1346,6 @@ function renderServerSettingsTab(tab){
  }
  showSettingsScreen("Настройки сервера","НАСТРОЙКИ СЕРВЕРА",nav,'<section class="settings-content">'+body+'</section>');
  $("settingsNav").querySelectorAll("[data-server-settings-tab]").forEach(button=>button.onclick=()=>renderServerSettingsTab(button.dataset.serverSettingsTab));
- if(tab==="advanced"){renderServerAdvancedSettings(data);}
  if(tab==="overview"){
   
   setServerIcon($("serverSettingIcon"),{name:data.name,icon_url:data.icon_url});
@@ -1550,8 +1419,6 @@ function renderServerSettingsTab(tab){
   })();
  }else if(tab==="integrations"||tab==="emojis"||tab==="stickers"||tab==="community"){
   // informational pages only; these features are not connected in this build
- }else if(tab==="advanced"){
-  // Controls are rendered and saved per group by renderServerAdvancedSettings.
  }else if(tab==="channels"){
   $("settingsAddCategory").onclick=()=>{closeModal();createCategoryPrompt();};
   $("settingsAddChannel").onclick=()=>{closeModal();createChannelPrompt();};
@@ -1691,6 +1558,159 @@ async function runGlobalSearch(){
   });
  }catch(e){const root=$("globalSearchResults");if(root)root.innerHTML='<div class="friends-empty">'+esc(e.message)+'</div>';toast(e.message,true);}
 }
+const DISCORED_TOOL_GROUPS=[
+ {title:"Профиль и аккаунт",items:[
+  ["my_profile","Мой профиль","Открыть публичную карточку своего аккаунта."],
+  ["edit_profile","Редактировать профиль","Имя, описание, статус и оформление профиля."],
+  ["change_avatar","Изменить аватар","Перейти к загрузке или удалению аватара."],
+  ["change_banner","Изменить баннер","Перейти к настройке баннера профиля."],
+  ["appearance","Внешний вид","Темы, компактный режим и анимации."],
+  ["account","Учётная запись","Настройки аккаунта и безопасности входа."],
+  ["change_password","Сменить пароль","Открыть форму смены пароля."],
+  ["copy_username","Скопировать имя","Скопировать свой тег пользователя."],
+  ["copy_user_id","Скопировать ID аккаунта","Скопировать внутренний ID аккаунта."],
+  ["logout","Выйти из аккаунта","Завершить текущую сессию."]
+ ]},
+ {title:"Друзья и личные сообщения",items:[
+  ["friends_online","Друзья онлайн","Показать друзей, которые сейчас в сети."],
+  ["friends_all","Все друзья","Открыть полный список друзей."],
+  ["friends_pending","Заявки в друзья","Входящие и исходящие заявки."],
+  ["add_friend","Добавить друга","Найти пользователя и отправить заявку."],
+  ["find_people","Поиск пользователей","Найти человека по имени пользователя."],
+  ["dm_home","Личные сообщения","Вернуться к списку личных чатов."],
+  ["current_dm","Открыть текущий чат","Вернуться к активному личному диалогу."],
+  ["export_dm","Экспортировать личный чат","Сохранить историю активного диалога в TXT."],
+  ["dm_profile","Профиль собеседника","Открыть карточку собеседника текущего диалога."],
+  ["copy_dm_tag","Скопировать имя собеседника","Скопировать тег пользователя из активного диалога."]
+ ]},
+ {title:"Сообщения и поиск",items:[
+  ["search_messages","Поиск по сообщениям","Искать сообщения на серверах, где ты состоишь."],
+  ["saved_messages","Сохранённое","Открыть личную коллекцию сохранённых сообщений."],
+  ["notifications","Уведомления","Показать все уведомления и упоминания."],
+  ["mark_notifications","Отметить всё прочитанным","Очистить счётчик непрочитанных уведомлений."],
+  ["emoji_picker","Выбрать эмодзи","Открыть пикер эмодзи в активном поле ввода."],
+  ["create_poll","Создать опрос","Создать опрос в текущем текстовом канале."],
+  ["pinned_messages","Закреплённые сообщения","Показать закрепления текущего канала."],
+  ["mark_channel_read","Отметить канал прочитанным","Сбросить индикатор непрочитанного канала."],
+  ["mute_channel","Отключить уведомления канала","Переключить уведомления для текущего канала."],
+  ["copy_channel_link","Скопировать ссылку канала","Скопировать ссылку на текущий канал."]
+ ]},
+ {title:"Серверы и каналы",items:[
+  ["create_server","Создать сервер","Создать новое сообщество в Discored."],
+  ["join_server","Присоединиться к серверу","Вступить по пригласительной ссылке."],
+  ["server_overview","Обзор сервера","Открыть настройки текущего сервера."],
+  ["server_channels","Каналы и категории","Перейти к управлению каналами сервера."],
+  ["server_members","Участники сервера","Управление составом и системными ролями."],
+  ["server_invites","Приглашения сервера","Открыть ссылку приглашения и перевыпуск."],
+  ["server_events","События сервера","Создать событие или отметить участие."],
+  ["server_mod_log","Журнал модерации","Посмотреть действия модераторов и блокировки."],
+  ["create_channel","Создать канал","Добавить текстовый или голосовой канал."],
+  ["create_category","Создать категорию","Добавить категорию каналов."]
+ ]},
+ {title:"Модерация и быстрые действия",items:[
+  ["server_safety","Безопасность сервера","Открыть уровень проверки и права на приглашения."],
+  ["server_bans","Бан-лист сервера","Посмотреть блокировки и снять бан."],
+  ["channel_settings","Настройки канала","Открыть обзор и права текущего канала."],
+  ["channel_invites","Приглашения канала","Создать или отозвать приглашение в приватный канал."],
+  ["clone_channel","Клонировать канал","Создать копию текущего канала без сообщений."],
+  ["invite_people","Пригласить людей","Скопировать пригласительную ссылку текущего сервера."],
+  ["members_panel","Показать участников","Свернуть или открыть правую панель участников."],
+  ["copy_server_id","Скопировать ID сервера","Скопировать ID текущего сервера."],
+  ["copy_channel_id","Скопировать ID канала","Скопировать ID текущего канала."],
+  ["help_center","Помощь и горячие клавиши","Открыть подсказки по Discored."]
+ ]}
+];
+function renderToolsCenter(){
+ const total=DISCORED_TOOL_GROUPS.reduce((sum,group)=>sum+group.items.length,0);
+ const content='<div class="tools-center"><div class="tools-center-intro"><div><b>Возможности всего Discored</b><p>Быстрый доступ к профилю, друзьям, сообщениям, серверам и модерации.</p></div><span class="tools-total">'+total+' действий</span></div><input id="toolsCenterSearch" class="tools-center-search" type="search" placeholder="Найти функцию…" autocomplete="off"><div class="tools-center-groups">'+DISCORED_TOOL_GROUPS.map((group,index)=>'<section class="tools-center-group" data-tool-group="'+index+'"><h3>'+esc(group.title)+'</h3><div class="tools-center-grid">'+group.items.map(item=>'<button class="tools-center-card" type="button" data-tool-action="'+item[0]+'"><b>'+esc(item[1])+'</b><small>'+esc(item[2])+'</small><span>Открыть →</span></button>').join("")+'</div></section>').join("")+'</div></div>';
+ showModal("Центр возможностей",content,true);
+ const search=$("toolsCenterSearch");
+ search.oninput=()=>{
+  const q=search.value.trim().toLocaleLowerCase();
+  $("modalBody").querySelectorAll(".tools-center-group").forEach(group=>{
+   let visible=0;
+   group.querySelectorAll(".tools-center-card").forEach(card=>{
+    const show=!q||card.textContent.toLocaleLowerCase().includes(q);
+    card.classList.toggle("hidden",!show);if(show)visible++;
+   });
+   group.classList.toggle("hidden",visible===0);
+  });
+ };
+ $("modalBody").querySelectorAll("[data-tool-action]").forEach(button=>button.onclick=()=>runToolsAction(button.dataset.toolAction));
+}
+async function runToolsAction(action){
+ closeModal();
+ const copy=async value=>{try{await navigator.clipboard.writeText(String(value));toast("Скопировано");}catch(error){toast("Не удалось скопировать",true);}};
+ const needServer=()=>{if(!currentServer){toast("Сначала открой сервер",true);return false;}return true;};
+ const needChannel=()=>{if(!currentChannel){toast("Сначала открой текстовый канал",true);return false;}return true;};
+ switch(action){
+  case "my_profile":showUserProfile(me.id);break;
+  case "edit_profile":await openProfileSettings("profile");break;
+  case "change_avatar":await openProfileSettings("profile");document.getElementById("profileSettingsAvatarFile")?.focus();break;
+  case "change_banner":await openProfileSettings("profile");document.getElementById("profileSettingsBannerFile")?.focus();break;
+  case "appearance":await openProfileSettings("appearance");break;
+  case "account":case "change_password":await openProfileSettings("account");break;
+  case "copy_username":await copy("@"+me.username);break;
+  case "copy_user_id":await copy(me.id);break;
+  case "logout":if(await confirmAction("Выйти из Discored?","На этом устройстве потребуется снова войти в аккаунт.","Выйти"))logout();break;
+  case "friends_online":await openFriends("online");break;
+  case "friends_all":await openFriends("all");break;
+  case "friends_pending":await openFriends("pending");break;
+  case "add_friend":await openFriends("add");break;
+  case "find_people":findUsers();break;
+  case "dm_home":showWelcome();break;
+  case "current_dm":if(currentDm)await openDM(currentDm.id);else toast("Сейчас личный чат не открыт",true);break;
+  case "export_dm":{
+   if(!currentDm){toast("Сначала открой личный чат",true);break;}
+   try{
+    const rows=await api("/api/dms/"+currentDm.id);
+    const text=rows.map(row=>"["+new Date(row.created_at).toLocaleString("ru-RU")+"] "+(row.sender?.display_name||"Пользователь")+": "+row.content).join("\n");
+    const blob=new Blob([text],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="discored-chat-"+currentDm.username+".txt";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);toast("История чата сохранена");
+   }catch(error){toast(error.message,true);}
+   break;
+  }
+  case "dm_profile":if(currentDm)showUserProfile(currentDm.id);else toast("Сначала открой личный чат",true);break;
+  case "copy_dm_tag":if(currentDm)await copy("@"+currentDm.username);else toast("Сначала открой личный чат",true);break;
+  case "search_messages":$("globalSearch").focus();break;
+  case "saved_messages":await openSavedMessages();break;
+  case "notifications":await openNotifications();break;
+  case "mark_notifications":try{await api("/api/notifications/read-all",{method:"POST"});await refreshNotificationBadge();toast("Уведомления отмечены прочитанными");}catch(error){toast(error.message,true);}break;
+  case "emoji_picker":if($("messageInput"))openEmojiPicker("messageInput");else toast("Открой личный или текстовый чат",true);break;
+  case "create_poll":if(needChannel())await openCreatePoll();break;
+  case "pinned_messages":if(needChannel())await openPinnedMessages();break;
+  case "mark_channel_read":
+   if(needChannel())try{await api("/api/channels/"+currentChannel.id+"/read",{method:"POST"});await refreshUnreadBadges();toast("Канал отмечен прочитанным");}catch(error){toast(error.message,true);}
+   break;
+  case "mute_channel":
+   if(needChannel())try{const channel=currentChannel,muted=!channel.muted;await api("/api/channels/"+channel.id+"/mute?muted="+muted,{method:"POST"});channel.muted=muted;const item=currentServer.channels.find(x=>x.id===channel.id);if(item)item.muted=muted;renderServerChannels();toast(muted?"Уведомления канала отключены":"Уведомления канала включены");}catch(error){toast(error.message,true);}
+   break;
+  case "copy_channel_link":if(needChannel())await copy(location.origin+"/?server="+currentServer.server.id+"&channel="+currentChannel.id);break;
+  case "create_server":createServerPrompt();break;
+  case "join_server":joinServerPrompt();break;
+  case "server_overview":if(needServer())await openServerSettings("overview");break;
+  case "server_channels":if(needServer())await openServerSettings("channels");break;
+  case "server_members":if(needServer())await openServerSettings("members");break;
+  case "server_invites":if(needServer())await openServerSettings("invites");break;
+  case "server_events":if(needServer())await openServerEvents();break;
+  case "server_mod_log":if(needServer())await openModerationLog();break;
+  case "create_channel":if(needServer())createChannelPrompt();break;
+  case "create_category":if(needServer())createCategoryPrompt();break;
+  case "server_safety":if(needServer())await openServerSettings("safety");break;
+  case "server_bans":if(needServer())await openServerSettings("bans");break;
+  case "channel_settings":if(needChannel())await openChannelSettings(currentChannel.id,"overview");break;
+  case "channel_invites":if(needChannel())await openChannelSettings(currentChannel.id,"invites");break;
+  case "clone_channel":if(needChannel())cloneChannelPrompt(currentChannel.id);break;
+  case "invite_people":if(needServer())await inviteCurrentServer();break;
+  case "members_panel":if(needServer())$("membersPanel").classList.toggle("hidden");break;
+  case "copy_server_id":if(needServer())await copy(currentServer.server.id);break;
+  case "copy_channel_id":if(needChannel())await copy(currentChannel.id);break;
+  case "help_center":openHelp();break;
+  default:toast("Эта функция пока недоступна",true);
+ }
+}
+function openToolsCenter(){renderToolsCenter();}
+
 function openHelp(){
  showModal("Помощь по Discored",'<div class="help-content"><div class="settings-card"><b>Навигация</b><p class="muted">Слева находятся серверы. Рядом — каналы или список личных чатов. Справа в сервере показываются его участники.</p></div><div class="settings-card"><b>Поиск</b><p class="muted">Поле сверху ищет сообщения только в тех серверах, где ты состоишь. На странице сервера поиск ограничивается этим сервером.</p></div><div class="settings-card"><b>Полезные клавиши</b><div class="help-shortcut"><kbd>Enter</kbd><span>Отправить сообщение или выполнить поиск</span></div><div class="help-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd><span>Новая строка в сообщении</span></div><div class="help-shortcut"><kbd>Esc</kbd><span>Закрыть окно</span></div></div><p class="muted">Голосовые и видеозвонки пока находятся в разработке.</p></div>');
 }
@@ -2003,6 +2023,7 @@ function initializeIcons(){
  $("settingsButton").innerHTML=svgIcon("settings",18);
  $("inboxButton").innerHTML=svgIcon("inbox",18);
  $("helpButton").innerHTML=svgIcon("help",18);
+ $("toolsButton").textContent="✦";
  $("mobileMenu").innerHTML=svgIcon("more",20);
  $("topSearchIcon").innerHTML=svgIcon("search",15);
 }
@@ -2019,13 +2040,14 @@ $("channelSettingsButton").onclick=()=>currentChannel&&openChannelSettings(curre
 $("inviteButton").onclick=inviteCurrentServer;
 $("membersButton").onclick=()=>$("membersPanel").classList.toggle("hidden");
 $("settingsButton").onclick=()=>openServerSettings("overview");$("serverMenuButton").onclick=showServerMenu;$("sideTitleButton").onclick=findUsers;
-$("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;
+$("inboxButton").onclick=()=>openFriends("pending");$("helpButton").onclick=openHelp;$("toolsButton").onclick=openToolsCenter;
 $("globalSearch").onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();}if(event.key==="Escape")$("globalSearch").value="";};
 $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("mobile-open");
 $("settingsScreenClose").onclick=closeSettingsScreen;
 document.addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();$("globalSearch").focus();}
  if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();openProfileSettings("profile");}
+ if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==="p"){event.preventDefault();openToolsCenter();}
  if(event.key==="Escape"){
   if(!$("modalBg").classList.contains("hidden"))closeModal();
   else if(!$("settingsScreen").classList.contains("hidden"))closeSettingsScreen();
