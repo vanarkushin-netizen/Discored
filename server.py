@@ -1672,6 +1672,7 @@ def admin_overview(db: Session = Depends(get_db), user: User = Depends(current_u
     users = db.scalars(select(User).order_by(User.id.desc()).limit(25)).all()
     active_subscriptions = db.scalars(select(NitroSubscription)).all()
     now = datetime.now(timezone.utc)
+    db.commit()
     active_nitro_count = 0
     for subscription in active_subscriptions:
         expiry = subscription.expires_at
