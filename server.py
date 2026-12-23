@@ -3794,6 +3794,7 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
             db.commit()
     payload = message_payload(message, user, db)
     source_channel_settings = db.get(ChannelSettings, channel_id)
+    mirror_broadcasts = []
     if source_channel_settings and source_channel_settings.announcement and is_server_staff(membership):
         follows = db.scalars(select(AnnouncementFollow).where(
             AnnouncementFollow.source_channel_id == channel_id
@@ -3829,13 +3830,14 @@ async def send_channel_message(channel_id: int, body: MessageBody, db: Session =
                     data=source_attachment.data,
                 ))
             db.flush()
-            mirror_payload = message_payload(mirror, user, db)
-            for client in list(channel_sockets.get(target_channel.id, set())):
-                try:
-                    await client.send_json({"type": "message", "message": mirror_payload})
-                except Exception:
-                    channel_sockets.get(target_channel.id, set()).discard(client)
+            mirror_broadcasts.append((target_channel.id, message_payload(mirror, user, db)))
         db.commit()
+    for target_channel_id, mirror_payload in mirror_broadcasts:
+        for client in list(channel_sockets.get(target_channel_id, set())):
+            try:
+                await client.send_json({"type": "message", "message": mirror_payload})
+            except Exception:
+                channel_sockets.get(target_channel_id, set()).discard(client)
     for client in list(channel_sockets.get(channel_id, set())):
         try:
             await client.send_json({"type": "message", "message": payload})
