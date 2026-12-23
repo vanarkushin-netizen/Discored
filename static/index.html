@@ -2121,7 +2121,7 @@ function addMessage(item){
   el.querySelector('[data-save]').onclick=()=>saveMessage(item.id);
   el.querySelector('[data-thread]').onclick=()=>openMessageThread(item.id);
   loadMessageReactions(item.id);
-  if(String(item.content||"").startsWith("📊 ОПРОС:"))loadPollForMessage(item.id,el.querySelector(".msg-body"));
+  if(String(item.content||"").startsWith("▥ ОПРОС:")||String(item.content||"").startsWith("📊 ОПРОС:"))loadPollForMessage(item.id,el.querySelector(".msg-body"));
   if(atBottom)scrollMessages();
 }
 async function pinMessage(messageId){
@@ -3429,7 +3429,7 @@ function openQuickSwitcher(){
  (servers||[]).forEach(server=>items.push({type:"server",title:server.name,sub:"Сервер",icon:initial(server.name),run:()=>openServer(server.id)}));
  if(currentServer?.channels)(currentServer.channels||[]).forEach(channel=>items.push({type:"channel",title:"# "+channel.name,sub:"Канал · "+currentServer.server.name,icon:"#",run:()=>openChannel(channel)}));
  (dmContacts||[]).forEach(person=>items.push({type:"dm",title:person.display_name,sub:"Личное сообщение · @"+person.username,icon:initial(person.display_name),run:()=>openDM(person.id)}));
- (dmGroups||[]).forEach(group=>items.push({type:"group",title:group.name,sub:"Групповой чат · "+group.member_count+" участников",icon:"👥",run:()=>openDMGroup(group.id)}));
+ (dmGroups||[]).forEach(group=>items.push({type:"group",title:group.name,sub:"Групповой чат · "+group.member_count+" участников",icon:"♧",run:()=>openDMGroup(group.id)}));
  items.push({type:"page",title:"Друзья",sub:"Открыть список друзей",icon:"♧",run:()=>openFriends("online")});
  items.push({type:"page",title:"Сохранённое",sub:"Открыть сохранённые сообщения",icon:"▣",run:()=>openSavedMessages()});
  items.push({type:"page",title:"Центр возможностей",sub:"Все доступные действия",icon:"✦",run:()=>openToolsCenter()});
